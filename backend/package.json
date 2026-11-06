@@ -1,7 +1,7 @@
 {
-  "name": "inventarios-miscelanea-sg-backend",
+  "name": "barberflow-backend",
   "version": "1.0.0",
-  "description": "Backend API para Inventarios_MiscelaneaSG - Backoffice de gestión financiera e inventarios",
+  "description": "BarberFlow Backend API - Sistema Multi-Tenant para Barberías y Agendamiento",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc && esbuild src/app.ts --bundle --platform=node --target=node20 --outfile=dist/app.js --format=cjs --external:pg-native",

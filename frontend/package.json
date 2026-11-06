@@ -1,7 +1,8 @@
 {
-  "name": "inventarios-miscelanea-sg-frontend",
+  "name": "barberflow-frontend",
   "private": true,
   "version": "1.0.0",
+  "description": "BarberFlow Frontend - Plataforma de Gestión de Barberías y Turnos",
   "type": "module",
   "scripts": {
     "dev": "vite",

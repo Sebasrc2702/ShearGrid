@@ -1,8 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 /* ==============================================================================
-   SISTEMA DE DISEÑO PREMIUM — INVENTARIOS MISCELÁNEA SG
-   Diseño moderno, cálido y profesional para PC y Celular
+   SISTEMA DE DISEÑO PREMIUM — BARBERFLOW
+   Plataforma Multi-Tenant de Gestión de Barberías y Turnos
    ============================================================================== */
 :root {
   /* Tipografía */
@@ -576,6 +576,7 @@ input.booking-input:-webkit-autofill,
 input.booking-input:-webkit-autofill:hover,
 input.booking-input:-webkit-autofill:focus,
 input.booking-input:-webkit-autofill:active {
+  color-scheme: dark !important;
   background-color: #1e293b !important;
   color: #f8fafc !important;
   -webkit-text-fill-color: #f8fafc !important;

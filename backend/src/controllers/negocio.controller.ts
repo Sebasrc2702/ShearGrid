@@ -4,7 +4,7 @@ import { pool } from '../config/db';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
   let tenantId = req.tenantId || req.user?.tenantId || (req.headers['x-tenant-id'] as string) || (req.query.tenant_id as string);
-  if (!tenantId && req.user?.rol === 'SUPERADMIN') {
+  if (!tenantId && req.user?.rol?.toUpperCase() === 'SUPERADMIN') {
     // Si es Superadmin y no especificó tenant, obtener la primera barbería activa
     const { rows } = await pool.query("SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1");
     if (rows[0]) {
@@ -67,7 +67,7 @@ export class NegocioController {
         return;
       }
 
-      const { usuario_id, dia_semana, hora_inicio, hora_fin } = req.body;
+      const { usuario_id, dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin } = req.body;
       if (!usuario_id || dia_semana === undefined || !hora_inicio || !hora_fin) {
         res.status(400).json({ success: false, message: 'Todos los campos de horario son requeridos' });
         return;
@@ -77,7 +77,9 @@ export class NegocioController {
         usuario_id,
         dia_semana: parseInt(dia_semana, 10),
         hora_inicio,
-        hora_fin
+        hora_fin,
+        pausa_inicio: pausa_inicio || null,
+        pausa_fin: pausa_fin || null,
       });
 
       res.status(201).json({

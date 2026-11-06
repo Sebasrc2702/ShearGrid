@@ -4,10 +4,25 @@ import { SeguridadModel } from '../models/seguridad.model';
 export class SeguridadController {
   /**
    * GET /api/v1/seguridad/usuarios
+   * Aislamiento Multi-Tenant estricto para listar usuarios/barberos
    */
-  static async getUsuarios(_req: Request, res: Response): Promise<void> {
+  static async getUsuarios(req: Request, res: Response): Promise<void> {
     try {
-      const usuarios = await SeguridadModel.getUsuarios();
+      let targetTenantId: string | null = null;
+      if (req.user?.rol?.toUpperCase() === 'SUPERADMIN') {
+        targetTenantId = (req.query.tenant_id as string) || (req.query.tenantId as string) || null;
+      } else {
+        targetTenantId = req.user?.tenantId || req.tenantId || null;
+        if (!targetTenantId) {
+          res.status(403).json({
+            success: false,
+            message: 'Aislamiento Multi-Tenant: El usuario no cuenta con un tenant asignado.',
+          });
+          return;
+        }
+      }
+
+      const usuarios = await SeguridadModel.getUsuarios(targetTenantId);
       res.status(200).json({
         success: true,
         data: usuarios,
@@ -23,19 +38,39 @@ export class SeguridadController {
 
   /**
    * POST /api/v1/seguridad/usuarios
-   * Crear usuario desde panel administrativo
+   * Crear usuario garantizando aislamiento multi-tenant
    */
   static async createUsuario(req: Request, res: Response): Promise<void> {
     try {
-      const { nombre, email, password, id_rol, estado } = req.body;
+      const nombre = req.body.nombre_completo || req.body.nombre;
+      const email = req.body.correo || req.body.email;
+      const password = req.body.contrasena || req.body.password;
+      const id_rol = req.body.id_rol ? parseInt(req.body.id_rol, 10) : undefined;
+      const rol = req.body.rol;
+      let tenant_id = req.body.tenant_id;
+      const estado = req.body.estado || 'ACTIVO';
+
       if (!nombre || !email || !password) {
-        res.status(400).json({ success: false, message: 'Nombre, email y contraseña son obligatorios' });
+        res.status(400).json({ success: false, message: 'Nombre completo, correo y contraseña son obligatorios' });
         return;
+      }
+
+      // REGLA MULTI-TENANT: Si el creador no es SUPERADMIN, forzar obligatoriamente el tenant_id de su sesión
+      if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
+        const creatorTenant = req.user?.tenantId || req.tenantId;
+        if (!creatorTenant) {
+          res.status(403).json({
+            success: false,
+            message: 'Acceso denegado: El usuario creador no tiene una barbería (tenant) asociada.',
+          });
+          return;
+        }
+        tenant_id = creatorTenant;
       }
 
       const existing = await SeguridadModel.getUsuarioByEmail(email);
       if (existing) {
-        res.status(409).json({ success: false, message: 'Ya existe un usuario con este correo electrónico' });
+        res.status(409).json({ success: false, message: 'Ya existe un usuario registrado con este correo electrónico' });
         return;
       }
 
@@ -43,13 +78,15 @@ export class SeguridadController {
         nombre,
         email,
         password,
-        id_rol: id_rol ? parseInt(id_rol, 10) : 2,
-        estado: estado || 'activo',
+        id_rol,
+        rol,
+        tenant_id,
+        estado,
       });
 
       res.status(201).json({
         success: true,
-        message: 'Usuario creado exitosamente',
+        message: 'Usuario registrado exitosamente en la plataforma',
         data: nuevo,
       });
     } catch (error: any) {
@@ -208,6 +245,32 @@ export class SeguridadController {
       });
     } catch (error: any) {
       console.error('❌ [SeguridadController.updatePermiso] Error:', error);
+      res.status(500).json({ success: false, message: error.message || 'Error al actualizar permiso' });
+    }
+  }
+
+  /**
+   * PUT /api/v1/seguridad/roles/:id_rol/opciones/:id_opcion/permisos
+   */
+  static async updatePermisoPorParams(req: Request, res: Response): Promise<void> {
+    try {
+      const id_rol = parseInt(req.params.id_rol, 10);
+      const id_opcion = parseInt(req.params.id_opcion, 10);
+      const { puede_consultar, puede_crear, puede_editar, puede_eliminar } = req.body;
+
+      await SeguridadModel.updatePermiso(id_rol, id_opcion, {
+        puede_consultar,
+        puede_crear,
+        puede_editar,
+        puede_eliminar
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Permiso actualizado exitosamente',
+      });
+    } catch (error: any) {
+      console.error('❌ [SeguridadController.updatePermisoPorParams] Error:', error);
       res.status(500).json({ success: false, message: error.message || 'Error al actualizar permiso' });
     }
   }

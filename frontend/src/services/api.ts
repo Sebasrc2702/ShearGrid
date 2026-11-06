@@ -439,13 +439,19 @@ export const api = {
   },
 
   async createUsuario(usuario: Partial<Usuario> & { contrasena?: string }): Promise<{ data: Usuario; message: string }> {
+    const nombre = usuario.nombre || usuario.nombre_completo;
+    const correo = usuario.email || usuario.correo;
+    const contrasena = usuario.contrasena || 'Barber123*';
     const res = await fetch(`${API_BASE_URL}/seguridad/usuarios`, {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify({
-        nombre_completo: usuario.nombre || usuario.nombre_completo,
-        correo: usuario.email || usuario.correo,
-        contrasena: usuario.contrasena || 'Barber123*',
+        nombre,
+        nombre_completo: nombre,
+        email: correo,
+        correo: correo,
+        password: contrasena,
+        contrasena: contrasena,
         id_rol: usuario.id_rol,
         tenant_id: usuario.tenant_id,
         rol: usuario.rol || 'BARBER'
@@ -456,6 +462,19 @@ export const api = {
       throw new Error(json.message || 'Error al crear el usuario');
     }
     return { data: json.data, message: json.message };
+  },
+
+  async createBloqueoManual(barberoId: string, data: { fecha: string; hora_inicio: string; hora_fin: string; notas?: string }): Promise<any> {
+    const res = await fetch(`${API_BASE_URL}/barberos/${barberoId}/bloqueo`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al registrar el bloqueo o pausa');
+    }
+    return json;
   },
 
   // ==========================================

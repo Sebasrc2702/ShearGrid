@@ -363,33 +363,41 @@ export class PublicController {
 
       const cita = nuevaCita[0];
 
-      // 8. Disparar correos automáticos (asíncronos, no bloquean la respuesta si hay demora de red)
-      Promise.all([
-        emailService.sendClienteConfirmacion({
-          clienteNombre: cita.cliente_nombre,
-          clienteCorreo: cita.cliente_correo,
-          negocioNombre: tenant.nombre_comercial,
-          servicioNombre: servicio.nombre,
-          barberoNombre: barbero.nombre_completo,
-          fecha: cita.fecha,
-          horaInicio: cita.hora_inicio.substring(0, 5),
-          tokenConfirmacion: cita.token_confirmacion,
-        }),
-        emailService.sendBarberoNotificacion({
-          barberoNombre: barbero.nombre_completo,
-          barberoCorreo: barbero.correo,
-          negocioNombre: tenant.nombre_comercial,
-          servicioNombre: servicio.nombre,
-          clienteNombre: cita.cliente_nombre,
-          clienteTelefono: cita.cliente_telefono,
-          clienteCorreo: cita.cliente_correo,
-          fecha: cita.fecha,
-          horaInicio: cita.hora_inicio.substring(0, 5),
-          notas: cita.notas
-        })
-      ]).catch((emailErr) => {
-        console.error('⚠️ [PublicController.reservarCita] Advertencia al despachar correos:', emailErr);
-      });
+      // 8. Despacho explícito de correos usando await y manejo de excepciones detallado
+      try {
+        await Promise.all([
+          emailService.sendClienteConfirmacion({
+            clienteNombre: cita.cliente_nombre,
+            clienteCorreo: cita.cliente_correo,
+            negocioNombre: tenant.nombre_comercial,
+            servicioNombre: servicio.nombre,
+            barberoNombre: barbero.nombre_completo,
+            fecha: cita.fecha,
+            horaInicio: cita.hora_inicio.substring(0, 5),
+            tokenConfirmacion: cita.token_confirmacion,
+          }),
+          emailService.sendBarberoNotificacion({
+            barberoNombre: barbero.nombre_completo,
+            barberoCorreo: barbero.correo,
+            negocioNombre: tenant.nombre_comercial,
+            servicioNombre: servicio.nombre,
+            clienteNombre: cita.cliente_nombre,
+            clienteTelefono: cita.cliente_telefono,
+            clienteCorreo: cita.cliente_correo,
+            fecha: cita.fecha,
+            horaInicio: cita.hora_inicio.substring(0, 5),
+            notas: cita.notas
+          })
+        ]);
+      } catch (emailErr: any) {
+        console.error('❌ [PublicController.reservarCita] Error al despachar correos (EAUTH, red o ETIMEDOUT):');
+        console.error(`   Código: ${emailErr?.code || 'N/A'}`);
+        console.error(`   Comando: ${emailErr?.command || 'N/A'}`);
+        console.error(`   Detalle: ${emailErr?.message || emailErr}`);
+        if (emailErr?.code === 'EAUTH') {
+          console.error('   👉 [DIAGNÓSTICO EAUTH]: Error de autenticación en Gmail. Verifica EMAIL_USER y EMAIL_PASS (debe ser contraseña de aplicación de 16 caracteres).');
+        }
+      }
 
       res.status(201).json({
         success: true,
