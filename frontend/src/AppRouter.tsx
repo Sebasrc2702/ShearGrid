@@ -1,0 +1,85 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { DashboardLayout } from './DashboardLayout';
+import { 
+  DashboardPage, 
+  ServiciosPage, 
+  ServicioFormPage,
+  AgendaPage, 
+  CitaFormPage,
+  NegocioPage, 
+  HorariosPage,
+  AdminTenantsPage, 
+  AdminUsuariosPage,
+  AdminRolesPage,
+  AuthPage,
+  PublicBookingPage,
+  PublicConfirmPage
+} from './pages';
+import { useAuth } from './context/AuthContext';
+
+const ProtectedLayout: React.FC = () => {
+  const { currentUser, logout } = useAuth();
+
+  if (!currentUser || (currentUser.estado || '').toLowerCase() !== 'activo') {
+    if (currentUser && (currentUser.estado || '').toLowerCase() !== 'activo') {
+      logout();
+    }
+    return <Navigate to="/login" replace />;
+  }
+
+  return <DashboardLayout />;
+};
+
+export const AppRouter: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Ruta Pública: Autenticación */}
+        <Route path="/login" element={<AuthPage />} />
+
+        {/* Rutas Públicas: Enlace dinámico de barbería y validación de reserva */}
+        <Route path="/reservas/confirmar/:token" element={<PublicConfirmPage />} />
+        <Route path="/confirmar-cita/:token" element={<PublicConfirmPage />} />
+        <Route path="/:slug" element={<PublicBookingPage />} />
+
+        {/* Rutas Protegidas bajo DashboardLayout */}
+        <Route path="/" element={<ProtectedLayout />}>
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          
+          {/* Panel Principal */}
+          <Route path="dashboard" element={<DashboardPage />} />
+          
+          {/* Módulo 1: Administración (SUPERADMIN) */}
+          <Route path="admin" element={<Navigate to="/admin/barberias" replace />} />
+          <Route path="admin/barberias" element={<AdminTenantsPage />} />
+          <Route path="admin/usuarios" element={<AdminUsuariosPage />} />
+          <Route path="admin/roles" element={<AdminRolesPage />} />
+          <Route path="dashboard/admin" element={<Navigate to="/admin/barberias" replace />} />
+          
+          {/* Módulo 2: Catálogo de Servicios (OWNER) */}
+          <Route path="servicios" element={<ServiciosPage />} />
+          <Route path="servicios/nuevo" element={<ServicioFormPage />} />
+          <Route path="servicios/:id/editar" element={<ServicioFormPage />} />
+          <Route path="dashboard/servicios" element={<Navigate to="/servicios" replace />} />
+          
+          {/* Módulo 3: Operaciones & Agenda (OWNER / BARBER) */}
+          <Route path="agenda" element={<AgendaPage />} />
+          <Route path="agenda/nueva" element={<CitaFormPage />} />
+          <Route path="dashboard/agenda" element={<Navigate to="/agenda" replace />} />
+          
+          {/* Módulo 4: Configuración de Barbería (OWNER) */}
+          <Route path="negocio" element={<Navigate to="/negocio/perfil" replace />} />
+          <Route path="negocio/perfil" element={<NegocioPage />} />
+          <Route path="negocio/horarios" element={<HorariosPage />} />
+          <Route path="dashboard/negocio" element={<Navigate to="/negocio/perfil" replace />} />
+
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+};
+
+export default AppRouter;

@@ -1,0 +1,545 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../services/api';
+import { Cita } from '../types';
+import { 
+  Calendar as CalendarIcon, 
+  Clock, 
+  Plus, 
+  CheckCircle, 
+  XCircle, 
+  Trash2, 
+  User, 
+  Scissors, 
+  Phone, 
+  Mail, 
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+export const AgendaPage: React.FC = () => {
+  const [citas, setCitas] = useState<Cita[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [selectedFecha, setSelectedFecha] = useState<string>(() => {
+    return new Date().toISOString().split('T')[0];
+  });
+  const [selectedEstado, setSelectedEstado] = useState<string>('TODOS');
+
+  const fetchData = async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const citasRes = await api.getCitas({ fecha: selectedFecha });
+      setCitas(citasRes.data);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al cargar la agenda operativa');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [selectedFecha]);
+
+  const handleStatusChange = async (id: string, nuevoEstado: string) => {
+    try {
+      await api.updateCitaEstado(id, nuevoEstado);
+      setSuccessMsg(`Estado actualizado a ${nuevoEstado}.`);
+      setTimeout(() => setSuccessMsg(null), 3500);
+      fetchData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo actualizar el estado de la cita');
+    }
+  };
+
+  const handleDelete = async (id: string, cliente: string) => {
+    if (!window.confirm(`¿Desea cancelar y retirar la cita de ${cliente || 'este cliente'}?`)) return;
+    try {
+      await api.deleteCita(id);
+      setSuccessMsg('Cita retirada de la agenda.');
+      setTimeout(() => setSuccessMsg(null), 3500);
+      fetchData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al cancelar la cita');
+    }
+  };
+
+  const filteredCitas = citas.filter((c) => {
+    if (selectedEstado === 'TODOS') return true;
+    return (c.estado || '').toUpperCase() === selectedEstado.toUpperCase();
+  });
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      maximumFractionDigits: 0,
+    }).format(val);
+  };
+
+  return (
+    <div style={styles.container}>
+      {/* Header */}
+      <div style={styles.header}>
+        <div>
+          <h2 style={styles.title}>Agenda de Turnos</h2>
+          <p style={styles.subtitle}>
+            Módulo Operaciones & Agenda &bull; Turnos diarios y seguimiento en tiempo real
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          <button onClick={fetchData} style={styles.refreshBtn}>
+            <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            Recargar
+          </button>
+          <Link to="/agenda/nueva" style={styles.createBtn}>
+            <Plus size={18} />
+            Agendar Nueva Cita
+          </Link>
+        </div>
+      </div>
+
+      {/* Alertas */}
+      {successMsg && (
+        <div style={styles.successBox}>
+          <CheckCircle2 size={18} color="#16a34a" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div style={styles.errorBox}>
+          <AlertCircle size={18} color="#dc2626" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Controles de Fecha y Estados */}
+      <div style={styles.toolbar}>
+        <div style={styles.dateSelector}>
+          <CalendarIcon size={18} color="#2563eb" />
+          <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>Fecha:</span>
+          <input 
+            type="date"
+            value={selectedFecha}
+            onChange={(e) => setSelectedFecha(e.target.value)}
+            style={styles.dateInput}
+          />
+        </div>
+
+        <div style={styles.statusFilters}>
+          {['TODOS', 'CONFIRMADA', 'COMPLETADA', 'CANCELADA'].map((st) => (
+            <button
+              key={st}
+              onClick={() => setSelectedEstado(st)}
+              style={{
+                ...styles.filterPill,
+                backgroundColor: selectedEstado === st ? '#0f172a' : '#f8fafc',
+                color: selectedEstado === st ? '#ffffff' : '#475569',
+              }}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Lista de Citas */}
+      {loading ? (
+        <div style={styles.loadingBox}>
+          <RefreshCw size={24} className="spinning" color="#2563eb" />
+          <p>Consultando agenda operativa...</p>
+        </div>
+      ) : filteredCitas.length > 0 ? (
+        <div style={styles.citasList}>
+          {filteredCitas.map((c) => {
+            const isConfirmed = c.estado === 'CONFIRMADA';
+            const isCompleted = c.estado === 'COMPLETADA';
+
+            return (
+              <div key={c.id} style={{
+                ...styles.citaCard,
+                borderLeft: `5px solid ${isCompleted ? '#10b981' : isConfirmed ? '#3b82f6' : '#ef4444'}`,
+              }}>
+                <div style={styles.timeBlock}>
+                  <div style={styles.timeText}>
+                    <Clock size={16} />
+                    {c.hora_inicio?.slice(0, 5)} - {c.hora_fin?.slice(0, 5)}
+                  </div>
+                  <span style={{
+                    ...styles.statusBadge,
+                    backgroundColor: isCompleted ? '#d1fae5' : isConfirmed ? '#dbeafe' : '#fee2e2',
+                    color: isCompleted ? '#065f46' : isConfirmed ? '#1e40af' : '#991b1b',
+                  }}>
+                    {c.estado}
+                  </span>
+                </div>
+
+                <div style={styles.clientBlock}>
+                  <div style={styles.clientName}>
+                    <User size={16} color="#64748b" />
+                    {c.cliente_nombre || 'Cliente sin registrar'}
+                  </div>
+                  <div style={styles.clientContact}>
+                    {c.cliente_telefono && (
+                      <span style={styles.contactPill}>
+                        <Phone size={12} /> {c.cliente_telefono}
+                      </span>
+                    )}
+                    {c.cliente_correo && (
+                      <span style={styles.contactPill}>
+                        <Mail size={12} /> {c.cliente_correo}
+                      </span>
+                    )}
+                  </div>
+                  {c.notas && (
+                    <div style={styles.notasText}>
+                      &ldquo;{c.notas}&rdquo;
+                    </div>
+                  )}
+                </div>
+
+                <div style={styles.serviceBlock}>
+                  <div style={styles.serviceName}>
+                    <Scissors size={15} color="#d97706" />
+                    {c.servicio_nombre || 'Servicio General'}
+                  </div>
+                  <div style={styles.barberName}>
+                    Barbero: <strong>{c.barbero_nombre || 'Asignado'}</strong>
+                  </div>
+                  <div style={styles.priceTag}>
+                    {formatCurrency(Number(c.precio_servicio || 0))}
+                  </div>
+                </div>
+
+                <div style={styles.actionsBlock}>
+                  {isConfirmed && (
+                    <button 
+                      onClick={() => handleStatusChange(c.id, 'COMPLETADA')}
+                      style={styles.btnComplete}
+                      title="Marcar cita como completada"
+                    >
+                      <CheckCircle size={15} /> Completar
+                    </button>
+                  )}
+                  {isConfirmed && (
+                    <button 
+                      onClick={() => handleStatusChange(c.id, 'CANCELADA')}
+                      style={styles.btnCancel}
+                      title="Cancelar cita"
+                    >
+                      <XCircle size={15} /> Cancelar
+                    </button>
+                  )}
+                  <button 
+                    onClick={() => handleDelete(c.id, c.cliente_nombre || '')}
+                    style={styles.btnDelete}
+                    title="Eliminar de la agenda"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div style={styles.emptyBox}>
+          <CalendarIcon size={44} color="#94a3b8" />
+          <h4 style={{ margin: '0.75rem 0 0.25rem 0', color: '#1e293b' }}>
+            No hay citas registradas para {selectedFecha}
+          </h4>
+          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+            Selecciona otra fecha en el calendario o haz clic en "Agendar Nueva Cita".
+          </p>
+          <Link to="/agenda/nueva" style={styles.emptyBtn}>
+            <Plus size={16} /> Agendar Turno Ahora
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const styles: Record<string, React.CSSProperties> = {
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.5rem',
+  },
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '1rem',
+    backgroundColor: '#ffffff',
+    padding: '1.25rem 1.5rem',
+    borderRadius: '12px',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+  },
+  title: {
+    fontSize: '1.4rem',
+    fontWeight: 700,
+    color: '#0f172a',
+    margin: 0,
+  },
+  subtitle: {
+    fontSize: '0.9rem',
+    color: '#64748b',
+    margin: '0.25rem 0 0 0',
+  },
+  refreshBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    color: '#334155',
+    padding: '0.5rem 1rem',
+    borderRadius: '8px',
+    fontSize: '0.85rem',
+    fontWeight: 500,
+    cursor: 'pointer',
+  },
+  createBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    backgroundColor: '#2563eb',
+    border: 'none',
+    color: '#ffffff',
+    padding: '0.5rem 1.15rem',
+    borderRadius: '8px',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    textDecoration: 'none',
+  },
+  successBox: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    backgroundColor: '#f0fdf4',
+    border: '1px solid #bbf7d0',
+    color: '#16a34a',
+    padding: '0.75rem 1rem',
+    borderRadius: '8px',
+    fontSize: '0.9rem',
+  },
+  errorBox: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    backgroundColor: '#fef2f2',
+    border: '1px solid #fecaca',
+    color: '#dc2626',
+    padding: '0.75rem 1rem',
+    borderRadius: '8px',
+    fontSize: '0.9rem',
+  },
+  toolbar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '1rem',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#ffffff',
+    padding: '1rem 1.25rem',
+    borderRadius: '12px',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+  },
+  dateSelector: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.65rem',
+  },
+  dateInput: {
+    padding: '0.45rem 0.75rem',
+    borderRadius: '6px',
+    border: '1px solid #cbd5e1',
+    fontSize: '0.9rem',
+    color: '#0f172a',
+    backgroundColor: '#f8fafc',
+  },
+  statusFilters: {
+    display: 'flex',
+    gap: '0.5rem',
+    flexWrap: 'wrap',
+  },
+  filterPill: {
+    padding: '0.4rem 0.85rem',
+    borderRadius: '9999px',
+    border: '1px solid #e2e8f0',
+    fontSize: '0.8rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  citasList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.85rem',
+  },
+  citaCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: '10px',
+    padding: '1.25rem',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: '1.25rem',
+  },
+  timeBlock: {
+    minWidth: '130px',
+  },
+  timeText: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    fontSize: '1.05rem',
+    fontWeight: 700,
+    color: '#0f172a',
+  },
+  statusBadge: {
+    display: 'inline-block',
+    marginTop: '0.35rem',
+    padding: '0.2rem 0.6rem',
+    borderRadius: '9999px',
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    textTransform: 'uppercase',
+  },
+  clientBlock: {
+    flex: '1.2',
+    minWidth: '200px',
+  },
+  clientName: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    fontSize: '1.05rem',
+    fontWeight: 600,
+    color: '#0f172a',
+  },
+  clientContact: {
+    display: 'flex',
+    gap: '0.5rem',
+    flexWrap: 'wrap',
+    marginTop: '0.35rem',
+  },
+  contactPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.25rem',
+    fontSize: '0.75rem',
+    color: '#64748b',
+    backgroundColor: '#f1f5f9',
+    padding: '0.15rem 0.45rem',
+    borderRadius: '4px',
+  },
+  notasText: {
+    fontSize: '0.8rem',
+    color: '#64748b',
+    fontStyle: 'italic',
+    marginTop: '0.35rem',
+  },
+  serviceBlock: {
+    flex: '1',
+    minWidth: '180px',
+  },
+  serviceName: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    fontWeight: 600,
+    color: '#0f172a',
+    fontSize: '0.95rem',
+  },
+  barberName: {
+    fontSize: '0.8rem',
+    color: '#64748b',
+    marginTop: '0.2rem',
+  },
+  priceTag: {
+    fontSize: '0.95rem',
+    fontWeight: 700,
+    color: '#16a34a',
+    marginTop: '0.25rem',
+  },
+  actionsBlock: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+  },
+  btnComplete: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.3rem',
+    backgroundColor: '#dcfce7',
+    border: '1px solid #86efac',
+    color: '#15803d',
+    padding: '0.4rem 0.75rem',
+    borderRadius: '6px',
+    fontSize: '0.8rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  btnCancel: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.3rem',
+    backgroundColor: '#fee2e2',
+    border: '1px solid #fca5a5',
+    color: '#991b1b',
+    padding: '0.4rem 0.75rem',
+    borderRadius: '6px',
+    fontSize: '0.8rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  btnDelete: {
+    padding: '0.4rem',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    color: '#64748b',
+    borderRadius: '6px',
+    cursor: 'pointer',
+  },
+  loadingBox: {
+    textAlign: 'center',
+    padding: '3rem',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '0.75rem',
+    color: '#64748b',
+  },
+  emptyBox: {
+    backgroundColor: '#ffffff',
+    borderRadius: '12px',
+    padding: '3.5rem 1rem',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+  },
+  emptyBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    marginTop: '1.25rem',
+    padding: '0.55rem 1.25rem',
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    borderRadius: '6px',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    textDecoration: 'none',
+  },
+};

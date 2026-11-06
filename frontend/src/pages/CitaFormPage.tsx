@@ -1,0 +1,426 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { api } from '../services/api';
+import { Servicio, Usuario } from '../types';
+import { Calendar, ArrowLeft, Save, AlertCircle, CheckCircle2, User } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+export const CitaFormPage: React.FC = () => {
+  const { currentUser } = useAuth();
+  const navigate = useNavigate();
+
+  const [servicios, setServicios] = useState<Servicio[]>([]);
+  const [barberos, setBarberos] = useState<Usuario[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [formData, setFormData] = useState({
+    barbero_id: '',
+    servicio_id: '',
+    fecha: new Date().toISOString().split('T')[0],
+    hora_inicio: '10:00',
+    hora_fin: '10:35',
+    cliente_nombre: '',
+    cliente_telefono: '',
+    cliente_correo: '',
+    notas: '',
+  });
+
+  useEffect(() => {
+    Promise.all([
+      api.getServicios(),
+      api.getNegocio().catch(() => ({ barberos: [] }))
+    ])
+      .then(([servRes, negRes]) => {
+        setServicios(servRes.data);
+        if (negRes.barberos && negRes.barberos.length > 0) {
+          setBarberos(negRes.barberos);
+          setFormData((prev) => ({
+            ...prev,
+            barbero_id: String(negRes.barberos[0].id),
+            servicio_id: servRes.data[0]?.id || ''
+          }));
+        } else if (currentUser?.id) {
+          setFormData((prev) => ({
+            ...prev,
+            barbero_id: String(currentUser.id),
+            servicio_id: servRes.data[0]?.id || ''
+          }));
+        }
+      })
+      .catch((err) => setErrorMsg(err.message));
+  }, [currentUser]);
+
+  const handleServicioChange = (servicioId: string) => {
+    const s = servicios.find((item) => item.id === servicioId);
+    if (s && formData.hora_inicio) {
+      const [h, m] = formData.hora_inicio.split(':').map(Number);
+      const startMin = h * 60 + m;
+      const endMin = startMin + (s.duracion_minutos || 30);
+      const endH = Math.floor(endMin / 60) % 24;
+      const endM = endMin % 60;
+      const formattedEnd = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+      setFormData({
+        ...formData,
+        servicio_id: servicioId,
+        hora_fin: formattedEnd,
+      });
+    } else {
+      setFormData({ ...formData, servicio_id: servicioId });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      await api.createCita({
+        ...formData,
+        hora_inicio: formData.hora_inicio.length === 5 ? `${formData.hora_inicio}:00` : formData.hora_inicio,
+        hora_fin: formData.hora_fin.length === 5 ? `${formData.hora_fin}:00` : formData.hora_fin,
+      });
+      setSuccessMsg('¡Cita programada con éxito en la agenda!');
+      setTimeout(() => {
+        navigate('/agenda');
+      }, 1200);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al agendar la cita');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      maximumFractionDigits: 0,
+    }).format(val);
+  };
+
+  return (
+    <div style={styles.container}>
+      {/* Cabecera */}
+      <div style={styles.header}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <Link to="/agenda" style={styles.backBtn} title="Volver a la agenda">
+            <ArrowLeft size={18} />
+          </Link>
+          <div>
+            <h2 style={styles.title}>Agendar Nueva Cita</h2>
+            <p style={styles.subtitle}>
+              Módulo Operaciones & Agenda &bull; Registro directo en vista dedicada
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {successMsg && (
+        <div style={styles.successBox}>
+          <CheckCircle2 size={18} color="#16a34a" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div style={styles.errorBox}>
+          <AlertCircle size={18} color="#dc2626" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Formulario */}
+      <div style={styles.card}>
+        <form onSubmit={handleSubmit} style={styles.form}>
+          <div style={styles.sectionTitleRow}>
+            <Calendar size={20} color="#2563eb" />
+            <h3 style={styles.sectionTitle}>Datos del Turno</h3>
+          </div>
+
+          <div style={styles.formRow}>
+            <div style={{ flex: 1.2 }}>
+              <label style={styles.label}>Servicio a Realizar *</label>
+              <select 
+                required
+                value={formData.servicio_id}
+                onChange={(e) => handleServicioChange(e.target.value)}
+                style={styles.input}
+              >
+                <option value="">Seleccione un servicio...</option>
+                {servicios.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nombre} ({s.duracion_minutos}m) - {formatCurrency(Number(s.precio_referencial))}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ flex: 1 }}>
+              <label style={styles.label}>Barbero Asignado *</label>
+              <select 
+                required
+                value={formData.barbero_id}
+                onChange={(e) => setFormData({ ...formData, barbero_id: e.target.value })}
+                style={styles.input}
+              >
+                <option value="">Seleccione barbero...</option>
+                {barberos.length > 0 ? (
+                  barberos.map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.nombre_completo || b.nombre}
+                    </option>
+                  ))
+                ) : (
+                  <option value={String(currentUser?.id || '')}>
+                    {currentUser?.nombre || 'Barbero en turno'}
+                  </option>
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div style={styles.formRow}>
+            <div style={{ flex: 1.2 }}>
+              <label style={styles.label}>Fecha de Atención *</label>
+              <input 
+                type="date"
+                required
+                value={formData.fecha}
+                onChange={(e) => setFormData({ ...formData, fecha: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={styles.label}>Hora Inicio *</label>
+              <input 
+                type="time"
+                required
+                value={formData.hora_inicio}
+                onChange={(e) => setFormData({ ...formData, hora_inicio: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={styles.label}>Hora Fin Estimada *</label>
+              <input 
+                type="time"
+                required
+                value={formData.hora_fin}
+                onChange={(e) => setFormData({ ...formData, hora_fin: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={styles.sectionTitleRow}>
+            <User size={20} color="#2563eb" />
+            <h3 style={styles.sectionTitle}>Datos del Cliente</h3>
+          </div>
+
+          <div>
+            <label style={styles.label}>Nombre Completo del Cliente *</label>
+            <input 
+              type="text"
+              required
+              placeholder="Ej. Carlos Mendoza"
+              value={formData.cliente_nombre}
+              onChange={(e) => setFormData({ ...formData, cliente_nombre: e.target.value })}
+              style={styles.input}
+            />
+          </div>
+
+          <div style={styles.formRow}>
+            <div style={{ flex: 1 }}>
+              <label style={styles.label}>Teléfono / WhatsApp</label>
+              <input 
+                type="tel"
+                placeholder="3123456789"
+                value={formData.cliente_telefono}
+                onChange={(e) => setFormData({ ...formData, cliente_telefono: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={styles.label}>Correo Electrónico</label>
+              <input 
+                type="email"
+                placeholder="cliente@ejemplo.com"
+                value={formData.cliente_correo}
+                onChange={(e) => setFormData({ ...formData, cliente_correo: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={styles.label}>Notas o Preferencias Especiales</label>
+            <textarea 
+              rows={3}
+              placeholder="Ej. Prefiere degradado bajo sin máquina cero, lavado al final..."
+              value={formData.notas}
+              onChange={(e) => setFormData({ ...formData, notas: e.target.value })}
+              style={{ ...styles.input, resize: 'vertical' }}
+            />
+          </div>
+
+          <div style={styles.formActions}>
+            <button 
+              type="button" 
+              onClick={() => navigate('/agenda')} 
+              style={styles.cancelBtn}
+            >
+              Cancelar
+            </button>
+            <button 
+              type="submit" 
+              disabled={loading}
+              style={styles.saveBtn}
+            >
+              <Save size={16} /> Confirmar y Guardar Cita
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+const styles: Record<string, React.CSSProperties> = {
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.5rem',
+    maxWidth: '800px',
+    margin: '0 auto',
+    width: '100%',
+  },
+  header: {
+    backgroundColor: '#ffffff',
+    padding: '1.25rem 1.5rem',
+    borderRadius: '12px',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+  },
+  backBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '36px',
+    height: '36px',
+    borderRadius: '8px',
+    backgroundColor: '#f1f5f9',
+    color: '#334155',
+    textDecoration: 'none',
+  },
+  title: {
+    fontSize: '1.35rem',
+    fontWeight: 700,
+    color: '#0f172a',
+    margin: 0,
+  },
+  subtitle: {
+    fontSize: '0.85rem',
+    color: '#64748b',
+    margin: '0.2rem 0 0 0',
+  },
+  successBox: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    backgroundColor: '#f0fdf4',
+    border: '1px solid #bbf7d0',
+    color: '#16a34a',
+    padding: '0.75rem 1rem',
+    borderRadius: '8px',
+    fontSize: '0.9rem',
+  },
+  errorBox: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    backgroundColor: '#fef2f2',
+    border: '1px solid #fecaca',
+    color: '#dc2626',
+    padding: '0.75rem 1rem',
+    borderRadius: '8px',
+    fontSize: '0.9rem',
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: '12px',
+    padding: '2rem',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+    border: '1px solid #f1f5f9',
+  },
+  form: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.25rem',
+  },
+  sectionTitleRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    paddingBottom: '0.75rem',
+    borderBottom: '1px solid #e2e8f0',
+    marginTop: '0.5rem',
+  },
+  sectionTitle: {
+    margin: 0,
+    fontSize: '1.05rem',
+    fontWeight: 700,
+    color: '#0f172a',
+  },
+  formRow: {
+    display: 'flex',
+    gap: '1.25rem',
+  },
+  label: {
+    display: 'block',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    color: '#334155',
+    marginBottom: '0.35rem',
+  },
+  input: {
+    width: '100%',
+    padding: '0.65rem 0.85rem',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    fontSize: '0.9rem',
+    color: '#0f172a',
+    boxSizing: 'border-box',
+    backgroundColor: '#ffffff',
+  },
+  formActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '1rem',
+    marginTop: '1.5rem',
+    paddingTop: '1rem',
+    borderTop: '1px solid #e2e8f0',
+  },
+  cancelBtn: {
+    padding: '0.65rem 1.25rem',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#f8fafc',
+    color: '#475569',
+    fontSize: '0.9rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  saveBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    padding: '0.65rem 1.5rem',
+    borderRadius: '8px',
+    border: 'none',
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    fontSize: '0.9rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+};

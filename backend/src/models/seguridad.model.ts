@@ -1,0 +1,455 @@
+import { pool } from '../config/db';
+import { hashPassword } from '../utils/hash';
+
+export interface Usuario {
+  id: string;
+  nombre: string;
+  email: string;
+  id_rol: number;
+  rol_nombre?: string;
+  estado: string;
+  created_at: string;
+}
+
+export interface RolPermiso {
+  id_rol: number;
+  rol_nombre: string;
+  id_opcion: number;
+  opcion_nombre: string;
+  modulo_nombre: string;
+  puede_crear: boolean;
+  puede_editar: boolean;
+  puede_consultar: boolean;
+}
+
+export interface Rol {
+  id: number;
+  nombre: string;
+  descripcion?: string;
+  estado: string;
+}
+
+export interface OpcionDetalle {
+  id: number;
+  id_modulo: number;
+  modulo_nombre: string;
+  nombre: string;
+  ruta: string;
+  activo: boolean;
+}
+
+export class SeguridadModel {
+  /**
+   * Obtiene la lista de usuarios con su rol correspondiente.
+   */
+  static async getUsuarios(): Promise<Usuario[]> {
+    const query = `
+      SELECT 
+        u.id::text AS id,
+        u.nombre_completo AS nombre,
+        u.correo AS email,
+        u.id_rol,
+        COALESCE(r.nombre, u.rol) AS rol_nombre,
+        LOWER(u.estado) AS estado,
+        u.created_at::text AS created_at
+      FROM usuarios u
+      LEFT JOIN roles r ON u.id_rol = r.id
+      ORDER BY u.created_at DESC;
+    `;
+    const result = await pool.query(query);
+    return result.rows;
+  }
+
+  /**
+   * Obtiene un usuario por ID (UUID o texto).
+   */
+  static async getUsuarioById(id: string | number): Promise<Usuario | null> {
+    const query = `
+      SELECT 
+        u.id::text AS id,
+        u.nombre_completo AS nombre,
+        u.correo AS email,
+        u.id_rol,
+        COALESCE(r.nombre, u.rol) AS rol_nombre,
+        LOWER(u.estado) AS estado,
+        u.created_at::text AS created_at
+      FROM usuarios u
+      LEFT JOIN roles r ON u.id_rol = r.id
+      WHERE u.id::text = $1::text;
+    `;
+    const result = await pool.query(query, [String(id)]);
+    return result.rows[0] || null;
+  }
+
+  /**
+   * Obtiene un usuario con su contrasena_hash por correo (para autenticación).
+   */
+  static async getUsuarioByEmail(email: string): Promise<any | null> {
+    const query = `
+      SELECT 
+        u.id::text AS id,
+        u.nombre_completo AS nombre,
+        u.correo AS email,
+        u.contrasena_hash AS password_hash,
+        u.id_rol,
+        COALESCE(r.nombre, u.rol) AS rol_nombre,
+        LOWER(u.estado) AS estado,
+        u.created_at::text AS created_at
+      FROM usuarios u
+      LEFT JOIN roles r ON u.id_rol = r.id
+      WHERE LOWER(u.correo) = LOWER($1);
+    `;
+    const result = await pool.query(query, [email.trim()]);
+    return result.rows[0] || null;
+  }
+
+  /**
+   * Registra un nuevo usuario en la tabla usuarios de BarberFlow.
+   */
+  static async createUsuario(data: {
+    nombre: string;
+    email: string;
+    password: string;
+    id_rol?: number;
+    estado?: string;
+  }): Promise<Usuario> {
+    const hashedPassword = hashPassword(data.password);
+    const rolId = data.id_rol || 2;
+    const estado = (data.estado || 'ACTIVO').toUpperCase();
+
+    // Mapear código de rol
+    let rolCodigo = 'OWNER';
+    if (rolId === 1) rolCodigo = 'SUPERADMIN';
+    else if (rolId === 3) rolCodigo = 'BARBER';
+
+    const query = `
+      INSERT INTO usuarios (
+        nombre_completo,
+        correo,
+        contrasena_hash,
+        id_rol,
+        rol,
+        estado,
+        tenant_id
+      )
+      VALUES (
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $6,
+        (SELECT id FROM tenants LIMIT 1)
+      )
+      RETURNING id::text AS id;
+    `;
+    const values = [
+      data.nombre.trim(),
+      data.email.trim().toLowerCase(),
+      hashedPassword,
+      rolId,
+      rolCodigo,
+      estado,
+    ];
+    const result = await pool.query(query, values);
+    const createdId = result.rows[0].id;
+
+    return (await this.getUsuarioById(createdId))!;
+  }
+
+  /**
+   * Actualiza los datos de un usuario en PostgreSQL.
+   */
+  static async updateUsuario(
+    id: string | number,
+    data: {
+      nombre?: string;
+      email?: string;
+      password?: string;
+      id_rol?: number;
+      estado?: string;
+    }
+  ): Promise<Usuario | null> {
+    const fields: string[] = [];
+    const values: any[] = [];
+    let idx = 1;
+
+    if (data.nombre !== undefined) {
+      fields.push(`nombre_completo = $${idx++}`);
+      values.push(data.nombre.trim());
+    }
+    if (data.email !== undefined) {
+      fields.push(`correo = $${idx++}`);
+      values.push(data.email.trim().toLowerCase());
+    }
+    if (data.password && data.password.trim().length > 0) {
+      fields.push(`contrasena_hash = $${idx++}`);
+      values.push(hashPassword(data.password.trim()));
+    }
+    if (data.id_rol !== undefined) {
+      fields.push(`id_rol = $${idx++}`);
+      values.push(data.id_rol);
+
+      let rolCodigo = 'OWNER';
+      if (data.id_rol === 1) rolCodigo = 'SUPERADMIN';
+      else if (data.id_rol === 3) rolCodigo = 'BARBER';
+      fields.push(`rol = $${idx++}`);
+      values.push(rolCodigo);
+    }
+    if (data.estado !== undefined) {
+      fields.push(`estado = $${idx++}`);
+      values.push(data.estado.toUpperCase());
+    }
+
+    if (fields.length === 0) return this.getUsuarioById(id);
+
+    fields.push(`updated_at = clock_timestamp()`);
+    const query = `
+      UPDATE usuarios
+      SET ${fields.join(', ')}
+      WHERE id::text = $${idx}::text
+      RETURNING id;
+    `;
+    values.push(String(id));
+
+    const result = await pool.query(query, values);
+    if (result.rows.length === 0) return null;
+    return this.getUsuarioById(id);
+  }
+
+  /**
+   * Elimina un usuario por su ID.
+   */
+  static async deleteUsuario(id: string | number): Promise<boolean> {
+    const result = await pool.query(`DELETE FROM usuarios WHERE id::text = $1::text RETURNING id;`, [String(id)]);
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Lista todos los roles disponibles en el sistema.
+   */
+  static async getRoles(): Promise<Rol[]> {
+    const result = await pool.query(`SELECT id, nombre, descripcion, estado FROM roles ORDER BY id ASC;`);
+    return result.rows;
+  }
+
+  /**
+   * Crea un nuevo rol en el sistema y opcionalmente clona permisos de un rol existente.
+   */
+  static async createRol(data: {
+    nombre: string;
+    descripcion?: string;
+    clonar_id_rol?: number;
+  }): Promise<Rol> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const rolRes = await client.query(
+        `INSERT INTO roles (nombre, descripcion, estado)
+         VALUES ($1, $2, 'ACTIVO')
+         RETURNING id, nombre, descripcion, estado;`,
+        [data.nombre.trim().toUpperCase(), data.descripcion?.trim() || null]
+      );
+      const newRol = rolRes.rows[0];
+
+      if (data.clonar_id_rol) {
+        await client.query(
+          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
+           SELECT $1, id_opcion, puede_consultar, puede_crear, puede_editar
+           FROM roles_opcion_permisos
+           WHERE id_rol = $2;`,
+          [newRol.id, data.clonar_id_rol]
+        );
+      } else {
+        await client.query(
+          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
+           SELECT $1, id, true, false, false
+           FROM opciones;`,
+          [newRol.id]
+        );
+      }
+
+      await client.query('COMMIT');
+      return newRol;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Obtiene la matriz de roles y permisos configurados por opción del sistema.
+   */
+  static async getPermisos(): Promise<RolPermiso[]> {
+    const query = `
+      SELECT 
+        rop.id_rol,
+        r.nombre AS rol_nombre,
+        rop.id_opcion,
+        o.nombre AS opcion_nombre,
+        m.nombre AS modulo_nombre,
+        rop.puede_crear,
+        rop.puede_editar,
+        rop.puede_consultar
+      FROM roles_opcion_permisos rop
+      INNER JOIN roles r ON rop.id_rol = r.id
+      INNER JOIN opciones o ON rop.id_opcion = o.id
+      INNER JOIN modulos m ON o.id_modulo = m.id
+      ORDER BY r.id ASC, m.orden ASC, o.id ASC;
+    `;
+    const result = await pool.query(query);
+    return result.rows;
+  }
+
+  /**
+   * Actualiza los permisos granulares para un rol sobre una opción.
+   */
+  static async updatePermiso(
+    id_rol: number,
+    id_opcion: number,
+    permisos: { puede_consultar?: boolean; puede_crear?: boolean; puede_editar?: boolean }
+  ): Promise<void> {
+    const query = `
+      INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
+      VALUES ($1, $2, COALESCE($3, true), COALESCE($4, false), COALESCE($5, false))
+      ON CONFLICT (id_rol, id_opcion) DO UPDATE SET
+        puede_consultar = COALESCE($3, roles_opcion_permisos.puede_consultar),
+        puede_crear = COALESCE($4, roles_opcion_permisos.puede_crear),
+        puede_editar = COALESCE($5, roles_opcion_permisos.puede_editar);
+    `;
+    await pool.query(query, [
+      id_rol,
+      id_opcion,
+      permisos.puede_consultar,
+      permisos.puede_crear,
+      permisos.puede_editar,
+    ]);
+  }
+
+  /**
+   * Lista todas las opciones del sistema con su estado activo/inactivo.
+   */
+  static async getOpciones(): Promise<OpcionDetalle[]> {
+    const query = `
+      SELECT 
+        o.id,
+        o.id_modulo,
+        m.nombre AS modulo_nombre,
+        o.nombre,
+        o.ruta,
+        COALESCE(o.activo, true) AS activo
+      FROM opciones o
+      INNER JOIN modulos m ON o.id_modulo = m.id
+      ORDER BY m.orden ASC, o.id ASC;
+    `;
+    const result = await pool.query(query);
+    return result.rows;
+  }
+
+  /**
+   * Activa o desactiva una opción del sistema.
+   */
+  static async toggleOpcion(id: number, activo: boolean): Promise<boolean> {
+    const result = await pool.query(
+      `UPDATE opciones SET activo = $1 WHERE id = $2 RETURNING id;`,
+      [activo, id]
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Obtiene la lista base de módulos registrados en PostgreSQL.
+   */
+  static async getModulosBase(): Promise<{ id: number; nombre: string; codigo: string; orden: number; activo: boolean }[]> {
+    const result = await pool.query(
+      `SELECT id, nombre, codigo, orden, COALESCE(activo, true) AS activo FROM modulos ORDER BY orden ASC, id ASC;`
+    );
+    return result.rows;
+  }
+
+  /**
+   * Registra un nuevo módulo en el sistema.
+   */
+  static async createModulo(data: {
+    nombre: string;
+    codigo: string;
+    orden?: number;
+    activo?: boolean;
+  }): Promise<{ id: number; nombre: string; codigo: string; orden: number; activo: boolean }> {
+    let orden = data.orden;
+    if (!orden) {
+      const maxRes = await pool.query(`SELECT COALESCE(MAX(orden), 0) + 1 AS next_orden FROM modulos;`);
+      orden = parseInt(maxRes.rows[0].next_orden, 10);
+    }
+    const activo = data.activo !== false;
+
+    const result = await pool.query(
+      `INSERT INTO modulos (nombre, codigo, orden, activo)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, nombre, codigo, orden, activo;`,
+      [data.nombre.trim(), data.codigo.trim().toUpperCase(), orden, activo]
+    );
+    return result.rows[0];
+  }
+
+  /**
+   * Registra una nueva opción del sistema y le inicializa permisos a todos los roles.
+   */
+  static async createOpcion(data: {
+    id_modulo: number;
+    nombre: string;
+    ruta: string;
+    activo?: boolean;
+  }): Promise<OpcionDetalle> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const activo = data.activo !== false;
+      const opcRes = await client.query(
+        `INSERT INTO opciones (id_modulo, nombre, ruta, activo)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, id_modulo, nombre, ruta, activo;`,
+        [data.id_modulo, data.nombre.trim(), data.ruta.trim(), activo]
+      );
+      const nuevaOpcion = opcRes.rows[0];
+
+      // Inicializar permisos en roles_opcion_permisos para todos los roles
+      const rolesRes = await client.query(`SELECT id, nombre FROM roles;`);
+      for (const rol of rolesRes.rows) {
+        const esSuper = rol.nombre.toUpperCase() === 'SUPERADMIN';
+        await client.query(
+          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+          [rol.id, nuevaOpcion.id, true, esSuper, esSuper]
+        );
+      }
+
+      await client.query('COMMIT');
+
+      const detalleRes = await pool.query(
+        `SELECT 
+           o.id,
+           o.id_modulo,
+           m.nombre AS modulo_nombre,
+           o.nombre,
+           o.ruta,
+           COALESCE(o.activo, true) AS activo
+         FROM opciones o
+         INNER JOIN modulos m ON o.id_modulo = m.id
+         WHERE o.id = $1;`,
+        [nuevaOpcion.id]
+      );
+      return detalleRes.rows[0];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+}

@@ -1,0 +1,925 @@
+import React, { useState, useEffect } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { 
+  LayoutDashboard, 
+  Scissors, 
+  Calendar, 
+  Building2, 
+  ShieldCheck, 
+  Shield,
+  Users,
+  Clock,
+  PlusCircle,
+  Settings,
+  Menu, 
+  X, 
+  ChevronRight, 
+  CheckCircle2, 
+  LogOut
+} from 'lucide-react';
+import { api } from './services/api';
+import { ModuloSistema } from './types';
+import { useAuth } from './context/AuthContext';
+
+export interface DashboardLayoutProps {
+  children?: React.ReactNode;
+}
+
+// Estructura predeterminada jerárquica alineada con PostgreSQL
+const DEFAULT_MODULOS: ModuloSistema[] = [
+  {
+    id: 1,
+    nombre: 'Administración',
+    codigo: 'MOD_ADMIN',
+    orden: 1,
+    opciones: [
+      { id: 1, id_modulo: 1, nombre: 'Barberías Registradas', ruta: '/admin/barberias' },
+      { id: 2, id_modulo: 1, nombre: 'Usuarios Globales', ruta: '/admin/usuarios' },
+      { id: 3, id_modulo: 1, nombre: 'Roles y Permisos RBAC', ruta: '/admin/roles' },
+    ]
+  },
+  {
+    id: 3,
+    nombre: 'Catálogo',
+    codigo: 'MOD_SERVICIOS',
+    orden: 2,
+    opciones: [
+      { id: 4, id_modulo: 3, nombre: 'Lista de Servicios', ruta: '/servicios' },
+      { id: 5, id_modulo: 3, nombre: 'Registrar Servicio', ruta: '/servicios/nuevo' },
+    ]
+  },
+  {
+    id: 4,
+    nombre: 'Operaciones & Agenda',
+    codigo: 'MOD_AGENDA',
+    orden: 3,
+    opciones: [
+      { id: 6, id_modulo: 4, nombre: 'Agenda de Turnos', ruta: '/agenda' },
+      { id: 7, id_modulo: 4, nombre: 'Agendar Nueva Cita', ruta: '/agenda/nueva' },
+    ]
+  },
+  {
+    id: 2,
+    nombre: 'Configuración',
+    codigo: 'MOD_NEGOCIO',
+    orden: 4,
+    opciones: [
+      { id: 8, id_modulo: 2, nombre: 'Perfil de Barbería', ruta: '/negocio/perfil' },
+      { id: 9, id_modulo: 2, nombre: 'Horarios y Turnos', ruta: '/negocio/horarios' },
+    ]
+  }
+];
+
+export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [modulos, setModulos] = useState<ModuloSistema[]>(DEFAULT_MODULOS);
+  const location = useLocation();
+
+  const { 
+    currentUser, 
+    logout,
+    isProfileModalOpen, 
+    setIsProfileModalOpen 
+  } = useAuth();
+
+  const [welcomeToast, setWelcomeToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const toast = sessionStorage.getItem('sg_welcome_toast');
+    if (toast) {
+      setWelcomeToast(toast);
+      sessionStorage.removeItem('sg_welcome_toast');
+      const timer = setTimeout(() => setWelcomeToast(null), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  const fetchModulos = React.useCallback(() => {
+    const isSuper = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'SUPERADMIN';
+    const rolId = isSuper ? undefined : currentUser?.id_rol;
+
+    api.getModulos(false, rolId)
+      .then((res) => {
+        if (res.data && res.data.length > 0) {
+          const filtered = res.data.map((m) => ({
+            ...m,
+            opciones: m.opciones.filter((o) => o.activo !== false),
+          })).filter((m) => m.opciones.length > 0);
+          setModulos(filtered);
+        }
+      })
+      .catch(() => {
+        // En caso de desconexión mantiene módulos por defecto
+      });
+  }, [currentUser?.id_rol, currentUser?.rol_nombre, currentUser?.rol]);
+
+  useEffect(() => {
+    fetchModulos();
+
+    const handleModulosUpdated = () => {
+      fetchModulos();
+    };
+
+    window.addEventListener('sg:modulos-updated', handleModulosUpdated);
+    window.addEventListener('sg:permisos-updated', handleModulosUpdated);
+    return () => {
+      window.removeEventListener('sg:modulos-updated', handleModulosUpdated);
+      window.removeEventListener('sg:permisos-updated', handleModulosUpdated);
+    };
+  }, [fetchModulos]);
+
+  // Cerrar sidebar al cambiar de ruta en móvil
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
+
+  const getModuloIcon = (codigo: string) => {
+    switch (codigo) {
+      case 'MOD_ADMIN':
+        return ShieldCheck;
+      case 'MOD_SERVICIOS':
+        return Scissors;
+      case 'MOD_AGENDA':
+        return Calendar;
+      case 'MOD_NEGOCIO':
+        return Settings;
+      default:
+        return LayoutDashboard;
+    }
+  };
+
+  const getOpcionIcon = (ruta: string) => {
+    if (ruta.includes('barberias')) return Building2;
+    if (ruta.includes('usuarios')) return Users;
+    if (ruta.includes('roles')) return Shield;
+    if (ruta.includes('nuevo') || ruta.includes('nueva')) return PlusCircle;
+    if (ruta.includes('servicios')) return Scissors;
+    if (ruta.includes('agenda')) return Calendar;
+    if (ruta.includes('horarios')) return Clock;
+    if (ruta.includes('perfil') || ruta.includes('negocio')) return Building2;
+    return LayoutDashboard;
+  };
+
+  const isRouteActive = (opcionRuta: string) => {
+    const current = location.pathname;
+    if (current === opcionRuta) return true;
+    if (opcionRuta === '/servicios' && current.startsWith('/servicios/') && !current.includes('/nuevo')) return true;
+    return false;
+  };
+
+  const isSuperadmin = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'SUPERADMIN';
+  const allowedRoutes = modulos.flatMap((m) => m.opciones.map((o) => o.ruta));
+  
+  const isCurrentRouteAllowed =
+    isSuperadmin ||
+    location.pathname === '/dashboard' ||
+    location.pathname === '/' ||
+    allowedRoutes.some((r) => isRouteActive(r));
+
+  const activeOption = modulos
+    .flatMap((m) => m.opciones)
+    .find((o) => isRouteActive(o.ruta)) || modulos[0]?.opciones[0];
+
+  const activeModule = modulos.find((m) =>
+    m.opciones.some((o) => o.id === activeOption?.id)
+  ) || modulos[0];
+
+  const userInitials = currentUser?.nombre
+    ? currentUser.nombre
+        .split(' ')
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'BF';
+
+  return (
+    <div className="layout-container">
+      {/* Barra lateral / Aside */}
+      <aside className={`layout-sidebar ${sidebarOpen ? 'open' : ''}`}>
+        {/* Cabecera del Sidebar */}
+        <div style={styles.asideHeader}>
+          <div style={styles.logoBadge}>
+            <Scissors size={20} color="#ffffff" />
+          </div>
+          <div style={{ flex: 1 }}>
+            <h2 style={styles.brandTitle}>BarberFlow</h2>
+            <span style={styles.brandSubtitle}>
+              {currentUser?.tenant_id ? 'Barbería Operativa' : 'Plataforma Global'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            style={styles.closeMobileSidebarBtn}
+            aria-label="Cerrar menú"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Indicador de estado del sistema */}
+        <div style={styles.dbStatusBox}>
+          <div style={styles.dbStatusDot} />
+          <span style={styles.dbStatusText}>Sistema en Línea &bull; PostgreSQL</span>
+        </div>
+
+        {/* Enlace rápido al Panel General */}
+        <div style={{ padding: '0.75rem 1rem 0 1rem' }}>
+          <NavLink
+            to="/dashboard"
+            end={true}
+            onClick={() => setSidebarOpen(false)}
+            style={() => ({
+              ...styles.optionLink,
+              ...(location.pathname === '/dashboard' || location.pathname === '/' ? styles.optionLinkActive : {}),
+            })}
+          >
+            <LayoutDashboard size={16} style={{ minWidth: '16px' }} />
+            <span style={styles.optionLabel}>Panel General</span>
+          </NavLink>
+        </div>
+
+        {/* Navegación Jerárquica por Módulos y Sub-opciones */}
+        <nav style={styles.navContainer}>
+          <div style={styles.modulesScroll}>
+            {modulos.map((modulo) => {
+              const ModIcon = getModuloIcon(modulo.codigo);
+              const isModuleActive = modulo.id === activeModule?.id;
+
+              return (
+                <div key={modulo.id} style={styles.moduleSection}>
+                  <div style={{
+                    ...styles.moduleHeader,
+                    color: isModuleActive ? '#93c5fd' : '#94a3b8',
+                  }}>
+                    <ModIcon size={15} />
+                    <span style={styles.moduleName}>{modulo.nombre}</span>
+                  </div>
+
+                  <ul style={styles.optionsList}>
+                    {modulo.opciones.map((opcion) => {
+                      const OpIcon = getOpcionIcon(opcion.ruta);
+                      const isOptionActive = isRouteActive(opcion.ruta);
+
+                      return (
+                        <li key={opcion.id} style={styles.optionItem}>
+                          <NavLink
+                            to={opcion.ruta}
+                            end={true}
+                            onClick={() => setSidebarOpen(false)}
+                            style={() => ({
+                              ...styles.optionLink,
+                              ...(isOptionActive ? styles.optionLinkActive : {}),
+                            })}
+                          >
+                            <OpIcon size={16} style={{ minWidth: '16px' }} />
+                            <span style={styles.optionLabel}>{opcion.nombre}</span>
+                            {isOptionActive && <ChevronRight size={14} style={{ marginLeft: 'auto' }} />}
+                          </NavLink>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Sección de Usuario Logueado */}
+        <div style={styles.userSectionSidebar}>
+          <div 
+            style={styles.userProfileCard}
+            onClick={() => setIsProfileModalOpen(true)}
+            role="button"
+            tabIndex={0}
+            title="Haz clic para ver tu perfil"
+          >
+            <div style={styles.userAvatar}>
+              {userInitials}
+              <div style={styles.userOnlineIndicator} />
+            </div>
+
+            <div style={styles.userInfoSidebar}>
+              <div style={styles.userNameSidebar}>{currentUser?.nombre || 'Usuario'}</div>
+              <div style={styles.userRoleSidebar}>{currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}</div>
+            </div>
+
+            <ChevronRight size={16} color="#94a3b8" />
+          </div>
+        </div>
+
+        <div style={styles.asideFooter}>
+          <p style={styles.asideFooterText}>BarberFlow Multi-Tenant &bull; Supabase</p>
+        </div>
+      </aside>
+
+      {/* Backdrop overlay para pantallas móviles */}
+      {sidebarOpen && (
+        <div
+          className="layout-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          role="presentation"
+        />
+      )}
+
+      {/* Contenedor principal derecho (Header + Main) */}
+      <div className="layout-content-area">
+        <header style={styles.header} className="header-container">
+          <div style={styles.headerLeft}>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="mobile-menu-btn"
+              aria-label="Abrir menú de navegación"
+            >
+              <Menu size={20} />
+            </button>
+
+            <div style={styles.breadcrumb} className="breadcrumb-text">
+              <span style={styles.breadcrumbModule}>
+                {activeModule?.nombre || 'BarberFlow'}
+              </span>
+              <span style={styles.breadcrumbSeparator}>/</span>
+              <span style={styles.breadcrumbOption}>
+                {location.pathname === '/dashboard' || location.pathname === '/' ? 'Panel General' : (activeOption?.nombre || 'Vista')}
+              </span>
+            </div>
+          </div>
+
+          <div style={styles.headerRight}>
+            <button
+              type="button"
+              onClick={() => setIsProfileModalOpen(true)}
+              style={styles.userHeaderBtn}
+              className="user-profile-header-btn"
+              title="Ver datos de usuario logueado"
+            >
+              <div style={styles.userAvatarSmall}>{userInitials}</div>
+              <span style={styles.userHeaderName} className="user-header-name">
+                {currentUser?.nombre ? currentUser.nombre.split(' ')[0] : 'Usuario'}
+              </span>
+              <span style={styles.userBadge} className="user-header-badge">
+                {currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={logout}
+              style={{
+                ...styles.userHeaderBtn,
+                backgroundColor: '#fef2f2',
+                borderColor: '#fecaca',
+                color: '#dc2626',
+              }}
+              title="Cerrar sesión"
+            >
+              <LogOut size={15} color="#dc2626" />
+              <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Salir</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Notificación Flotante de Bienvenida */}
+        {welcomeToast && (
+          <div style={styles.welcomeToast} className="fade-in">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <div style={styles.welcomeIconCircle}>
+                <CheckCircle2 size={18} color="#16a34a" />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.85rem', color: '#166534' }}>¡Sesión Iniciada!</div>
+                <div style={{ fontSize: '0.78rem', color: '#15803d' }}>{welcomeToast}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setWelcomeToast(null)}
+              style={styles.closeToastBtn}
+              aria-label="Cerrar notificación"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        {/* Contenido principal con renderizado en el layout sin popups */}
+        <main style={styles.main} className="main-content">
+          {isCurrentRouteAllowed ? (
+            children || <Outlet />
+          ) : (
+            <div style={styles.accessDeniedCard}>
+              <div style={styles.deniedIconBox}>
+                <ShieldCheck size={34} />
+              </div>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.5rem' }}>
+                Opción Bloqueada por Permisos
+              </h2>
+              <p style={{ color: '#64748b', fontSize: '0.9rem', maxWidth: '440px', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+                Tu rol actual (<strong>{currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}</strong>) no cuenta con autorización para acceder a esta sección.
+              </p>
+              <NavLink to="/dashboard" style={styles.returnBtn}>
+                Volver al Panel General
+              </NavLink>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* MODAL: Mi Perfil */}
+      {isProfileModalOpen && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modalContent}>
+            <div style={styles.modalHeader}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={styles.modalAvatarLarge}>{userInitials}</div>
+                <div>
+                  <h3 style={styles.modalTitle}>{currentUser?.nombre || 'Usuario'}</h3>
+                  <span style={styles.modalEmail}>{currentUser?.email || ''}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsProfileModalOpen(false)}
+                style={styles.closeBtn}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={styles.modalBody}>
+              <div style={styles.infoRow}>
+                <span style={styles.infoLabel}>Nombre Completo:</span>
+                <span style={{ fontWeight: 600, color: '#0f172a' }}>{currentUser?.nombre}</span>
+              </div>
+              <div style={styles.infoRow}>
+                <span style={styles.infoLabel}>Correo:</span>
+                <span style={{ color: '#475569' }}>{currentUser?.email}</span>
+              </div>
+              <div style={styles.infoRow}>
+                <span style={styles.infoLabel}>Rol Asignado:</span>
+                <span style={styles.roleTag}>{currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}</span>
+              </div>
+              <div style={styles.infoRow}>
+                <span style={styles.infoLabel}>Tenant ID:</span>
+                <span style={{ fontSize: '0.8rem', color: '#64748b', wordBreak: 'break-all' }}>
+                  {currentUser?.tenant_id || 'Superadmin (Sin aislamiento de tenant)'}
+                </span>
+              </div>
+              <div style={styles.infoRow}>
+                <span style={styles.infoLabel}>Estado Cuenta:</span>
+                <span style={{ color: '#16a34a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <CheckCircle2 size={14} /> Cuenta Activa
+                </span>
+              </div>
+            </div>
+
+            <div style={{ ...styles.modalFooter, display: 'flex', justifyContent: 'space-between' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsProfileModalOpen(false);
+                  logout();
+                }}
+                style={styles.logoutModalBtn}
+              >
+                <LogOut size={16} />
+                <span>Cerrar Sesión</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsProfileModalOpen(false)}
+                style={styles.closeModalBtn}
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const styles: Record<string, React.CSSProperties> = {
+  asideHeader: {
+    padding: '1.25rem 1.5rem',
+    borderBottom: '1px solid #1e293b',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+  },
+  logoBadge: {
+    backgroundColor: '#0f172a',
+    border: '1px solid #334155',
+    color: '#ffffff',
+    borderRadius: '10px',
+    width: '38px',
+    height: '38px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+  },
+  brandTitle: {
+    fontSize: '1.15rem',
+    fontWeight: 700,
+    margin: 0,
+    color: '#ffffff',
+  },
+  brandSubtitle: {
+    fontSize: '0.72rem',
+    color: '#94a3b8',
+  },
+  closeMobileSidebarBtn: {
+    display: 'none',
+    background: 'transparent',
+    border: 'none',
+    color: '#94a3b8',
+    cursor: 'pointer',
+  },
+  dbStatusBox: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    padding: '0.65rem 1.25rem',
+    backgroundColor: '#0f172a',
+    borderBottom: '1px solid #1e293b',
+  },
+  dbStatusDot: {
+    width: '7px',
+    height: '7px',
+    borderRadius: '50%',
+    backgroundColor: '#22c55e',
+  },
+  dbStatusText: {
+    fontSize: '0.75rem',
+    color: '#94a3b8',
+    fontWeight: 500,
+  },
+  navContainer: {
+    flex: 1,
+    overflowY: 'auto',
+    padding: '1rem 0',
+  },
+  modulesScroll: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.25rem',
+  },
+  moduleSection: {
+    padding: '0 1rem',
+  },
+  moduleHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    marginBottom: '0.45rem',
+    padding: '0 0.5rem',
+  },
+  moduleName: {
+    flex: 1,
+  },
+  optionsList: {
+    listStyle: 'none',
+    padding: 0,
+    margin: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.2rem',
+  },
+  optionItem: {
+    width: '100%',
+  },
+  optionLink: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.65rem',
+    padding: '0.55rem 0.85rem',
+    borderRadius: '8px',
+    color: '#cbd5e1',
+    textDecoration: 'none',
+    fontSize: '0.85rem',
+    fontWeight: 500,
+    transition: 'all 0.15s ease',
+  },
+  optionLinkActive: {
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    fontWeight: 600,
+  },
+  optionLabel: {
+    flex: 1,
+  },
+  userSectionSidebar: {
+    padding: '1rem',
+    borderTop: '1px solid #1e293b',
+  },
+  userProfileCard: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    padding: '0.5rem',
+    borderRadius: '8px',
+    backgroundColor: '#0f172a',
+    cursor: 'pointer',
+    border: '1px solid #1e293b',
+  },
+  userAvatar: {
+    width: '34px',
+    height: '34px',
+    borderRadius: '50%',
+    backgroundColor: '#3b82f6',
+    color: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontWeight: 700,
+    fontSize: '0.8rem',
+    position: 'relative',
+  },
+  userOnlineIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: '9px',
+    height: '9px',
+    borderRadius: '50%',
+    backgroundColor: '#22c55e',
+    border: '2px solid #0f172a',
+  },
+  userInfoSidebar: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  userNameSidebar: {
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    color: '#ffffff',
+    whiteSpace: 'nowrap',
+    textOverflow: 'ellipsis',
+    overflow: 'hidden',
+  },
+  userRoleSidebar: {
+    fontSize: '0.72rem',
+    color: '#94a3b8',
+  },
+  asideFooter: {
+    padding: '0.75rem 1rem',
+    borderTop: '1px solid #1e293b',
+    textAlign: 'center',
+  },
+  asideFooterText: {
+    fontSize: '0.7rem',
+    color: '#64748b',
+    margin: 0,
+  },
+  header: {
+    height: '64px',
+    backgroundColor: '#ffffff',
+    borderBottom: '1px solid #e2e8f0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '0 1.5rem',
+  },
+  headerLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '1rem',
+  },
+  breadcrumb: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    fontSize: '0.85rem',
+  },
+  breadcrumbModule: {
+    color: '#64748b',
+    fontWeight: 500,
+  },
+  breadcrumbSeparator: {
+    color: '#cbd5e1',
+  },
+  breadcrumbOption: {
+    color: '#0f172a',
+    fontWeight: 600,
+  },
+  headerRight: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+  },
+  userHeaderBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: '8px',
+    padding: '0.35rem 0.65rem',
+    cursor: 'pointer',
+  },
+  userAvatarSmall: {
+    width: '26px',
+    height: '26px',
+    borderRadius: '50%',
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+  },
+  userHeaderName: {
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    color: '#334155',
+  },
+  userBadge: {
+    backgroundColor: '#e2e8f0',
+    color: '#475569',
+    fontSize: '0.7rem',
+    fontWeight: 700,
+    padding: '0.15rem 0.45rem',
+    borderRadius: '4px',
+  },
+  welcomeToast: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#f0fdf4',
+    borderBottom: '1px solid #bbf7d0',
+    padding: '0.65rem 1.5rem',
+  },
+  welcomeIconCircle: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeToastBtn: {
+    background: 'transparent',
+    border: 'none',
+    color: '#16a34a',
+    cursor: 'pointer',
+  },
+  main: {
+    flex: 1,
+    padding: '1.5rem',
+    backgroundColor: '#f8fafc',
+    overflowY: 'auto',
+  },
+  accessDeniedCard: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '3.5rem 1.5rem',
+    backgroundColor: '#ffffff',
+    borderRadius: '12px',
+    border: '1px solid #fee2e2',
+    textAlign: 'center',
+    margin: '2rem auto',
+    maxWidth: '540px',
+  },
+  deniedIconBox: {
+    width: '60px',
+    height: '60px',
+    borderRadius: '50%',
+    backgroundColor: '#fef2f2',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '1rem',
+    color: '#dc2626',
+  },
+  returnBtn: {
+    padding: '0.65rem 1.3rem',
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    borderRadius: '8px',
+    fontWeight: 600,
+    textDecoration: 'none',
+    fontSize: '0.85rem',
+  },
+  modalOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backdropFilter: 'blur(3px)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+    padding: '1rem',
+  },
+  modalContent: {
+    backgroundColor: '#ffffff',
+    borderRadius: '12px',
+    width: '100%',
+    maxWidth: '480px',
+    overflow: 'hidden',
+    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+  },
+  modalHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '1.25rem 1.5rem',
+    borderBottom: '1px solid #e2e8f0',
+  },
+  modalAvatarLarge: {
+    width: '46px',
+    height: '46px',
+    borderRadius: '50%',
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '1.1rem',
+    fontWeight: 700,
+  },
+  modalTitle: {
+    margin: 0,
+    fontSize: '1.15rem',
+    fontWeight: 700,
+    color: '#0f172a',
+  },
+  modalEmail: {
+    fontSize: '0.8rem',
+    color: '#64748b',
+  },
+  closeBtn: {
+    background: 'transparent',
+    border: 'none',
+    color: '#64748b',
+    cursor: 'pointer',
+  },
+  modalBody: {
+    padding: '1.5rem',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.85rem',
+  },
+  infoRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: '0.5rem',
+    borderBottom: '1px solid #f1f5f9',
+    fontSize: '0.85rem',
+  },
+  infoLabel: {
+    color: '#64748b',
+    fontWeight: 500,
+  },
+  roleTag: {
+    backgroundColor: '#eff6ff',
+    color: '#1d4ed8',
+    padding: '0.2rem 0.55rem',
+    borderRadius: '4px',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+  },
+  modalFooter: {
+    padding: '1rem 1.5rem',
+    borderTop: '1px solid #e2e8f0',
+    backgroundColor: '#f8fafc',
+  },
+  logoutModalBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    backgroundColor: '#fee2e2',
+    color: '#dc2626',
+    border: '1px solid #fecaca',
+    padding: '0.55rem 1rem',
+    borderRadius: '6px',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  closeModalBtn: {
+    padding: '0.55rem 1.15rem',
+    borderRadius: '6px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
+    color: '#475569',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+};
+
+export default DashboardLayout;

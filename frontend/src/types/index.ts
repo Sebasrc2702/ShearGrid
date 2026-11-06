@@ -1,0 +1,152 @@
+export interface Tenant {
+  id: string;
+  nombre_comercial: string;
+  slug_url: string;
+  estado_cuenta: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
+  logo_url?: string | null;
+  banner_url?: string | null;
+  direccion?: string | null;
+  telefono?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface Usuario {
+  id: string | number;
+  nombre?: string;
+  nombre_completo?: string;
+  email?: string;
+  correo?: string;
+  id_rol?: number;
+  rol?: string;
+  rol_nombre?: string;
+  foto_url?: string | null;
+  tenant_id?: string | null;
+  estado: string;
+  created_at?: string;
+  token?: string;
+  redirectTo?: string;
+  permisos?: PermisoModulo[];
+}
+
+export interface Servicio {
+  id: string;
+  tenant_id: string;
+  nombre: string;
+  categoria?: string;
+  duracion_minutos: number;
+  precio_referencial: number;
+  descripcion?: string | null;
+  icono_estilo?: string;
+  popular: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface HorarioBarbero {
+  id: string;
+  tenant_id: string;
+  usuario_id: string;
+  dia_semana: number;
+  hora_inicio: string;
+  hora_fin: string;
+  barbero_nombre?: string;
+}
+
+export interface Cita {
+  id: string;
+  tenant_id: string;
+  barbero_id: string;
+  barbero_nombre?: string;
+  servicio_id?: string | null;
+  servicio_nombre?: string;
+  precio_servicio?: number;
+  fecha: string;
+  hora_inicio: string;
+  hora_fin: string;
+  estado: 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA' | 'PENDIENTE';
+  cliente_nombre?: string | null;
+  cliente_telefono?: string | null;
+  cliente_correo?: string | null;
+  token_cancelacion?: string;
+  recordatorio_enviado?: boolean;
+  notas?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface DashboardKPIs {
+  citasHoy: number;
+  citasConfirmadas: number;
+  serviciosActivos: number;
+  barberosActivos: number;
+  ingresosEstimadosHoy: number;
+  estadoCuentaTenant?: string;
+  nombreTenant?: string;
+}
+
+export interface DashboardResumen {
+  kpis: DashboardKPIs;
+  citasProximas: Cita[];
+  serviciosPopulares?: Servicio[];
+}
+
+export interface OpcionSistema {
+  id: number;
+  id_modulo: number;
+  nombre: string;
+  ruta: string;
+  activo?: boolean;
+}
+
+export interface ModuloSistema {
+  id: number;
+  nombre: string;
+  codigo: string;
+  orden: number;
+  opciones: OpcionSistema[];
+}
+
+export interface PermisoOpcion {
+  opcion_id: number;
+  opcion_nombre: string;
+  opcion_ruta: string;
+  puede_crear: boolean;
+  puede_editar: boolean;
+  puede_consultar: boolean;
+  puede_eliminar: boolean;
+}
+
+export interface PermisoModulo {
+  codigo: string;
+  nombre: string;
+  opciones: PermisoOpcion[];
+}
+
+export interface Rol {
+  id: number;
+  nombre: string;
+  descripcion?: string;
+  estado: string;
+}
+
+export interface RolPermiso {
+  id_rol: number;
+  rol_nombre: string;
+  id_opcion: number;
+  opcion_nombre: string;
+  modulo_nombre: string;
+  puede_crear: boolean;
+  puede_editar: boolean;
+  puede_consultar: boolean;
+  puede_eliminar?: boolean;
+}
+
+export interface OpcionDetalle {
+  id: number;
+  id_modulo: number;
+  modulo_nombre: string;
+  nombre: string;
+  ruta: string;
+  activo: boolean;
+}

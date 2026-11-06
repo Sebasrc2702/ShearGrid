@@ -1,0 +1,49 @@
+{
+  "name": "inventarios-miscelanea-sg-backend",
+  "version": "1.0.0",
+  "description": "Backend API para Inventarios_MiscelaneaSG - Backoffice de gestión financiera e inventarios",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc && esbuild src/app.ts --bundle --platform=node --target=node20 --outfile=dist/app.js --format=cjs --external:pg-native",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
+    "db:init": "tsx src/database/initDb.ts",
+    "db:migrate": "tsx src/database/migrate.ts",
+    "db:reset-clean": "tsx src/database/resetAndSeedClean.ts",
+    "test:stress": "tsx src/tests/stressTest.ts",
+    "test:trazabilidad": "tsx src/tests/trazabilidadGananciasTest.ts",
+    "test:conversion": "tsx src/tests/factorConversionTest.ts",
+    "test:fraccionada": "tsx src/tests/ventaFraccionadaTest.ts"
+  },
+  "keywords": [
+    "inventory",
+    "kardex",
+    "express",
+    "postgresql",
+    "typescript"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^189.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.3.1",
+    "pg": "^8.13.3"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.13.9",
+    "@types/pg": "^8.11.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}

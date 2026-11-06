@@ -1,0 +1,593 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+/* ==============================================================================
+   SISTEMA DE DISEÑO PREMIUM — INVENTARIOS MISCELÁNEA SG
+   Diseño moderno, cálido y profesional para PC y Celular
+   ============================================================================== */
+:root {
+  /* Tipografía */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  
+  /* Paleta de Superficies — Tonos cálidos y limpios */
+  --bg-main: #f4f6fb;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f0f3fa;
+  --bg-surface-elevated: #ffffff;
+  --bg-sidebar: linear-gradient(195deg, #0c1222 0%, #141e36 45%, #1a2744 100%);
+  --bg-sidebar-solid: #0f1729;
+  --border-color: #e1e5ee;
+  --border-color-light: #eef1f6;
+  --border-color-focus: #6366f1;
+  
+  /* Textos */
+  --text-primary: #0f1729;
+  --text-secondary: #374151;
+  --text-muted: #6b7280;
+  --text-sidebar: #d1d5e0;
+  --text-sidebar-muted: #8b93a7;
+  --text-sidebar-active: #ffffff;
+  
+  /* Acento Principal — Índigo / Violeta Suave */
+  --primary: #6366f1;
+  --primary-hover: #5457e5;
+  --primary-dark: #4f46e5;
+  --primary-light: #eef2ff;
+  --primary-border: #c7d2fe;
+  --primary-glow: rgba(99, 102, 241, 0.18);
+  
+  /* Semántica y Estados */
+  --success: #059669;
+  --success-light: #ecfdf5;
+  --success-border: #a7f3d0;
+  
+  --warning: #d97706;
+  --warning-light: #fffbeb;
+  --warning-border: #fde68a;
+  
+  --danger: #dc2626;
+  --danger-light: #fef2f2;
+  --danger-border: #fecaca;
+  
+  --info: #0284c7;
+  --info-light: #f0f9ff;
+  --info-border: #bae6fd;
+
+  /* Dimensiones y Layout */
+  --sidebar-width: 272px;
+  --header-height: 62px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+  
+  /* Sombras Multicapa Sutiles */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
+  --shadow-lg: 0 12px 28px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
+  --shadow-xl: 0 20px 40px -6px rgba(15, 23, 42, 0.12), 0 8px 16px -4px rgba(15, 23, 42, 0.05);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+  --shadow-input-focus: 0 0 0 3px var(--primary-glow);
+  
+  /* Transiciones */
+  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ==============================================================================
+   RESETEO Y BASES
+   ============================================================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  min-height: 100vh;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Enfoque accesible visible */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-input-focus);
+  border-radius: var(--radius-sm);
+}
+
+/* ==============================================================================
+   SCROLLBARS — Minimalistas y elegantes
+   ============================================================================== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #c8cdd8;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #9ca3af;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c8cdd8 transparent;
+}
+
+/* ==============================================================================
+   LAYOUT PRINCIPAL
+   ============================================================================== */
+.layout-container {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  position: relative;
+  background-color: var(--bg-main);
+}
+
+/* Sidebar */
+.layout-sidebar {
+  width: var(--sidebar-width);
+  background: var(--bg-sidebar);
+  color: #f0f2f5;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1000;
+  transition: transform var(--transition-smooth);
+  box-shadow: 2px 0 24px rgba(0, 0, 0, 0.18);
+  user-select: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+/* Área de Contenido Principal */
+.layout-content-area {
+  flex: 1;
+  margin-left: var(--sidebar-width);
+  width: calc(100% - var(--sidebar-width));
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--bg-main);
+  transition: margin-left var(--transition-smooth), width var(--transition-smooth);
+}
+
+/* Header Superior */
+.header-container {
+  height: var(--header-height);
+  background-color: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.75rem;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+/* Contenido Principal */
+.main-content {
+  flex: 1;
+  padding: 1.75rem;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* Botón menú móvil */
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  padding: 0.45rem;
+  width: 40px;
+  height: 40px;
+  transition: all var(--transition-fast);
+}
+
+.mobile-menu-btn:hover {
+  background-color: var(--bg-surface-hover);
+  border-color: #c8cdd8;
+  box-shadow: var(--shadow-sm);
+}
+
+.mobile-menu-btn:active {
+  transform: scale(0.96);
+}
+
+.layout-backdrop {
+  display: none;
+}
+
+/* ==============================================================================
+   FORMULARIOS, INPUTS Y BOTONES
+   ============================================================================== */
+input, select, textarea, button {
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: inherit;
+}
+
+/* Botones */
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: all var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* Inputs y Selects */
+input[type="text"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input[type="date"],
+select,
+textarea {
+  touch-action: manipulation;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+  border-radius: var(--radius-sm);
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--primary) !important;
+  box-shadow: var(--shadow-input-focus) !important;
+  outline: none;
+  background-color: #fefeff !important;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #9ca3af;
+  font-weight: 400;
+}
+
+/* ==============================================================================
+   TABLAS RESPONSIVAS
+   ============================================================================== */
+.responsive-table-container {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--radius-md);
+  margin-bottom: 0.75rem;
+  position: relative;
+  background-color: var(--bg-surface);
+}
+
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+table thead th {
+  background-color: #f8f9fc !important;
+  color: var(--text-muted) !important;
+  font-weight: 600 !important;
+  font-size: 0.78rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  border-bottom: 2px solid var(--border-color) !important;
+}
+
+table tbody tr {
+  transition: background-color var(--transition-fast);
+}
+
+table tbody tr:hover {
+  background-color: #f6f8fd !important;
+}
+
+table tbody tr:not(:last-child) td {
+  border-bottom: 1px solid var(--border-color-light);
+}
+
+/* ==============================================================================
+   MICRO-ANIMACIONES
+   ============================================================================== */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+@keyframes fadeInScale {
+  from { opacity: 0; transform: scale(0.97) translateY(4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes pulseSubtle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+
+.pulse-critical {
+  animation: pulseSubtle 1.8s infinite ease-in-out;
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ==============================================================================
+   ESTILOS GLOBALES PREMIUM PARA CARDS Y MODALES
+   ============================================================================== */
+   
+/* Cards con elevación suave y borde sutil */
+div[style*="backgroundColor: '#ffffff'"],
+div[style*="backgroundColor: 'white'"],
+div[style*="background-color: rgb(255, 255, 255)"] {
+  border-radius: var(--radius-md) !important;
+}
+
+/* Modales con glass morphism */
+div[style*="position: fixed"][style*="zIndex"] {
+  backdrop-filter: blur(6px);
+}
+
+/* ==============================================================================
+   MEDIA QUERIES: TABLET (<= 992px)
+   ============================================================================== */
+@media (max-width: 992px) {
+  .main-content {
+    padding: 1.25rem;
+  }
+}
+
+/* ==============================================================================
+   MEDIA QUERIES: MÓVIL (<= 768px)
+   ============================================================================== */
+@media (max-width: 768px) {
+  /* Sidebar como Drawer */
+  .layout-sidebar {
+    transform: translateX(-100%);
+    width: 290px;
+    max-width: 85vw;
+    box-shadow: 4px 0 28px rgba(0, 0, 0, 0.30);
+  }
+
+  .layout-sidebar.open {
+    transform: translateX(0);
+  }
+
+  /* Área principal a ancho completo */
+  .layout-content-area {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Menú hamburguesa visible */
+  .mobile-menu-btn {
+    display: flex !important;
+  }
+
+  /* Backdrop */
+  .layout-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(5px);
+    z-index: 999;
+    animation: fadeIn 0.2s ease-out;
+  }
+
+  /* Espaciados compactos */
+  .main-content {
+    padding: 0.85rem !important;
+  }
+
+  .header-container {
+    padding: 0 0.85rem !important;
+    height: 56px;
+  }
+
+  .breadcrumb-text {
+    font-size: 0.8rem !important;
+    max-width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Ocultar badges secundarios del header */
+  .header-container .db-pill,
+  .header-container > div > div:has(span) {
+    display: none;
+  }
+
+  /* Botones de acción apilados */
+  .header-actions {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    gap: 0.5rem !important;
+    margin-top: 0.5rem !important;
+  }
+
+  .header-actions button,
+  .header-actions a {
+    width: 100% !important;
+    justify-content: center !important;
+    min-height: 46px !important;
+    font-size: 0.9rem !important;
+    border-radius: var(--radius-sm) !important;
+  }
+
+  /* Prevenir auto-zoom en iOS */
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 16px !important;
+    min-height: 46px !important;
+    padding: 0.6rem 0.85rem !important;
+  }
+
+  button {
+    min-height: 44px !important;
+  }
+
+  /* Modales a pantalla completa en celular */
+  div[style*="position: fixed"][style*="zIndex"],
+  div[style*="position: 'fixed'"] {
+    padding: 0.5rem !important;
+  }
+
+  div[style*="backgroundColor: rgb(255, 255, 255)"][style*="maxWidth"],
+  div[style*="backgroundColor: '#ffffff'"][style*="maxWidth"],
+  div[style*="background-color: rgb(255, 255, 255)"][style*="max-width"] {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    max-height: 92vh !important;
+    padding: 1.25rem !important;
+    border-radius: var(--radius-md) !important;
+  }
+
+  /* Pista visual de scroll en tablas */
+  .responsive-table-container,
+  div[style*="overflowX: auto"],
+  div[style*="overflow-x: auto"] {
+    border: 1px solid var(--border-color);
+    box-shadow: inset -8px 0 8px -8px rgba(0, 0, 0, 0.12);
+  }
+
+  table th, table td {
+    padding: 0.65rem 0.75rem !important;
+    font-size: 0.825rem !important;
+  }
+}
+
+/* ==============================================================================
+   MEDIA QUERIES: SMARTPHONES PEQUEÑOS (<= 480px)
+   ============================================================================== */
+@media (max-width: 480px) {
+  /* Grids en 1 columna */
+  div[style*="gridTemplateColumns"],
+  div[style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Filtros apilados */
+  div[style*="flexWrap: wrap"],
+  div[style*="flex-wrap: wrap"] {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  h1 {
+    font-size: 1.3rem !important;
+  }
+
+  h2 {
+    font-size: 1.15rem !important;
+  }
+
+  h3 {
+    font-size: 1.02rem !important;
+  }
+
+  div[style*="tabsRow"],
+  div[style*="display: flex"][style*="gap: 0.5rem"] button {
+    font-size: 0.825rem !important;
+    padding: 0.6rem 0.75rem !important;
+  }
+}
+
+/* ==============================================================================
+   FIX: INPUTS OSCUROS, :FOCUS Y AUTOFILL DEL NAVEGADOR
+   ============================================================================== */
+.booking-input,
+input.booking-input,
+input.booking-input:focus,
+input.booking-input:active,
+input.booking-input:-webkit-autofill,
+input.booking-input:-webkit-autofill:hover,
+input.booking-input:-webkit-autofill:focus,
+input.booking-input:-webkit-autofill:active {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  -webkit-box-shadow: 0 0 0px 1000px #1e293b inset !important;
+  box-shadow: 0 0 0px 1000px #1e293b inset !important;
+  caret-color: #38bdf8 !important;
+  border-color: #3b82f6 !important;
+  outline: none !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+input.booking-input::placeholder {
+  color: #64748b !important;
+  -webkit-text-fill-color: #64748b !important;
+}
