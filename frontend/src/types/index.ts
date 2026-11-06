@@ -65,6 +65,8 @@ export interface Cita {
   hora_inicio: string;
   hora_fin: string;
   estado: 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA' | 'PENDIENTE';
+  tipo_evento?: 'CITA_CLIENTE' | 'BLOQUEO_MANUAL';
+  google_event_id?: string | null;
   cliente_nombre?: string | null;
   cliente_telefono?: string | null;
   cliente_correo?: string | null;

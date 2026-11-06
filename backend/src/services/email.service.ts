@@ -39,32 +39,69 @@ export interface EmailBarberoConfirmadaGoogleOptions {
   htmlLink?: string;
 }
 
+// Lectura de variables EMAIL_* con fallback a SMTP_*
+const emailUser = process.env.EMAIL_USER || process.env.SMTP_USER;
+const emailPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
+const emailHost = process.env.EMAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail.com';
+const emailPort = parseInt(process.env.EMAIL_PORT || process.env.SMTP_PORT || '465', 10);
+const emailSecure = process.env.EMAIL_SECURE !== undefined 
+  ? process.env.EMAIL_SECURE === 'true' 
+  : (emailPort === 465);
+
+/**
+ * Instancia del transportador de Nodemailer configurada para Gmail / SMTP
+ */
+export const transporter: Transporter | null = (emailUser && emailPass)
+  ? (emailHost.includes('gmail')
+      ? nodemailer.createTransport({
+          service: 'gmail',
+          auth: {
+            user: emailUser,
+            pass: emailPass,
+          },
+          tls: {
+            rejectUnauthorized: false,
+          },
+        })
+      : nodemailer.createTransport({
+          host: emailHost,
+          port: emailPort,
+          secure: emailSecure,
+          auth: {
+            user: emailUser,
+            pass: emailPass,
+          },
+          tls: {
+            rejectUnauthorized: false,
+          },
+        }))
+  : null;
+
+// Diagnóstico en consola al levantar el servicio
+if (transporter) {
+  transporter.verify((error, _success) => {
+    if (error) {
+      console.error('❌ Error al conectar con el servidor SMTP:');
+      console.error(`   Host: ${emailHost}:${emailPort} | Usuario: ${emailUser}`);
+      console.error(`   Código: ${(error as any).code || 'N/A'}`);
+      console.error(`   Mensaje: ${error.message}`);
+      if ((error as any).code === 'EAUTH') {
+        console.error('   👉 [DIAGNÓSTICO EAUTH]: Verificación fallida. Recuerda generar y usar una "Contraseña de aplicación" de 16 caracteres de Google, no tu contraseña personal.');
+      }
+    } else {
+      console.log('✅ Servidor de correos listo para enviar mensajes (SMTP Autenticado)');
+    }
+  });
+} else {
+  console.log('⚠️ [EmailService] EMAIL_USER o EMAIL_PASS no están configurados en .env.');
+  console.log('   Modo Simulación activo: Los enlaces y detalles de reserva se registrarán en consola.');
+}
+
 class EmailService {
-  private transporter: Transporter | null = null;
   private appUrl: string;
 
   constructor() {
     this.appUrl = process.env.APP_URL || 'http://localhost:5173';
-    this.initTransporter();
-  }
-
-  private initTransporter() {
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || '587', 10);
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-
-    if (host && user && pass) {
-      this.transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: { user, pass },
-      });
-      console.log('📧 [EmailService] Servidor SMTP configurado:', host);
-    } else {
-      console.log('ℹ️ [EmailService] SMTP no configurado en .env. Los correos se registrarán detalladamente en consola.');
-    }
   }
 
   /**
@@ -116,15 +153,15 @@ ${confirmationUrl}
               </tr>
               <tr>
                 <td style="padding: 8px 0; color: #94a3b8;">Fecha:</td>
-                <td style="padding: 8px 0; color: #38bdf8; font-weight: 600; text-align: right;">${options.fecha}</td>
+                <td style="padding: 8px 0; color: #60a5fa; font-weight: 600; text-align: right;">${options.fecha}</td>
               </tr>
               <tr>
                 <td style="padding: 8px 0; color: #94a3b8;">Hora:</td>
-                <td style="padding: 8px 0; color: #38bdf8; font-weight: 600; text-align: right;">${options.horaInicio}</td>
+                <td style="padding: 8px 0; color: #60a5fa; font-weight: 600; text-align: right;">${options.horaInicio} hrs</td>
               </tr>
               <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Estado actual:</td>
-                <td style="padding: 8px 0; color: #fbbf24; font-weight: 600; text-align: right;">PENDIENTE</td>
+                <td style="padding: 8px 0; color: #94a3b8;">Estado:</td>
+                <td style="padding: 8px 0; color: #fbbf24; font-weight: 600; text-align: right;">PENDIENTE DE VALIDACIÓN</td>
               </tr>
             </table>
           </div>
@@ -154,19 +191,29 @@ ${confirmationUrl}
     console.log(`URL de Confirmación: ${confirmationUrl}`);
     console.log(`========================================================\n`);
 
-    if (this.transporter) {
+    if (transporter) {
       try {
-        await this.transporter.sendMail({
-          from: process.env.SMTP_FROM || `"${options.negocioNombre}" <reservas@barberflow.com>`,
+        const info = await transporter.sendMail({
+          from: `"${options.negocioNombre}" <${emailUser}>`,
           to: options.clienteCorreo,
           subject,
           text: textContent,
           html: htmlContent,
         });
+        console.log(`✅ [EmailService] Correo enviado exitosamente a ${options.clienteCorreo} (Message ID: ${info.messageId})`);
         return true;
-      } catch (err) {
-        console.error('❌ [EmailService] Error enviando correo a cliente:', err);
-        return false;
+      } catch (err: any) {
+        console.error('❌ [EmailService] Error crítico al despachar correo al cliente con transporter.sendMail():');
+        console.error(`   Destinatario: ${options.clienteCorreo}`);
+        console.error(`   Código: ${err?.code || 'N/A'}`);
+        console.error(`   Comando: ${err?.command || 'N/A'}`);
+        console.error(`   Mensaje: ${err?.message}`);
+        if (err?.code === 'EAUTH') {
+          console.error('   👉 [DIAGNÓSTICO EAUTH]: Contraseña o usuario SMTP no aceptados por Gmail. Usa una contraseña de aplicación de 16 caracteres.');
+        } else if (err?.code === 'ETIMEDOUT' || err?.code === 'ESOCKET') {
+          console.error('   👉 [DIAGNÓSTICO RED]: Timeout o bloqueo de socket SMTP. Revisa EMAIL_PORT y reglas de firewall.');
+        }
+        throw err;
       }
     }
 
@@ -265,19 +312,24 @@ Ingresa a tu panel de BarberFlow para gestionar tu agenda.
     console.log(`Cliente: ${options.clienteNombre} (${options.clienteTelefono})`);
     console.log(`========================================================\n`);
 
-    if (this.transporter) {
+    if (transporter) {
       try {
-        await this.transporter.sendMail({
-          from: process.env.SMTP_FROM || `"${options.negocioNombre}" <alertas@barberflow.com>`,
+        const info = await transporter.sendMail({
+          from: `"${options.negocioNombre}" <${emailUser}>`,
           to: options.barberoCorreo,
           subject,
           text: textContent,
           html: htmlContent,
         });
+        console.log(`✅ [EmailService] Notificación enviada exitosamente al barbero (Message ID: ${info.messageId})`);
         return true;
-      } catch (err) {
-        console.error('❌ [EmailService] Error enviando correo al barbero:', err);
-        return false;
+      } catch (err: any) {
+        console.error('❌ [EmailService] Error crítico enviando correo al barbero:');
+        console.error(`   Destinatario: ${options.barberoCorreo}`);
+        console.error(`   Código: ${err?.code || 'N/A'}`);
+        console.error(`   Comando: ${err?.command || 'N/A'}`);
+        console.error(`   Mensaje: ${err?.message}`);
+        throw err;
       }
     }
 
@@ -375,19 +427,20 @@ BarberFlow Platform
     console.log(`Google Event ID: ${options.googleEventId}`);
     console.log(`========================================================\n`);
 
-    if (this.transporter) {
+    if (transporter) {
       try {
-        await this.transporter.sendMail({
-          from: process.env.SMTP_FROM || `"${options.negocioNombre}" <alertas@barberflow.com>`,
+        const info = await transporter.sendMail({
+          from: `"${options.negocioNombre}" <${emailUser}>`,
           to: options.barberoCorreo,
           subject,
           text: textContent,
           html: htmlContent,
         });
+        console.log(`✅ [EmailService] Notificación de confirmación enviada al barbero (Message ID: ${info.messageId})`);
         return true;
-      } catch (err) {
-        console.error('❌ [EmailService] Error enviando correo al barbero:', err);
-        return false;
+      } catch (err: any) {
+        console.error('❌ [EmailService] Error enviando correo al barbero tras confirmación:', err);
+        throw err;
       }
     }
 

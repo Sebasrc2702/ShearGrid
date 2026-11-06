@@ -14,7 +14,8 @@ import {
   Mail, 
   RefreshCw,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  PauseCircle
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -58,14 +59,14 @@ export const AgendaPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string, cliente: string) => {
-    if (!window.confirm(`¿Desea cancelar y retirar la cita de ${cliente || 'este cliente'}?`)) return;
+    if (!window.confirm(`¿Desea retirar esta entrada de ${cliente || 'este turno'} de la agenda?`)) return;
     try {
       await api.deleteCita(id);
-      setSuccessMsg('Cita retirada de la agenda.');
+      setSuccessMsg('Entrada retirada de la agenda exitosamente.');
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al cancelar la cita');
+      setErrorMsg(err.message || 'Error al retirar la cita');
     }
   };
 
@@ -157,6 +158,60 @@ export const AgendaPage: React.FC = () => {
       ) : filteredCitas.length > 0 ? (
         <div style={styles.citasList}>
           {filteredCitas.map((c) => {
+            if (c.tipo_evento === 'BLOQUEO_MANUAL') {
+              return (
+                <div key={c.id} style={{
+                  ...styles.citaCard,
+                  borderLeft: '5px solid #f97316',
+                  backgroundColor: '#181e2e'
+                }}>
+                  <div style={styles.timeBlock}>
+                    <div style={styles.timeText}>
+                      <Clock size={16} color="#f97316" />
+                      {c.hora_inicio?.slice(0, 5)} - {c.hora_fin?.slice(0, 5)}
+                    </div>
+                    <span style={{
+                      ...styles.statusBadge,
+                      backgroundColor: 'rgba(249, 115, 22, 0.2)',
+                      color: '#f97316',
+                      border: '1px solid rgba(249, 115, 22, 0.4)'
+                    }}>
+                      PAUSA / BLOQUEO
+                    </span>
+                  </div>
+
+                  <div style={styles.clientBlock}>
+                    <div style={{ ...styles.clientName, color: '#f97316', fontWeight: 700 }}>
+                      <PauseCircle size={18} color="#f97316" />
+                      {c.notas || 'Pausa / Descanso'}
+                    </div>
+                    <div style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
+                      Franja reservada para el barbero. Los clientes no podrán agendar citas en este horario.
+                    </div>
+                  </div>
+
+                  <div style={styles.serviceBlock}>
+                    <div style={styles.barberName}>
+                      Barbero: <strong>{c.barbero_nombre || 'Asignado'}</strong>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                      Bloqueo Manual
+                    </div>
+                  </div>
+
+                  <div style={styles.actionsBlock}>
+                    <button 
+                      onClick={() => handleDelete(c.id, c.notas || 'este bloqueo')}
+                      style={{ ...styles.btnDelete, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#f87171', width: 'auto', padding: '6px 12px', gap: 6, display: 'inline-flex' }}
+                      title="Desbloquear horario"
+                    >
+                      <Trash2 size={15} /> Desbloquear
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
             const isConfirmed = c.estado === 'CONFIRMADA';
             const isCompleted = c.estado === 'COMPLETADA';
 

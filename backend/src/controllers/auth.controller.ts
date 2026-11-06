@@ -78,7 +78,8 @@ export class AuthController {
         nombre,
         email: correo,
         password: contrasena,
-        id_rol: 2, // Por defecto rol OWNER
+        id_rol: 3, // Rol BARBER por defecto al registrarse
+        rol: 'BARBER',
         estado: 'ACTIVO',
       });
 

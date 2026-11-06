@@ -42,21 +42,27 @@ export class SeguridadModel {
   /**
    * Obtiene la lista de usuarios con su rol correspondiente.
    */
-  static async getUsuarios(): Promise<Usuario[]> {
+  static async getUsuarios(tenantId?: string | null): Promise<Usuario[]> {
+    const whereClause = tenantId ? 'WHERE u.tenant_id = $1' : '';
+    const params = tenantId ? [tenantId] : [];
+
     const query = `
       SELECT 
         u.id::text AS id,
         u.nombre_completo AS nombre,
         u.correo AS email,
         u.id_rol,
+        u.rol,
         COALESCE(r.nombre, u.rol) AS rol_nombre,
+        u.tenant_id,
         LOWER(u.estado) AS estado,
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
+      ${whereClause}
       ORDER BY u.created_at DESC;
     `;
-    const result = await pool.query(query);
+    const result = await pool.query(query, params);
     return result.rows;
   }
 
@@ -111,16 +117,25 @@ export class SeguridadModel {
     email: string;
     password: string;
     id_rol?: number;
+    rol?: string;
+    tenant_id?: string | null;
     estado?: string;
   }): Promise<Usuario> {
     const hashedPassword = hashPassword(data.password);
-    const rolId = data.id_rol || 2;
+    const rolId = data.id_rol || (data.rol === 'SUPERADMIN' ? 1 : (data.rol === 'OWNER' ? 2 : 3));
     const estado = (data.estado || 'ACTIVO').toUpperCase();
 
-    // Mapear código de rol
-    let rolCodigo = 'OWNER';
+    let rolCodigo = data.rol || 'BARBER';
     if (rolId === 1) rolCodigo = 'SUPERADMIN';
+    else if (rolId === 2) rolCodigo = 'OWNER';
     else if (rolId === 3) rolCodigo = 'BARBER';
+
+    // Para SUPERADMIN, tenant_id siempre es NULL. Para otros, asociar a tenant válido
+    let tenantId = rolCodigo === 'SUPERADMIN' ? null : (data.tenant_id || null);
+    if (rolCodigo !== 'SUPERADMIN' && !tenantId) {
+      const { rows: tRows } = await pool.query("SELECT id FROM tenants WHERE estado_cuenta = 'ACTIVO' ORDER BY created_at ASC LIMIT 1");
+      tenantId = tRows[0]?.id || null;
+    }
 
     const query = `
       INSERT INTO usuarios (
@@ -132,15 +147,7 @@ export class SeguridadModel {
         estado,
         tenant_id
       )
-      VALUES (
-        $1,
-        $2,
-        $3,
-        $4,
-        $5,
-        $6,
-        (SELECT id FROM tenants LIMIT 1)
-      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING id::text AS id;
     `;
     const values = [
@@ -150,6 +157,7 @@ export class SeguridadModel {
       rolId,
       rolCodigo,
       estado,
+      tenantId
     ];
     const result = await pool.query(query, values);
     const createdId = result.rows[0].id;
@@ -310,15 +318,16 @@ export class SeguridadModel {
   static async updatePermiso(
     id_rol: number,
     id_opcion: number,
-    permisos: { puede_consultar?: boolean; puede_crear?: boolean; puede_editar?: boolean }
+    permisos: { puede_consultar?: boolean; puede_crear?: boolean; puede_editar?: boolean; puede_eliminar?: boolean }
   ): Promise<void> {
     const query = `
-      INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
-      VALUES ($1, $2, COALESCE($3, true), COALESCE($4, false), COALESCE($5, false))
+      INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
+      VALUES ($1, $2, COALESCE($3, true), COALESCE($4, false), COALESCE($5, false), COALESCE($6, false))
       ON CONFLICT (id_rol, id_opcion) DO UPDATE SET
         puede_consultar = COALESCE($3, roles_opcion_permisos.puede_consultar),
         puede_crear = COALESCE($4, roles_opcion_permisos.puede_crear),
-        puede_editar = COALESCE($5, roles_opcion_permisos.puede_editar);
+        puede_editar = COALESCE($5, roles_opcion_permisos.puede_editar),
+        puede_eliminar = COALESCE($6, roles_opcion_permisos.puede_eliminar);
     `;
     await pool.query(query, [
       id_rol,
@@ -326,6 +335,7 @@ export class SeguridadModel {
       permisos.puede_consultar,
       permisos.puede_crear,
       permisos.puede_editar,
+      permisos.puede_eliminar,
     ]);
   }
 

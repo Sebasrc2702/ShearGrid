@@ -8,7 +8,7 @@ import {
   EyeOff, 
   CheckCircle2, 
   AlertCircle, 
-  Store, 
+  Scissors, 
   ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -108,11 +108,11 @@ export const AuthPage: React.FC = () => {
         {/* Cabecera / Marca */}
         <div style={styles.header}>
           <div style={styles.logoBadge}>
-            <Store size={26} color="#ffffff" />
+            <Scissors size={26} color="#ffffff" />
           </div>
-          <h1 style={styles.brandTitle}>Miscelánea SG</h1>
+          <h1 style={styles.brandTitle}>BarberFlow</h1>
           <p style={styles.brandSubtitle}>
-            Sistema Integral de Inventarios, Kardex y Punto de Venta
+            Plataforma de Gestión de Barberías, Citas y Turnos
           </p>
         </div>
 

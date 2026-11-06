@@ -3,6 +3,53 @@ import { pool } from '../config/db';
 
 export class BarberoController {
   /**
+   * Listar barberos con aislamiento multi-tenant estricto
+   * GET /api/v1/barberos
+   */
+  static async getBarberos(req: Request, res: Response): Promise<void> {
+    try {
+      let targetTenantId: string | null = null;
+      if (req.user?.rol?.toUpperCase() === 'SUPERADMIN') {
+        targetTenantId = (req.query.tenant_id as string) || (req.query.tenantId as string) || null;
+      } else {
+        targetTenantId = req.user?.tenantId || req.tenantId || null;
+        if (!targetTenantId) {
+          res.status(403).json({
+            success: false,
+            message: 'Aislamiento Multi-Tenant: El usuario no cuenta con un tenant asignado.',
+          });
+          return;
+        }
+      }
+
+      let query = `
+        SELECT u.id, u.nombre_completo, u.correo, u.rol, u.estado, u.foto_url, u.tenant_id, t.nombre_comercial AS tenant_nombre
+        FROM usuarios u
+        LEFT JOIN tenants t ON u.tenant_id = t.id
+        WHERE (u.rol = 'BARBER' OR u.rol = 'OWNER')
+      `;
+      const params: any[] = [];
+
+      if (targetTenantId) {
+        query += ` AND u.tenant_id = $1`;
+        params.push(targetTenantId);
+      }
+
+      query += ` ORDER BY u.nombre_completo ASC`;
+
+      const { rows } = await pool.query(query, params);
+
+      res.status(200).json({
+        success: true,
+        data: rows,
+      });
+    } catch (error) {
+      console.error('❌ [BarberoController.getBarberos] Error:', error);
+      res.status(500).json({ success: false, message: 'Error interno al consultar barberos' });
+    }
+  }
+
+  /**
    * Endpoint de Disponibilidad de Horarios (Slots Libres)
    * GET /api/v1/barberos/:id/disponibilidad?fecha=YYYY-MM-DD&servicio_id=UUID
    */

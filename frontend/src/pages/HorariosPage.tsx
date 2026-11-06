@@ -1,18 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
-import { HorarioBarbero, Usuario } from '../types';
-import { Clock, Calendar, Users, Plus, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { HorarioBarbero, Usuario, Cita } from '../types';
+import { 
+  Clock, 
+  Calendar, 
+  Users, 
+  Plus, 
+  CheckCircle2, 
+  AlertCircle, 
+  RefreshCw,
+  PauseCircle,
+  ShieldAlert,
+  Trash2
+} from 'lucide-react';
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 export const HorariosPage: React.FC = () => {
   const [horarios, setHorarios] = useState<HorarioBarbero[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
+  const [bloqueos, setBloqueos] = useState<Cita[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Formulario en línea dedicado
+  // Formulario 1: Jornada de Turno Semanal Recurrente
   const [formData, setFormData] = useState({
     usuario_id: '',
     dia_semana: 1,
@@ -20,21 +32,46 @@ export const HorariosPage: React.FC = () => {
     hora_fin: '19:00',
   });
 
+  // Formulario 2: Pausas y Bloqueos de Horario (Puntuales por fecha)
+  const [bloqueoData, setBloqueoData] = useState({
+    barbero_id: '',
+    fecha: new Date().toISOString().split('T')[0],
+    hora_inicio: '13:00',
+    hora_fin: '14:00',
+    notas: 'Almuerzo puntual',
+  });
+
   const fetchData = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await api.getNegocio();
-      setHorarios(res.horarios || []);
-      setBarberos(res.barberos || []);
-      if (res.barberos && res.barberos.length > 0) {
+      const [resNegocio, resCitas] = await Promise.all([
+        api.getNegocio(),
+        api.getCitas().catch(() => ({ data: [] as Cita[] }))
+      ]);
+
+      setHorarios(resNegocio.horarios || []);
+      setBarberos(resNegocio.barberos || []);
+
+      // Filtrar citas que correspondan a bloqueos manuales activos
+      const bloqueosManuales = (resCitas.data || []).filter(
+        (c) => c.tipo_evento === 'BLOQUEO_MANUAL' && (c.estado || '').toUpperCase() !== 'CANCELADA'
+      );
+      setBloqueos(bloqueosManuales);
+
+      if (resNegocio.barberos && resNegocio.barberos.length > 0) {
+        const defaultBarberoId = String(resNegocio.barberos[0].id);
         setFormData((prev) => ({
           ...prev,
-          usuario_id: prev.usuario_id || String(res.barberos[0].id)
+          usuario_id: prev.usuario_id || defaultBarberoId
+        }));
+        setBloqueoData((prev) => ({
+          ...prev,
+          barbero_id: prev.barbero_id || defaultBarberoId
         }));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al consultar horarios de los barberos');
+      setErrorMsg(err.message || 'Error al consultar horarios y bloqueos');
     } finally {
       setLoading(false);
     }
@@ -44,6 +81,7 @@ export const HorariosPage: React.FC = () => {
     fetchData();
   }, []);
 
+  // Guardar Jornada Semanal
   const handleSaveHorario = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -54,30 +92,69 @@ export const HorariosPage: React.FC = () => {
         hora_inicio: formData.hora_inicio.length === 5 ? `${formData.hora_inicio}:00` : formData.hora_inicio,
         hora_fin: formData.hora_fin.length === 5 ? `${formData.hora_fin}:00` : formData.hora_fin,
       });
-      setSuccessMsg('Jornada de turno guardada exitosamente.');
+      setSuccessMsg('Jornada semanal guardada exitosamente.');
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al guardar el turno');
+      setErrorMsg(err.message || 'Error al guardar la jornada de turno');
+    }
+  };
+
+  // Guardar Pausa / Bloqueo Manual
+  const handleSaveBloqueo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!bloqueoData.barbero_id) {
+      setErrorMsg('Por favor selecciona un barbero para registrar la pausa o bloqueo.');
+      return;
+    }
+    try {
+      await api.createBloqueoManual(bloqueoData.barbero_id, {
+        fecha: bloqueoData.fecha,
+        hora_inicio: bloqueoData.hora_inicio,
+        hora_fin: bloqueoData.hora_fin,
+        notas: bloqueoData.notas || 'Pausa / Descanso puntual'
+      });
+      setSuccessMsg('Pausa o bloqueo manual registrado exitosamente.');
+      setTimeout(() => setSuccessMsg(null), 3500);
+      fetchData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al registrar el bloqueo manual');
+    }
+  };
+
+  // Retirar / Eliminar Bloqueo
+  const handleDeleteBloqueo = async (id: string, barbero: string, fecha: string) => {
+    if (!window.confirm(`¿Deseas desbloquear el turno de ${barbero} para el día ${fecha}?`)) return;
+    try {
+      await api.deleteCita(id);
+      setSuccessMsg('Pausa / Bloqueo retirado exitosamente.');
+      setTimeout(() => setSuccessMsg(null), 3500);
+      fetchData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al retirar el bloqueo');
     }
   };
 
   return (
     <div style={styles.container}>
-      {/* Header */}
+      {/* Header Superior */}
       <div style={styles.header}>
         <div>
           <h2 style={styles.title}>Horarios y Turnos de Barberos</h2>
           <p style={styles.subtitle}>
-            Módulo Configuración &bull; Programación de turnos semanales y disponibilidad de atención
+            Módulo Configuración &bull; Programación de jornadas de atención, pausas y bloqueos operativos
           </p>
         </div>
-        <button onClick={fetchData} style={styles.refreshBtn}>
-          <RefreshCw size={16} className={loading ? 'spinning' : ''} />
-          Refrescar
-        </button>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          <button onClick={fetchData} style={styles.refreshBtn}>
+            <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            Refrescar
+          </button>
+        </div>
       </div>
 
+      {/* Alertas */}
       {successMsg && (
         <div style={styles.successBox}>
           <CheckCircle2 size={18} color="#16a34a" />
@@ -91,17 +168,17 @@ export const HorariosPage: React.FC = () => {
         </div>
       )}
 
-      {/* Grid: Formulario en línea dedicado + Listado de Turnos */}
+      {/* SECCIÓN 1: FORMULARIOS EN LÍNEA DEDICADOS */}
       <div style={styles.grid}>
-        {/* Formulario en línea sin modales */}
+        {/* Panel 1: Asignar Jornada Semanal Recurrente */}
         <div style={styles.card}>
           <div style={styles.cardHeader}>
             <div style={styles.iconCircle}>
               <Plus size={20} color="#2563eb" />
             </div>
             <div>
-              <h3 style={styles.cardTitle}>Asignar Nueva Jornada</h3>
-              <p style={styles.cardSubtitle}>Formulario dedicado en página principal</p>
+              <h3 style={styles.cardTitle}>Asignar Jornada Semanal</h3>
+              <p style={styles.cardSubtitle}>Horario continuo recurrente según día de semana</p>
             </div>
           </div>
 
@@ -141,7 +218,7 @@ export const HorariosPage: React.FC = () => {
 
             <div style={styles.formRow}>
               <div style={{ flex: 1 }}>
-                <label style={styles.label}>Hora de Apertura / Inicio *</label>
+                <label style={styles.label}>Hora Apertura *</label>
                 <input 
                   type="time"
                   required
@@ -151,7 +228,7 @@ export const HorariosPage: React.FC = () => {
                 />
               </div>
               <div style={{ flex: 1 }}>
-                <label style={styles.label}>Hora de Cierre / Fin *</label>
+                <label style={styles.label}>Hora Cierre *</label>
                 <input 
                   type="time"
                   required
@@ -163,12 +240,102 @@ export const HorariosPage: React.FC = () => {
             </div>
 
             <button type="submit" style={styles.saveBtn}>
-              <Clock size={16} /> Guardar Jornada de Turno
+              <Clock size={16} /> Guardar Jornada Semanal
             </button>
           </form>
         </div>
 
-        {/* Listado de Turnos y Barberos */}
+        {/* Panel 2: Pausas y Bloqueos de Horario */}
+        <div style={{ ...styles.card, borderColor: '#fdba74' }}>
+          <div style={styles.cardHeader}>
+            <div style={{ ...styles.iconCircle, backgroundColor: '#ffedd5' }}>
+              <PauseCircle size={20} color="#ea580c" />
+            </div>
+            <div>
+              <h3 style={{ ...styles.cardTitle, color: '#c2410c' }}>Pausas y Bloqueos de Horario</h3>
+              <p style={styles.cardSubtitle}>Inhabilita franjas puntuales (almuerzo, citas médicas, permisos)</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveBloqueo} style={styles.form}>
+            <div>
+              <label style={styles.label}>Barbero *</label>
+              <select 
+                required
+                value={bloqueoData.barbero_id}
+                onChange={(e) => setBloqueoData({ ...bloqueoData, barbero_id: e.target.value })}
+                style={styles.input}
+              >
+                {barberos.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.nombre_completo || b.nombre} ({b.rol})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label style={styles.label}>Fecha Puntual *</label>
+              <input 
+                type="date"
+                required
+                value={bloqueoData.fecha}
+                onChange={(e) => setBloqueoData({ ...bloqueoData, fecha: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+
+            <div style={styles.formRow}>
+              <div style={{ flex: 1 }}>
+                <label style={styles.label}>Hora Inicio *</label>
+                <input 
+                  type="time"
+                  required
+                  value={bloqueoData.hora_inicio}
+                  onChange={(e) => setBloqueoData({ ...bloqueoData, hora_inicio: e.target.value })}
+                  style={styles.input}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={styles.label}>Hora Fin *</label>
+                <input 
+                  type="time"
+                  required
+                  value={bloqueoData.hora_fin}
+                  onChange={(e) => setBloqueoData({ ...bloqueoData, hora_fin: e.target.value })}
+                  style={styles.input}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={styles.label}>Motivo / Nota (Opcional)</label>
+              <input 
+                type="text"
+                placeholder="Ej. Almuerzo puntual, Cita médica, Diligencia"
+                value={bloqueoData.notas}
+                onChange={(e) => setBloqueoData({ ...bloqueoData, notas: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+
+            <button 
+              type="submit" 
+              style={{
+                ...styles.saveBtn,
+                backgroundColor: '#ea580c',
+                color: '#ffffff',
+              }}
+            >
+              <ShieldAlert size={16} /> Registrar Pausa / Bloqueo
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {/* SECCIÓN 2: LISTADOS DE JORNADAS Y BLOQUEOS ACTIVOS */}
+      <div style={styles.grid}>
+        {/* Listado: Jornadas Semanales Registradas */}
         <div style={styles.card}>
           <div style={styles.cardHeader}>
             <div style={{ ...styles.iconCircle, backgroundColor: '#fef3c7' }}>
@@ -212,7 +379,76 @@ export const HorariosPage: React.FC = () => {
             <div style={styles.emptyHorarios}>
               <Clock size={40} color="#94a3b8" />
               <p style={{ marginTop: '0.75rem', color: '#64748b', fontSize: '0.9rem' }}>
-                No hay turnos registrados aún. Usa el formulario de la izquierda.
+                No hay turnos registrados aún. Usa el formulario de arriba.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Listado: Pausas y Bloqueos Manuales Activos */}
+        <div style={styles.card}>
+          <div style={styles.cardHeader}>
+            <div style={{ ...styles.iconCircle, backgroundColor: '#ffedd5' }}>
+              <PauseCircle size={20} color="#ea580c" />
+            </div>
+            <div>
+              <h3 style={styles.cardTitle}>Pausas y Bloqueos Activos</h3>
+              <p style={styles.cardSubtitle}>{bloqueos.length} bloqueos manuales registrados</p>
+            </div>
+          </div>
+
+          {bloqueos.length > 0 ? (
+            <div style={styles.horariosList}>
+              {bloqueos.map((b) => (
+                <div 
+                  key={b.id} 
+                  style={{
+                    ...styles.horarioRow,
+                    borderLeft: '4px solid #ea580c',
+                    backgroundColor: '#fffaf5'
+                  }}
+                >
+                  <div style={{ ...styles.dayBadge, backgroundColor: '#ffedd5', color: '#c2410c' }}>
+                    <Calendar size={13} />
+                    {b.fecha}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 120 }}>
+                    <div style={{ fontWeight: 600, color: '#1e293b', fontSize: '0.875rem' }}>
+                      {b.barbero_nombre || 'Barbero'}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#ea580c', fontWeight: 500 }}>
+                      {b.notas || 'Pausa / Descanso'}
+                    </div>
+                  </div>
+                  <div style={{ ...styles.timeTag, borderColor: '#fed7aa', color: '#c2410c' }}>
+                    <Clock size={14} color="#ea580c" />
+                    {b.hora_inicio?.slice(0, 5)} - {b.hora_fin?.slice(0, 5)}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteBloqueo(b.id, b.barbero_nombre || 'este barbero', b.fecha)}
+                    title="Desbloquear franja"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#dc2626',
+                      cursor: 'pointer',
+                      padding: '4px 6px',
+                      borderRadius: '4px',
+                      display: 'flex',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={styles.emptyHorarios}>
+              <PauseCircle size={40} color="#94a3b8" />
+              <p style={{ marginTop: '0.75rem', color: '#64748b', fontSize: '0.9rem' }}>
+                No hay pausas ni bloqueos manuales activos programados.
               </p>
             </div>
           )}
@@ -287,7 +523,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   grid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
     gap: '1.5rem',
   },
   card: {

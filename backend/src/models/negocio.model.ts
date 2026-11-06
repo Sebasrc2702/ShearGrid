@@ -83,12 +83,29 @@ export class NegocioModel {
     dia_semana: number;
     hora_inicio: string;
     hora_fin: string;
+    pausa_inicio?: string | null;
+    pausa_fin?: string | null;
   }) {
+    // Validar usuario y sincronizar tenant si es necesario
+    const { rows: uRows } = await pool.query(
+      "SELECT id, tenant_id FROM usuarios WHERE id = $1",
+      [data.usuario_id]
+    );
+    if (!uRows[0]) {
+      throw new Error('El barbero seleccionado no existe en el sistema');
+    }
+
+    let targetTenantId = uRows[0].tenant_id;
+    if (!targetTenantId) {
+      await pool.query("UPDATE usuarios SET tenant_id = $1 WHERE id = $2", [tenantId, data.usuario_id]);
+      targetTenantId = tenantId;
+    }
+
     const { rows } = await pool.query(`
-      INSERT INTO horarios_barbero (tenant_id, usuario_id, dia_semana, hora_inicio, hora_fin)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING id, tenant_id, usuario_id, dia_semana, hora_inicio::text, hora_fin::text
-    `, [tenantId, data.usuario_id, data.dia_semana, data.hora_inicio, data.hora_fin]);
+      INSERT INTO horarios_barbero (tenant_id, usuario_id, dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING id, tenant_id, usuario_id, dia_semana, hora_inicio::text, hora_fin::text, pausa_inicio::text, pausa_fin::text
+    `, [targetTenantId, data.usuario_id, data.dia_semana, data.hora_inicio, data.hora_fin, data.pausa_inicio || null, data.pausa_fin || null]);
     return rows[0];
   }
 
