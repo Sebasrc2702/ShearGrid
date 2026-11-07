@@ -17,11 +17,11 @@ export class PublicController {
         return;
       }
 
-      // 1. Consultar información del tenant
+      // 1. Consultar información del tenant (incluyendo descripcion)
       const { rows: tenantRows } = await pool.query(`
-        SELECT id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, logo_url, banner_url
+        SELECT id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url
         FROM tenants
-        WHERE LOWER(slug_url) = LOWER($1)
+        WHERE REPLACE(LOWER(slug_url), '-', '_') = REPLACE(LOWER($1), '-', '_')
       `, [slug.trim()]);
 
       if (tenantRows.length === 0) {
@@ -43,9 +43,9 @@ export class PublicController {
         return;
       }
 
-      // 3. Consultar servicios del catálogo
+      // 3. Consultar servicios del catálogo (incluyendo imagen_url)
       const { rows: servicios } = await pool.query(`
-        SELECT id, nombre, categoria, descripcion, precio_referencial::numeric AS precio, duracion_minutos, icono_estilo, popular
+        SELECT id, nombre, categoria, descripcion, precio_referencial::numeric AS precio, duracion_minutos, icono_estilo, imagen_url, popular
         FROM servicios
         WHERE tenant_id = $1
         ORDER BY popular DESC, nombre ASC
@@ -100,7 +100,7 @@ export class PublicController {
 
       // 1. Obtener tenant
       const { rows: tenantRows } = await pool.query(
-        "SELECT id FROM tenants WHERE LOWER(slug_url) = LOWER($1) AND estado_cuenta = 'ACTIVO'",
+        "SELECT id FROM tenants WHERE REPLACE(LOWER(slug_url), '-', '_') = REPLACE(LOWER($1), '-', '_') AND estado_cuenta = 'ACTIVO'",
         [slug.trim()]
       );
       if (tenantRows.length === 0) {
@@ -271,7 +271,7 @@ export class PublicController {
 
       // 2. Obtener tenant
       const { rows: tenantRows } = await pool.query(
-        "SELECT id, nombre_comercial, slug_url, estado_cuenta FROM tenants WHERE LOWER(slug_url) = LOWER($1)",
+        "SELECT id, nombre_comercial, slug_url, estado_cuenta FROM tenants WHERE REPLACE(LOWER(slug_url), '-', '_') = REPLACE(LOWER($1), '-', '_')",
         [slug.trim()]
       );
       if (tenantRows.length === 0) {
@@ -363,7 +363,7 @@ export class PublicController {
 
       const cita = nuevaCita[0];
 
-      // 8. Despacho explícito de correos usando await y manejo de excepciones detallado
+      // 8. Despacho explícito de correos 100% dinámicos (cliente_correo del formulario y barbero.correo de la BD)
       try {
         await Promise.all([
           emailService.sendClienteConfirmacion({
@@ -390,13 +390,7 @@ export class PublicController {
           })
         ]);
       } catch (emailErr: any) {
-        console.error('❌ [PublicController.reservarCita] Error al despachar correos (EAUTH, red o ETIMEDOUT):');
-        console.error(`   Código: ${emailErr?.code || 'N/A'}`);
-        console.error(`   Comando: ${emailErr?.command || 'N/A'}`);
-        console.error(`   Detalle: ${emailErr?.message || emailErr}`);
-        if (emailErr?.code === 'EAUTH') {
-          console.error('   👉 [DIAGNÓSTICO EAUTH]: Error de autenticación en Gmail. Verifica EMAIL_USER y EMAIL_PASS (debe ser contraseña de aplicación de 16 caracteres).');
-        }
+        console.error('❌ [PublicController.reservarCita] Error al despachar correos SMTP:', emailErr?.message || emailErr);
       }
 
       res.status(201).json({
@@ -411,6 +405,7 @@ export class PublicController {
           hora_fin: cita.hora_fin.substring(0, 5),
           servicio_nombre: servicio.nombre,
           barbero_nombre: barbero.nombre_completo,
+          barbero_correo: barbero.correo,
           cliente_nombre: cita.cliente_nombre,
           cliente_correo: cita.cliente_correo
         }
@@ -461,7 +456,7 @@ export class PublicController {
       const cita = rows[0];
       let googleSyncResult = null;
 
-      // 2. Si la cita estaba en PENDIENTE, cambiar a CONFIRMADA y sincronizar con Google Calendar
+      // 2. Si la cita estaba en PENDIENTE, cambiar a CONFIRMADA y sincronizar de inmediato con Google Calendar
       if (cita.estado === 'PENDIENTE' || !cita.google_event_id) {
         if (cita.estado === 'PENDIENTE') {
           await pool.query(
@@ -471,11 +466,12 @@ export class PublicController {
           cita.estado = 'CONFIRMADA';
         }
 
-        // Sincronización con Google Calendar API
+        // Inserción 100% desatendida en Google Calendar API (calendar.events.insert)
         try {
           googleSyncResult = await googleCalendarService.syncCita({
             citaId: cita.id,
             negocioNombre: cita.negocio_nombre || 'BarberFlow',
+            negocioDireccion: cita.negocio_direccion,
             servicioNombre: cita.servicio_nombre || 'Corte de Cabello',
             barberoNombre: cita.barbero_nombre,
             barberoCorreo: cita.barbero_correo,
@@ -489,10 +485,14 @@ export class PublicController {
           });
 
           cita.google_event_id = googleSyncResult.googleEventId;
+        } catch (gcalErr: any) {
+          console.error('❌ [GoogleCalendar] Error durante calendar.events.insert:', gcalErr?.message || gcalErr);
+        }
 
-          // Notificar al barbero vía correo sobre la cita agendada en su calendario
-          if (cita.barbero_correo) {
-            emailService.sendBarberoConfirmadaConGoogle({
+        // Correo informativo de solo lectura al barbero: "Nueva cita agendada automáticamente en tu calendario"
+        if (cita.barbero_correo) {
+          try {
+            await emailService.sendBarberoConfirmadaConGoogle({
               barberoNombre: cita.barbero_nombre,
               barberoCorreo: cita.barbero_correo,
               negocioNombre: cita.negocio_nombre,
@@ -503,12 +503,12 @@ export class PublicController {
               fecha: cita.fecha,
               horaInicio: cita.hora_inicio.substring(0, 5),
               horaFin: cita.hora_fin.substring(0, 5),
-              googleEventId: googleSyncResult.googleEventId,
-              htmlLink: googleSyncResult.htmlLink,
-            }).catch((err) => console.error('⚠️ [EmailConfirmada] Error al notificar al barbero:', err));
+              notas: cita.notas,
+              googleEventId: cita.google_event_id,
+            });
+          } catch (mailErr: any) {
+            console.error('⚠️ [EmailConfirmada] Error al enviar correo informativo al barbero:', mailErr?.message || mailErr);
           }
-        } catch (gcalErr) {
-          console.error('⚠️ [GoogleCalendar] Error durante la sincronización:', gcalErr);
         }
       }
 

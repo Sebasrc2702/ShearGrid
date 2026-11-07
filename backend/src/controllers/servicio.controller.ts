@@ -3,17 +3,67 @@ import { ServicioModel } from '../models/servicio.model';
 import { pool } from '../config/db';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
-  let tenantId = req.tenantId || req.user?.tenantId || (req.headers['x-tenant-id'] as string) || (req.query.tenant_id as string);
-  if (!tenantId && req.user?.rol === 'SUPERADMIN') {
-    const { rows } = await pool.query("SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1");
+  if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
+    return req.user?.tenantId || null;
+  }
+
+  let tenantId =
+    req.tenantId ||
+    (req.headers['x-tenant-id'] as string) ||
+    (req.query.tenant_id as string) ||
+    null;
+
+  if (!tenantId) {
+    const { rows } = await pool.query('SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1');
     if (rows[0]) {
       tenantId = rows[0].id;
     }
   }
-  return tenantId || null;
+  return tenantId;
+}
+
+function buildServicioUploadUrl(req: Request, filename: string): string {
+  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const host = req.get('host') || `localhost:${process.env.PORT || 3001}`;
+  return `${protocol}://${host}/uploads/servicios/${filename}`;
 }
 
 export class ServicioController {
+  static async uploadImagen(req: Request, res: Response): Promise<void> {
+    try {
+      const tenantId = await resolveTenantId(req);
+      if (!tenantId) {
+        res.status(400).json({
+          success: false,
+          message: 'Se requiere una barbería asociada para subir imágenes de servicios.',
+        });
+        return;
+      }
+
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió ningún archivo de imagen válido para el servicio.',
+        });
+        return;
+      }
+
+      const publicImagenUrl = buildServicioUploadUrl(req, req.file.filename);
+
+      res.status(200).json({
+        success: true,
+        message: 'Imagen del servicio subida exitosamente.',
+        imagen_url: publicImagenUrl,
+        data: { imagen_url: publicImagenUrl },
+      });
+    } catch (error) {
+      console.error('❌ [ServicioController.uploadImagen] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Error interno al subir la imagen del servicio.',
+      });
+    }
+  }
   static async getAll(req: Request, res: Response): Promise<void> {
     try {
       const tenantId = req.user?.rol === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId);
@@ -33,9 +83,10 @@ export class ServicioController {
         return;
       }
 
-      const { nombre, categoria, duracion_minutos, precio_referencial, descripcion, icono_estilo, popular } = req.body;
+      const { nombre, categoria, duracion_minutos, precio_referencial, precio, descripcion, icono_estilo, imagen_url, popular } = req.body;
+      const finalPrecio = precio_referencial !== undefined ? precio_referencial : precio;
 
-      if (!nombre || !duracion_minutos || precio_referencial === undefined) {
+      if (!nombre || !duracion_minutos || finalPrecio === undefined) {
         res.status(400).json({
           success: false,
           message: 'Los campos nombre, duración en minutos y precio referencial son obligatorios'
@@ -43,14 +94,24 @@ export class ServicioController {
         return;
       }
 
+      if (categoria && String(categoria).trim() !== '') {
+        await pool.query(
+          `INSERT INTO public.categorias_servicio (tenant_id, nombre, activo)
+           VALUES ($1, $2, TRUE)
+           ON CONFLICT (tenant_id, nombre) DO NOTHING`,
+          [tenantId, String(categoria).trim()]
+        ).catch(() => {});
+      }
+
       const nuevo = await ServicioModel.create({
         tenant_id: tenantId,
         nombre: nombre.trim(),
         categoria,
         duracion_minutos: parseInt(duracion_minutos, 10),
-        precio_referencial: parseFloat(precio_referencial),
+        precio_referencial: parseFloat(finalPrecio),
         descripcion,
         icono_estilo,
+        imagen_url: imagen_url || null,
         popular: Boolean(popular)
       });
 

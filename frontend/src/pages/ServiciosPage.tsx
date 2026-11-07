@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
-import { Servicio } from '../types';
+import { Servicio, CategoriaServicio } from '../types';
 import { 
   Scissors, 
   Plus, 
@@ -11,12 +11,14 @@ import {
   Search, 
   RefreshCw,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Tag
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 export const ServiciosPage: React.FC = () => {
   const [servicios, setServicios] = useState<Servicio[]>([]);
+  const [categoriasTenant, setCategoriasTenant] = useState<CategoriaServicio[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -28,8 +30,12 @@ export const ServiciosPage: React.FC = () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await api.getServicios();
+      const [res, catRes] = await Promise.all([
+        api.getServicios(),
+        api.getCategoriasServicio(true).catch(() => ({ data: [] as CategoriaServicio[] })),
+      ]);
       setServicios(res.data);
+      setCategoriasTenant(catRes.data || []);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al cargar el catálogo de servicios');
     } finally {
@@ -68,7 +74,15 @@ export const ServiciosPage: React.FC = () => {
     return matchesSearch && matchesCat;
   });
 
-  const categories = ['TODAS', 'Cortes', 'Barba', 'Combos', 'Tratamientos'];
+  const categories = [
+    'TODAS',
+    ...Array.from(
+      new Set([
+        ...categoriasTenant.map((c) => c.nombre),
+        ...servicios.map((s) => s.categoria).filter((c): c is string => Boolean(c)),
+      ])
+    ),
+  ];
 
   return (
     <div style={styles.container}>
@@ -80,11 +94,15 @@ export const ServiciosPage: React.FC = () => {
             Módulo Catálogo &bull; Servicios configurados para reservas y atención
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <button onClick={fetchServicios} style={styles.refreshBtn}>
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             Refrescar
           </button>
+          <Link to="/servicios/categorias" style={{ ...styles.refreshBtn, textDecoration: 'none', color: '#1d4ed8', borderColor: '#bfdbfe', backgroundColor: '#eff6ff', fontWeight: 600 }}>
+            <Tag size={16} />
+            Categorías
+          </Link>
           <Link to="/servicios/nuevo" style={styles.createBtn}>
             <Plus size={18} />
             Registrar Servicio

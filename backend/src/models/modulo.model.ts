@@ -27,7 +27,7 @@ export class ModuloModel {
     let params: any[] = [];
 
     if (id_rol) {
-      // Filtrado por rol específico: solo opciones activas donde el rol tenga puede_consultar = true
+      // Filtrado por rol específico: 100% parametrizado con $1 y $2
       query = `
         SELECT 
           m.id AS modulo_id,
@@ -42,15 +42,15 @@ export class ModuloModel {
           rop.puede_crear,
           rop.puede_editar
         FROM modulos m
-        INNER JOIN opciones o ON m.id = o.id_modulo ${includeInactive ? '' : 'AND COALESCE(o.activo, true) = true'}
+        INNER JOIN opciones o ON m.id = o.id_modulo AND ($2::boolean = true OR COALESCE(o.activo, true) = true)
         INNER JOIN roles_opcion_permisos rop ON o.id = rop.id_opcion AND rop.id_rol = $1
         WHERE COALESCE(m.activo, true) = true
-          ${includeInactive ? '' : 'AND rop.puede_consultar = true'}
+          AND ($2::boolean = true OR rop.puede_consultar = true)
         ORDER BY m.orden ASC, o.id ASC;
       `;
-      params = [id_rol];
+      params = [id_rol, Boolean(includeInactive)];
     } else {
-      // Consulta general o para superadmin
+      // Consulta general o para superadmin: 100% parametrizado con $1
       query = `
         SELECT 
           m.id AS modulo_id,
@@ -62,10 +62,11 @@ export class ModuloModel {
           o.ruta AS opcion_ruta,
           COALESCE(o.activo, true) AS opcion_activo
         FROM modulos m
-        LEFT JOIN opciones o ON m.id = o.id_modulo ${includeInactive ? '' : 'AND COALESCE(o.activo, true) = true'}
+        LEFT JOIN opciones o ON m.id = o.id_modulo AND ($1::boolean = true OR COALESCE(o.activo, true) = true)
         WHERE COALESCE(m.activo, true) = true
         ORDER BY m.orden ASC, o.id ASC;
       `;
+      params = [Boolean(includeInactive)];
     }
 
     const { rows } = await pool.query(query, params);

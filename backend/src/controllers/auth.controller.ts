@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthService, AuthError } from '../services/auth.service';
 import { SeguridadModel } from '../models/seguridad.model';
+import { signToken } from '../utils/jwt';
 
 export class AuthController {
   /**
@@ -74,7 +75,7 @@ export class AuthController {
         return;
       }
 
-      const nuevoUsuario = await SeguridadModel.createUsuario({
+      const nuevoUsuario: any = await SeguridadModel.createUsuario({
         nombre,
         email: correo,
         password: contrasena,
@@ -83,10 +84,23 @@ export class AuthController {
         estado: 'ACTIVO',
       });
 
+      const token = signToken({
+        sub: String(nuevoUsuario.id),
+        tenantId: nuevoUsuario.tenant_id || null,
+        rol: 'BARBER',
+        idRol: 3,
+        nombre: nuevoUsuario.nombre || nombre,
+        correo: nuevoUsuario.email || correo,
+      });
+
       res.status(201).json({
         success: true,
         message: 'Usuario registrado exitosamente en el sistema.',
-        data: nuevoUsuario,
+        token,
+        data: {
+          ...nuevoUsuario,
+          token,
+        },
       });
     } catch (error: any) {
       console.error('❌ [AuthController.register] Error:', error);
@@ -109,15 +123,29 @@ export class AuthController {
         return;
       }
 
-      const user = await SeguridadModel.getUsuarioById(id);
+      const user: any = await SeguridadModel.getUsuarioById(id);
       if (!user) {
         res.status(404).json({ success: false, message: 'Usuario no encontrado' });
         return;
       }
 
+      // Emitir token renovado para sincronizar localStorage en sesiones activas
+      const refreshedToken = signToken({
+        sub: String(user.id),
+        tenantId: user.tenant_id || null,
+        rol: (user.rol || user.rol_nombre || 'BARBER').toUpperCase(),
+        idRol: Number(user.id_rol || 3),
+        nombre: user.nombre,
+        correo: user.email,
+      });
+
       res.status(200).json({
         success: true,
-        data: user,
+        token: refreshedToken,
+        data: {
+          ...user,
+          token: refreshedToken,
+        },
       });
     } catch (error: any) {
       console.error('❌ [AuthController.verifyStatus] Error:', error);

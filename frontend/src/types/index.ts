@@ -7,6 +7,7 @@ export interface Tenant {
   banner_url?: string | null;
   direccion?: string | null;
   telefono?: string | null;
+  descripcion?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -38,9 +39,18 @@ export interface Servicio {
   precio_referencial: number;
   descripcion?: string | null;
   icono_estilo?: string;
+  imagen_url?: string | null;
   popular: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface CategoriaServicio {
+  id: number;
+  tenant_id: string;
+  nombre: string;
+  activo: boolean;
+  created_at?: string;
 }
 
 export interface HorarioBarbero {

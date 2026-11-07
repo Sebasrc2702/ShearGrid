@@ -570,25 +570,50 @@ div[style*="position: fixed"][style*="zIndex"] {
    ============================================================================== */
 .booking-input,
 input.booking-input,
+textarea.booking-input,
+select.booking-input {
+  color-scheme: dark !important;
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #334155 !important;
+  caret-color: #38bdf8 !important;
+  outline: none !important;
+}
+
 input.booking-input:focus,
 input.booking-input:active,
+textarea.booking-input:focus,
+textarea.booking-input:active,
+select.booking-input:focus,
+select.booking-input:active {
+  color-scheme: dark !important;
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25), 0 0 0px 1000px #1e293b inset !important;
+  outline: none !important;
+}
+
 input.booking-input:-webkit-autofill,
 input.booking-input:-webkit-autofill:hover,
 input.booking-input:-webkit-autofill:focus,
 input.booking-input:-webkit-autofill:active {
   color-scheme: dark !important;
   background-color: #1e293b !important;
-  color: #f8fafc !important;
-  -webkit-text-fill-color: #f8fafc !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
   -webkit-box-shadow: 0 0 0px 1000px #1e293b inset !important;
   box-shadow: 0 0 0px 1000px #1e293b inset !important;
   caret-color: #38bdf8 !important;
-  border-color: #3b82f6 !important;
+  border-color: #334155 !important;
   outline: none !important;
   transition: background-color 5000s ease-in-out 0s;
 }
 
-input.booking-input::placeholder {
+input.booking-input::placeholder,
+textarea.booking-input::placeholder {
   color: #64748b !important;
   -webkit-text-fill-color: #64748b !important;
 }

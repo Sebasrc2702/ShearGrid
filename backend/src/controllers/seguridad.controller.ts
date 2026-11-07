@@ -107,17 +107,35 @@ export class SeguridadController {
         return;
       }
 
+      const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
+      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
+
       const { nombre, email, password, id_rol, estado } = req.body;
-      const actualizado = await SeguridadModel.updateUsuario(id, {
-        nombre,
-        email,
-        password,
-        id_rol: id_rol ? parseInt(id_rol, 10) : undefined,
-        estado,
-      });
+      const rolNumerico = id_rol ? parseInt(id_rol, 10) : undefined;
+
+      // Impedir escalamiento de privilegios a SUPERADMIN si quien edita no es SUPERADMIN
+      if (!esSuperAdmin && rolNumerico === 1) {
+        res.status(403).json({
+          success: false,
+          message: 'No tiene autorización para asignar el rol global SUPERADMIN.',
+        });
+        return;
+      }
+
+      const actualizado = await SeguridadModel.updateUsuario(
+        id,
+        {
+          nombre,
+          email,
+          password,
+          id_rol: rolNumerico,
+          estado,
+        },
+        targetTenantId
+      );
 
       if (!actualizado) {
-        res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+        res.status(404).json({ success: false, message: 'Usuario no encontrado o no pertenece a su barbería' });
         return;
       }
 
@@ -134,7 +152,7 @@ export class SeguridadController {
 
   /**
    * DELETE /api/v1/seguridad/usuarios/:id
-   * Eliminar usuario
+   * Eliminar usuario respetando aislamiento multi-tenant
    */
   static async deleteUsuario(req: Request, res: Response): Promise<void> {
     try {
@@ -144,9 +162,12 @@ export class SeguridadController {
         return;
       }
 
-      const deleted = await SeguridadModel.deleteUsuario(id);
+      const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
+      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
+
+      const deleted = await SeguridadModel.deleteUsuario(id, targetTenantId);
       if (!deleted) {
-        res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+        res.status(404).json({ success: false, message: 'Usuario no encontrado o no pertenece a su barbería' });
         return;
       }
 

@@ -4,7 +4,10 @@ import { authenticateToken, tenantContext } from '../middlewares/auth.middleware
 
 const router = Router();
 
-// Soporta con o sin token para vistas iniciales
+// Proteger el dashboard con JWT verificado y aislamiento multi-tenant estricto
+router.use(authenticateToken);
+router.use(tenantContext);
+
 router.get('/', DashboardController.getResumen);
 router.get('/resumen', DashboardController.getResumen);
 router.get('/balance', DashboardController.getResumen);

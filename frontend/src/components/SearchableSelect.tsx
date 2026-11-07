@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Search, ChevronDown, X, Check } from 'lucide-react';
 
 export interface SearchOption {
-  value: string | number;
+  id?: string | number;
+  value?: string | number;
   label: string;
   sublabel?: string;
+  subLabel?: string;
   badge?: string;
   badgeColor?: 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'gray';
   extra?: any;
@@ -25,11 +27,17 @@ export interface SearchableSelectProps {
   inputStyle?: React.CSSProperties;
 }
 
+const getOptValue = (opt: SearchOption): string | number =>
+  opt.value !== undefined ? opt.value : opt.id !== undefined ? opt.id : opt.label;
+
+const getOptSublabel = (opt: SearchOption): string | undefined =>
+  opt.sublabel ?? opt.subLabel;
+
 export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   options,
   value,
   onChange,
-  placeholder = 'Escribe para buscar...',
+  placeholder = 'Escribe para buscar o selecciona de la lista...',
   label,
   required = false,
   disabled = false,
@@ -41,33 +49,34 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  const [filterText, setFilterText] = useState('');
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sincronizar el texto mostrado con el valor seleccionado
+  // Sincronizar el texto mostrado con el valor seleccionado cuando no se está escribiendo un filtro
   useEffect(() => {
     if (allowAllOption && (value === '' || value === 'todas' || value === undefined || value === null)) {
       setSearchQuery(allOptionLabel);
       return;
     }
 
-    const selected = options.find((opt) => String(opt.value) === String(value));
+    const selected = options.find((opt) => String(getOptValue(opt)) === String(value));
     if (selected) {
       setSearchQuery(selected.label);
-    } else if (!isTyping) {
+    } else if (!filterText) {
       setSearchQuery('');
     }
-  }, [value, options, allowAllOption, allOptionLabel, isTyping]);
+  }, [value, options, allowAllOption, allOptionLabel, filterText]);
 
   // Manejar clic fuera para cerrar el desplegable
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
-        setIsTyping(false);
-        // Restaurar el label de la opción seleccionada si se cerró sin seleccionar
-        const selected = options.find((opt) => String(opt.value) === String(value));
+        setFilterText('');
+        setHighlightedIndex(-1);
+        const selected = options.find((opt) => String(getOptValue(opt)) === String(value));
         if (allowAllOption && (value === '' || value === 'todas' || value === undefined || value === null)) {
           setSearchQuery(allOptionLabel);
         } else if (selected) {
@@ -82,53 +91,100 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [value, options, allowAllOption, allOptionLabel]);
 
-  // Filtrar opciones según el texto escrito
+  // Normalizar y filtrar opciones en tiempo real según el texto escrito
   const cleanStr = (str: string) =>
     str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-  const queryClean = cleanStr(isTyping ? searchQuery : '');
+  const queryClean = cleanStr(filterText);
 
   const filteredOptions = options.filter((opt) => {
     if (!queryClean) return true;
     const labelMatch = cleanStr(opt.label).includes(queryClean);
-    const subMatch = opt.sublabel ? cleanStr(opt.sublabel).includes(queryClean) : false;
+    const subText = getOptSublabel(opt);
+    const subMatch = subText ? cleanStr(subText).includes(queryClean) : false;
     const badgeMatch = opt.badge ? cleanStr(opt.badge).includes(queryClean) : false;
     return labelMatch || subMatch || badgeMatch;
   });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-    setIsTyping(true);
+    const val = e.target.value;
+    setSearchQuery(val);
+    setFilterText(val);
     setIsOpen(true);
+    setHighlightedIndex(0);
   };
 
   const handleFocus = () => {
     if (disabled) return;
-    setIsTyping(true);
+    setFilterText('');
     setIsOpen(true);
   };
 
   const handleSelectOption = (opt: SearchOption) => {
-    setIsTyping(false);
+    setFilterText('');
     setSearchQuery(opt.label);
     setIsOpen(false);
-    onChange(opt.value, opt);
+    setHighlightedIndex(-1);
+    onChange(getOptValue(opt), opt);
   };
 
   const handleSelectAll = () => {
-    setIsTyping(false);
+    setFilterText('');
     setSearchQuery(allOptionLabel);
     setIsOpen(false);
+    setHighlightedIndex(-1);
     onChange(allowAllOption ? (typeof value === 'number' ? 0 : 'todas') : '');
   };
 
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsTyping(false);
+    setFilterText('');
     setSearchQuery('');
-    setIsOpen(false);
+    setIsOpen(true);
+    setHighlightedIndex(0);
     onChange(allowAllOption ? (typeof value === 'number' ? 0 : 'todas') : '');
     inputRef.current?.focus();
+  };
+
+  // Navegación con teclado (Flechas Arriba/Abajo, Enter y Escape)
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+        setHighlightedIndex(0);
+      } else {
+        setHighlightedIndex((prev) =>
+          filteredOptions.length > 0 ? (prev + 1) % filteredOptions.length : -1
+        );
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+        setHighlightedIndex(Math.max(0, filteredOptions.length - 1));
+      } else {
+        setHighlightedIndex((prev) =>
+          filteredOptions.length > 0
+            ? (prev - 1 + filteredOptions.length) % filteredOptions.length
+            : -1
+        );
+      }
+    } else if (e.key === 'Enter') {
+      if (isOpen && highlightedIndex >= 0 && highlightedIndex < filteredOptions.length) {
+        e.preventDefault();
+        handleSelectOption(filteredOptions[highlightedIndex]);
+      } else if (isOpen && filteredOptions.length === 1) {
+        e.preventDefault();
+        handleSelectOption(filteredOptions[0]);
+      }
+    } else if (e.key === 'Escape') {
+      setIsOpen(false);
+      setFilterText('');
+      setHighlightedIndex(-1);
+    }
   };
 
   const getBadgeStyle = (color?: string): React.CSSProperties => {
@@ -163,15 +219,19 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-expanded={isOpen}
           value={searchQuery}
           onChange={handleInputChange}
           onFocus={handleFocus}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}
           required={required && !value}
           style={{
             ...styles.input,
             backgroundColor: disabled ? '#f8fafc' : '#ffffff',
+            borderColor: isOpen ? '#2563eb' : '#cbd5e1',
             cursor: disabled ? 'not-allowed' : 'text',
             ...inputStyle,
           }}
@@ -194,23 +254,31 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             type="button"
             onClick={() => {
               if (disabled) return;
-              setIsOpen(!isOpen);
-              if (!isOpen) {
-                setIsTyping(true);
+              const nextOpen = !isOpen;
+              setIsOpen(nextOpen);
+              setFilterText('');
+              if (nextOpen) {
                 inputRef.current?.focus();
               }
             }}
             style={styles.chevronBtn}
             tabIndex={-1}
           >
-            <ChevronDown size={15} color="#64748b" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+            <ChevronDown
+              size={15}
+              color="#64748b"
+              style={{
+                transform: isOpen ? 'rotate(180deg)' : 'none',
+                transition: 'transform 0.15s ease',
+              }}
+            />
           </button>
         </div>
       </div>
 
-      {/* Menú Desplegable Flotante */}
+      {/* Menú Desplegable Flotante con Búsqueda en Tiempo Real */}
       {isOpen && (
-        <div style={styles.dropdownMenu}>
+        <div style={styles.dropdownMenu} role="listbox">
           {allowAllOption && (
             <div
               onClick={handleSelectAll}
@@ -233,43 +301,60 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               <span>{emptyMessage}</span>
             </div>
           ) : (
-            filteredOptions.map((opt) => {
-              const isSelected = String(opt.value) === String(value);
+            filteredOptions.map((opt, idx) => {
+              const optVal = getOptValue(opt);
+              const subText = getOptSublabel(opt);
+              const isSelected = String(optVal) === String(value);
+              const isHighlighted = idx === highlightedIndex;
 
               return (
                 <div
-                  key={opt.value}
+                  key={String(optVal)}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setHighlightedIndex(idx)}
                   onClick={() => handleSelectOption(opt)}
                   style={{
                     ...styles.dropdownItem,
-                    backgroundColor: isSelected ? '#eff6ff' : 'transparent',
+                    backgroundColor: isSelected
+                      ? '#eff6ff'
+                      : isHighlighted
+                      ? '#f8fafc'
+                      : 'transparent',
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                      <span style={{
-                        fontSize: '0.86rem',
-                        fontWeight: isSelected ? 700 : 500,
-                        color: isSelected ? '#1d4ed8' : '#1e293b',
-                      }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.4rem',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '0.88rem',
+                          fontWeight: isSelected ? 700 : 500,
+                          color: isSelected ? '#1d4ed8' : '#1e293b',
+                        }}
+                      >
                         {opt.label}
                       </span>
 
                       {opt.badge && (
-                        <span style={{
-                          ...styles.badge,
-                          ...getBadgeStyle(opt.badgeColor),
-                        }}>
+                        <span
+                          style={{
+                            ...styles.badge,
+                            ...getBadgeStyle(opt.badgeColor),
+                          }}
+                        >
                           {opt.badge}
                         </span>
                       )}
                     </div>
 
-                    {opt.sublabel && (
-                      <span style={styles.sublabel}>
-                        {opt.sublabel}
-                      </span>
-                    )}
+                    {subText && <span style={styles.sublabel}>{subText}</span>}
                   </div>
 
                   {isSelected && (
@@ -293,7 +378,7 @@ const styles: Record<string, React.CSSProperties> = {
     width: '100%',
   },
   label: {
-    fontSize: '0.82rem',
+    fontSize: '0.85rem',
     fontWeight: 600,
     color: '#334155',
     marginBottom: '0.35rem',
@@ -310,7 +395,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   searchIconBox: {
     position: 'absolute',
-    left: '0.65rem',
+    left: '0.75rem',
     display: 'flex',
     alignItems: 'center',
     pointerEvents: 'none',
@@ -318,10 +403,10 @@ const styles: Record<string, React.CSSProperties> = {
   },
   input: {
     width: '100%',
-    padding: '0.5rem 2.2rem 0.5rem 2.1rem',
-    borderRadius: '6px',
+    padding: '0.62rem 2.3rem 0.62rem 2.15rem',
+    borderRadius: '8px',
     border: '1px solid #cbd5e1',
-    fontSize: '0.86rem',
+    fontSize: '0.9rem',
     color: '#0f172a',
     outline: 'none',
     transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
@@ -329,7 +414,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   rightIconsBox: {
     position: 'absolute',
-    right: '0.4rem',
+    right: '0.45rem',
     display: 'flex',
     alignItems: 'center',
     gap: '0.2rem',
@@ -357,40 +442,40 @@ const styles: Record<string, React.CSSProperties> = {
     top: 'calc(100% + 4px)',
     left: 0,
     right: 0,
-    maxHeight: '230px',
+    maxHeight: '240px',
     overflowY: 'auto',
     backgroundColor: '#ffffff',
     border: '1px solid #cbd5e1',
-    borderRadius: '8px',
-    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-    zIndex: 50,
+    borderRadius: '10px',
+    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08)',
+    zIndex: 60,
     padding: '0.35rem 0',
   },
   dropdownItem: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: '0.55rem 0.85rem',
+    padding: '0.6rem 0.9rem',
     cursor: 'pointer',
     transition: 'background-color 0.12s ease',
-    fontSize: '0.85rem',
+    fontSize: '0.88rem',
   },
   badge: {
     fontSize: '0.7rem',
     fontWeight: 600,
-    padding: '0.15rem 0.4rem',
+    padding: '0.15rem 0.45rem',
     borderRadius: '4px',
     border: '1px solid transparent',
   },
   sublabel: {
-    fontSize: '0.74rem',
+    fontSize: '0.75rem',
     color: '#64748b',
     marginTop: '0.15rem',
   },
   emptyMessage: {
-    padding: '0.85rem',
+    padding: '0.9rem',
     textAlign: 'center',
-    fontSize: '0.82rem',
+    fontSize: '0.84rem',
     color: '#94a3b8',
     fontStyle: 'italic',
   },

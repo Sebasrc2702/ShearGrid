@@ -5,15 +5,18 @@ import {
   DashboardPage, 
   ServiciosPage, 
   ServicioFormPage,
+  CategoriasServicioPage,
   AgendaPage, 
   CitaFormPage,
   NegocioPage, 
   HorariosPage,
+  BloqueosPage,
   AdminTenantsPage, 
   AdminUsuariosPage,
   AdminRolesPage,
   AuthPage,
   PublicBookingPage,
+  BookingFlowPage,
   PublicConfirmPage
 } from './pages';
 import { useAuth } from './context/AuthContext';
@@ -38,9 +41,11 @@ export const AppRouter: React.FC = () => {
         {/* Ruta Pública: Autenticación */}
         <Route path="/login" element={<AuthPage />} />
 
-        {/* Rutas Públicas: Enlace dinámico de barbería y validación de reserva */}
+        {/* Rutas Públicas: Enlace dinámico de barbería, flujo de reserva y validación */}
+        <Route path="/confirmar/:token" element={<PublicConfirmPage />} />
         <Route path="/reservas/confirmar/:token" element={<PublicConfirmPage />} />
         <Route path="/confirmar-cita/:token" element={<PublicConfirmPage />} />
+        <Route path="/:slug/reservar" element={<BookingFlowPage />} />
         <Route path="/:slug" element={<PublicBookingPage />} />
 
         {/* Rutas Protegidas bajo DashboardLayout */}
@@ -60,6 +65,7 @@ export const AppRouter: React.FC = () => {
           {/* Módulo 2: Catálogo de Servicios (OWNER) */}
           <Route path="servicios" element={<ServiciosPage />} />
           <Route path="servicios/nuevo" element={<ServicioFormPage />} />
+          <Route path="servicios/categorias" element={<CategoriasServicioPage />} />
           <Route path="servicios/:id/editar" element={<ServicioFormPage />} />
           <Route path="dashboard/servicios" element={<Navigate to="/servicios" replace />} />
           
@@ -68,10 +74,11 @@ export const AppRouter: React.FC = () => {
           <Route path="agenda/nueva" element={<CitaFormPage />} />
           <Route path="dashboard/agenda" element={<Navigate to="/agenda" replace />} />
           
-          {/* Módulo 4: Configuración de Barbería (OWNER) */}
+          {/* Módulo 4: Configuración de Barbería (OWNER / BARBER) */}
           <Route path="negocio" element={<Navigate to="/negocio/perfil" replace />} />
           <Route path="negocio/perfil" element={<NegocioPage />} />
           <Route path="negocio/horarios" element={<HorariosPage />} />
+          <Route path="negocio/bloqueos" element={<BloqueosPage />} />
           <Route path="dashboard/negocio" element={<Navigate to="/negocio/perfil" replace />} />
 
           {/* Fallback */}

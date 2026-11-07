@@ -3,15 +3,29 @@ import { NegocioModel } from '../models/negocio.model';
 import { pool } from '../config/db';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
-  let tenantId = req.tenantId || req.user?.tenantId || (req.headers['x-tenant-id'] as string) || (req.query.tenant_id as string);
-  if (!tenantId && req.user?.rol?.toUpperCase() === 'SUPERADMIN') {
-    // Si es Superadmin y no especificó tenant, obtener la primera barbería activa
-    const { rows } = await pool.query("SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1");
+  if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
+    return req.user?.tenantId || null;
+  }
+
+  let tenantId =
+    req.tenantId ||
+    (req.headers['x-tenant-id'] as string) ||
+    (req.query.tenant_id as string) ||
+    null;
+
+  if (!tenantId) {
+    const { rows } = await pool.query('SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1');
     if (rows[0]) {
       tenantId = rows[0].id;
     }
   }
-  return tenantId || null;
+  return tenantId;
+}
+
+function buildPublicUploadUrl(req: Request, folder: 'logos' | 'banners', filename: string): string {
+  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const host = req.get('host') || `localhost:${process.env.PORT || 3001}`;
+  return `${protocol}://${host}/uploads/${folder}/${filename}`;
 }
 
 export class NegocioController {
@@ -19,7 +33,10 @@ export class NegocioController {
     try {
       const tenantId = await resolveTenantId(req);
       if (!tenantId) {
-        res.status(400).json({ success: false, message: 'No se encontró una barbería asociada para consultar.' });
+        res.status(400).json({
+          success: false,
+          message: 'No se encontró una barbería asociada para consultar.',
+        });
         return;
       }
 
@@ -31,11 +48,14 @@ export class NegocioController {
         success: true,
         data: tenant,
         horarios,
-        barberos
+        barberos,
       });
     } catch (error) {
       console.error('❌ [NegocioController.getInfo] Error:', error);
-      res.status(500).json({ success: false, message: 'Error al consultar la configuración de la barbería' });
+      res.status(500).json({
+        success: false,
+        message: 'Error al consultar la configuración de la barbería',
+      });
     }
   }
 
@@ -43,19 +63,128 @@ export class NegocioController {
     try {
       const tenantId = await resolveTenantId(req);
       if (!tenantId) {
-        res.status(400).json({ success: false, message: 'No se encontró una barbería asociada para actualizar.' });
+        res.status(400).json({
+          success: false,
+          message: 'No se encontró una barbería asociada para actualizar.',
+        });
         return;
       }
 
-      const actualizado = await NegocioModel.updateTenantInfo(tenantId, req.body);
+      const payload = { ...req.body };
+      if (req.file) {
+        payload.logo_url = buildPublicUploadUrl(req, 'logos', req.file.filename);
+      }
+
+      const actualizado = await NegocioModel.updateTenantInfo(tenantId, payload);
       res.status(200).json({
         success: true,
         message: 'Datos de la barbería actualizados exitosamente',
-        data: actualizado
+        data: actualizado,
       });
     } catch (error) {
       console.error('❌ [NegocioController.updateInfo] Error:', error);
-      res.status(500).json({ success: false, message: 'Error al actualizar datos de la barbería' });
+      res.status(500).json({
+        success: false,
+        message: 'Error al actualizar datos de la barbería',
+      });
+    }
+  }
+
+  /**
+   * POST /api/v1/negocio/logo
+   * Recibe el logo cuadrado/circular con Multer y actualiza tenants.logo_url
+   */
+  static async uploadLogo(req: Request, res: Response): Promise<void> {
+    try {
+      const tenantId = await resolveTenantId(req);
+      if (!tenantId) {
+        res.status(400).json({
+          success: false,
+          message: 'No se encontró una barbería asociada para subir el logo.',
+        });
+        return;
+      }
+
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió ningún archivo de imagen válido para el logo.',
+        });
+        return;
+      }
+
+      const publicLogoUrl = buildPublicUploadUrl(req, 'logos', req.file.filename);
+
+      const { rows } = await pool.query(
+        `UPDATE tenants
+         SET logo_url = $1,
+             updated_at = clock_timestamp()
+         WHERE id = $2
+         RETURNING id, nombre_comercial, slug_url, estado_cuenta, logo_url, banner_url, direccion, telefono, descripcion, updated_at`,
+        [publicLogoUrl, tenantId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Logo de la barbería subido y actualizado exitosamente.',
+        data: rows[0],
+        logo_url: publicLogoUrl,
+      });
+    } catch (error) {
+      console.error('❌ [NegocioController.uploadLogo] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Error interno al guardar el logo de la barbería.',
+      });
+    }
+  }
+
+  /**
+   * POST /api/v1/negocio/banner
+   * Recibe la portada panorámica con Multer y actualiza tenants.banner_url
+   */
+  static async uploadBanner(req: Request, res: Response): Promise<void> {
+    try {
+      const tenantId = await resolveTenantId(req);
+      if (!tenantId) {
+        res.status(400).json({
+          success: false,
+          message: 'No se encontró una barbería asociada para subir el banner.',
+        });
+        return;
+      }
+
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió ningún archivo de imagen válido para el banner.',
+        });
+        return;
+      }
+
+      const publicBannerUrl = buildPublicUploadUrl(req, 'banners', req.file.filename);
+
+      const { rows } = await pool.query(
+        `UPDATE tenants
+         SET banner_url = $1,
+             updated_at = clock_timestamp()
+         WHERE id = $2
+         RETURNING id, nombre_comercial, slug_url, estado_cuenta, logo_url, banner_url, direccion, telefono, descripcion, updated_at`,
+        [publicBannerUrl, tenantId]
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Banner de portada subido y actualizado exitosamente.',
+        data: rows[0],
+        banner_url: publicBannerUrl,
+      });
+    } catch (error) {
+      console.error('❌ [NegocioController.uploadBanner] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Error interno al guardar el banner de la barbería.',
+      });
     }
   }
 
@@ -63,13 +192,19 @@ export class NegocioController {
     try {
       const tenantId = await resolveTenantId(req);
       if (!tenantId) {
-        res.status(400).json({ success: false, message: 'No se encontró una barbería asociada para asignar horarios.' });
+        res.status(400).json({
+          success: false,
+          message: 'No se encontró una barbería asociada para asignar horarios.',
+        });
         return;
       }
 
       const { usuario_id, dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin } = req.body;
       if (!usuario_id || dia_semana === undefined || !hora_inicio || !hora_fin) {
-        res.status(400).json({ success: false, message: 'Todos los campos de horario son requeridos' });
+        res.status(400).json({
+          success: false,
+          message: 'Todos los campos de horario son requeridos',
+        });
         return;
       }
 
@@ -85,11 +220,14 @@ export class NegocioController {
       res.status(201).json({
         success: true,
         message: 'Horario guardado correctamente',
-        data: horario
+        data: horario,
       });
     } catch (error) {
       console.error('❌ [NegocioController.saveHorario] Error:', error);
-      res.status(500).json({ success: false, message: 'Error al guardar horario de barbero' });
+      res.status(500).json({
+        success: false,
+        message: 'Error al guardar horario de barbero',
+      });
     }
   }
 }

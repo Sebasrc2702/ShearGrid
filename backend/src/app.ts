@@ -1,8 +1,14 @@
-import express, { Application, Request, Response } from 'express';
-import cors from 'cors';
+import express, { Application, Request, Response, NextFunction } from 'express';
+import path from 'path';
+import {
+  helmetMiddleware,
+  corsMiddleware,
+  generalApiLimiter,
+} from './middlewares/security.middleware';
 import authRoutes from './routes/auth.routes';
 import moduloRoutes from './routes/modulo.routes';
 import servicioRoutes from './routes/servicio.routes';
+import categoriaServicioRoutes from './routes/categoriaServicio.routes';
 import citaRoutes from './routes/cita.routes';
 import negocioRoutes from './routes/negocio.routes';
 import adminRoutes from './routes/admin.routes';
@@ -13,20 +19,36 @@ import barberoRoutes from './routes/barbero.routes';
 
 const app: Application = express();
 
-// Middlewares globales
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Confiar en el primer salto del Reverse Proxy (Nginx / Cloudflare) para obtener la IP real en Rate Limiting
+app.set('trust proxy', 1);
 
-// Ruta de comprobación de salud del sistema (Health Check)
+// 1. Ocultar cabecera X-Powered-By y aplicar endurecimiento de cabeceras HTTP con Helmet
+app.disable('x-powered-by');
+app.use(helmetMiddleware);
+
+// 2. Política CORS restrictiva (únicamente orígenes autorizados de producción y desarrollo local)
+app.use(corsMiddleware);
+
+// 3. Parseo seguro de payloads con límite de tamaño para mitigar ataques de agotamiento de memoria
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+
+// Servir carpeta pública de archivos subidos (/uploads/logos/..., /uploads/banners/...)
+app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+
+// Ruta de comprobación de salud del sistema (Health Check sin exposición de metadatos sensibles)
 app.get('/health', (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    service: 'BarberFlow - Multi-Tenant Backend API',
-    uptime: process.uptime(),
   });
 });
+
+// 4. Rate Limiting global para endpoints generales de consulta (100 req / minuto por IP)
+app.use('/api', generalApiLimiter);
+app.use('/negocios', generalApiLimiter);
+app.use('/barberos', generalApiLimiter);
 
 // Rutas de autenticación (Soporta /api/auth y /api/v1/auth)
 app.use('/api/auth', authRoutes);
@@ -35,8 +57,11 @@ app.use('/api/v1/auth', authRoutes);
 // Rutas de la API Core de BarberFlow
 app.use('/api/v1/modulos', moduloRoutes);
 app.use('/api/v1/servicios', servicioRoutes);
+app.use('/api/v1/categorias-servicio', categoriaServicioRoutes);
 app.use('/api/v1/citas', citaRoutes);
 app.use('/api/v1/negocio', negocioRoutes);
+app.use('/api/v1/negocios', negocioRoutes);
+app.use('/negocios', negocioRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/finanzas', dashboardRoutes);
@@ -45,6 +70,18 @@ app.use('/api/v1/public', publicRoutes);
 app.use('/api/v1/barberos', barberoRoutes);
 app.use('/api/barberos', barberoRoutes);
 app.use('/barberos', barberoRoutes);
+
+// Manejo de errores de CORS o payload malformado
+app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
+  if (err && err.message && err.message.includes('CORS')) {
+    res.status(403).json({
+      success: false,
+      message: 'Acceso denegado por política CORS: origen no autorizado.',
+    });
+    return;
+  }
+  next(err);
+});
 
 // Manejo de rutas no encontradas (404)
 app.use((_req: Request, res: Response) => {

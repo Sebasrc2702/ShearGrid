@@ -126,7 +126,6 @@ export const AdminRolesPage: React.FC = () => {
                 <th style={{ ...styles.th, textAlign: 'center' }}>Consultar</th>
                 <th style={{ ...styles.th, textAlign: 'center' }}>Crear</th>
                 <th style={{ ...styles.th, textAlign: 'center' }}>Editar</th>
-                <th style={{ ...styles.th, textAlign: 'center' }}>Eliminar</th>
               </tr>
             </thead>
             <tbody>
@@ -175,19 +174,6 @@ export const AdminRolesPage: React.FC = () => {
                       title="Cambiar permiso de edición"
                     >
                       {p.puede_editar ? <Check size={16} /> : <X size={16} />}
-                    </button>
-                  </td>
-                  <td style={{ ...styles.td, textAlign: 'center' }}>
-                    <button
-                      onClick={() => handleTogglePermiso(p.id_opcion, 'puede_eliminar', Boolean(p.puede_eliminar))}
-                      style={{
-                        ...styles.permBtn,
-                        backgroundColor: p.puede_eliminar ? '#dcfce7' : '#fee2e2',
-                        color: p.puede_eliminar ? '#16a34a' : '#dc2626',
-                      }}
-                      title="Cambiar permiso de eliminación"
-                    >
-                      {p.puede_eliminar ? <Check size={16} /> : <X size={16} />}
                     </button>
                   </td>
                 </tr>

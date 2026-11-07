@@ -148,7 +148,22 @@ export const PublicConfirmPage: React.FC = () => {
               )}
             </div>
 
-            <div style={styles.actionRow}>
+            <div style={{ ...styles.actionRow, gap: 12, flexWrap: 'wrap' }}>
+              {successData?.google_sync?.htmlLink && (
+                <a
+                  href={successData.google_sync.htmlLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    ...styles.btnPrimary,
+                    backgroundColor: '#16a34a',
+                    boxShadow: '0 4px 14px rgba(22, 163, 74, 0.4)'
+                  }}
+                >
+                  <Calendar size={16} />
+                  <span>Añadir a Google Calendar</span>
+                </a>
+              )}
               {successData?.slug_url && (
                 <Link to={`/${successData.slug_url}`} style={styles.btnPrimary}>
                   <span>Ver Barbería</span>

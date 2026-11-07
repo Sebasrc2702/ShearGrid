@@ -43,9 +43,6 @@ export class SeguridadModel {
    * Obtiene la lista de usuarios con su rol correspondiente.
    */
   static async getUsuarios(tenantId?: string | null): Promise<Usuario[]> {
-    const whereClause = tenantId ? 'WHERE u.tenant_id = $1' : '';
-    const params = tenantId ? [tenantId] : [];
-
     const query = `
       SELECT 
         u.id::text AS id,
@@ -59,10 +56,10 @@ export class SeguridadModel {
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
-      ${whereClause}
+      WHERE ($1::uuid IS NULL OR u.tenant_id = $1::uuid)
       ORDER BY u.created_at DESC;
     `;
-    const result = await pool.query(query, params);
+    const result = await pool.query(query, [tenantId || null]);
     return result.rows;
   }
 
@@ -73,9 +70,11 @@ export class SeguridadModel {
     const query = `
       SELECT 
         u.id::text AS id,
+        u.tenant_id::text AS tenant_id,
         u.nombre_completo AS nombre,
         u.correo AS email,
         u.id_rol,
+        u.rol,
         COALESCE(r.nombre, u.rol) AS rol_nombre,
         LOWER(u.estado) AS estado,
         u.created_at::text AS created_at
@@ -176,49 +175,43 @@ export class SeguridadModel {
       password?: string;
       id_rol?: number;
       estado?: string;
-    }
+    },
+    tenantId?: string | null
   ): Promise<Usuario | null> {
-    const fields: string[] = [];
-    const values: any[] = [];
-    let idx = 1;
+    const cleanPassword =
+      data.password && data.password.trim().length > 0 ? hashPassword(data.password.trim()) : null;
 
-    if (data.nombre !== undefined) {
-      fields.push(`nombre_completo = $${idx++}`);
-      values.push(data.nombre.trim());
-    }
-    if (data.email !== undefined) {
-      fields.push(`correo = $${idx++}`);
-      values.push(data.email.trim().toLowerCase());
-    }
-    if (data.password && data.password.trim().length > 0) {
-      fields.push(`contrasena_hash = $${idx++}`);
-      values.push(hashPassword(data.password.trim()));
-    }
+    let rolCodigo: string | null = null;
     if (data.id_rol !== undefined) {
-      fields.push(`id_rol = $${idx++}`);
-      values.push(data.id_rol);
-
-      let rolCodigo = 'OWNER';
+      rolCodigo = 'OWNER';
       if (data.id_rol === 1) rolCodigo = 'SUPERADMIN';
       else if (data.id_rol === 3) rolCodigo = 'BARBER';
-      fields.push(`rol = $${idx++}`);
-      values.push(rolCodigo);
-    }
-    if (data.estado !== undefined) {
-      fields.push(`estado = $${idx++}`);
-      values.push(data.estado.toUpperCase());
     }
 
-    if (fields.length === 0) return this.getUsuarioById(id);
+    const values = [
+      data.nombre !== undefined ? data.nombre.trim() : null,
+      data.email !== undefined ? data.email.trim().toLowerCase() : null,
+      cleanPassword,
+      data.id_rol !== undefined ? data.id_rol : null,
+      rolCodigo,
+      data.estado !== undefined ? data.estado.toUpperCase() : null,
+      String(id),
+      tenantId || null,
+    ];
 
-    fields.push(`updated_at = clock_timestamp()`);
     const query = `
       UPDATE usuarios
-      SET ${fields.join(', ')}
-      WHERE id::text = $${idx}::text
+      SET nombre_completo = COALESCE($1, nombre_completo),
+          correo = COALESCE($2, correo),
+          contrasena_hash = COALESCE($3, contrasena_hash),
+          id_rol = COALESCE($4, id_rol),
+          rol = COALESCE($5, rol),
+          estado = COALESCE($6, estado),
+          updated_at = clock_timestamp()
+      WHERE id::text = $7::text
+        AND ($8::uuid IS NULL OR tenant_id = $8::uuid)
       RETURNING id;
     `;
-    values.push(String(id));
 
     const result = await pool.query(query, values);
     if (result.rows.length === 0) return null;
@@ -226,10 +219,16 @@ export class SeguridadModel {
   }
 
   /**
-   * Elimina un usuario por su ID.
+   * Elimina un usuario por su ID respetando el aislamiento multi-tenant.
    */
-  static async deleteUsuario(id: string | number): Promise<boolean> {
-    const result = await pool.query(`DELETE FROM usuarios WHERE id::text = $1::text RETURNING id;`, [String(id)]);
+  static async deleteUsuario(id: string | number, tenantId?: string | null): Promise<boolean> {
+    const result = await pool.query(
+      `DELETE FROM usuarios
+       WHERE id::text = $1::text
+         AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
+       RETURNING id;`,
+      [String(id), tenantId || null]
+    );
     return (result.rowCount ?? 0) > 0;
   }
 

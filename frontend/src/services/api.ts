@@ -6,6 +6,7 @@ import {
   ModuloSistema,
   Tenant,
   Servicio,
+  CategoriaServicio,
   Cita,
   HorarioBarbero,
   DashboardResumen
@@ -17,12 +18,96 @@ const API_BASE_URL =
     ? 'http://localhost:3001/api/v1'
     : '/api/v1');
 
-function getAuthHeaders(): HeadersInit {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('sg_auth_token') : null;
+function getStoredToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  let token = localStorage.getItem('sg_auth_token');
+  if (!token) {
+    try {
+      const saved = localStorage.getItem('sg_active_user');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.token) {
+          token = parsed.token;
+          localStorage.setItem('sg_auth_token', parsed.token);
+        }
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+  return token;
+}
+
+function getAuthHeaders(tokenOverride?: string | null): HeadersInit {
+  const token = tokenOverride !== undefined ? tokenOverride : getStoredToken();
   return {
     'Content-Type': 'application/json',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
   };
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshTokenFromActiveUser(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const saved = localStorage.getItem('sg_active_user');
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      if (!parsed?.id) return null;
+
+      const res = await fetch(`${API_BASE_URL}/auth/verify/${parsed.id}`);
+      if (!res.ok) return null;
+      const json = await res.json();
+      const newToken = json?.token || json?.data?.token || null;
+      if (newToken) {
+        localStorage.setItem('sg_auth_token', newToken);
+        const updatedUser = { ...parsed, ...(json.data || {}), token: newToken };
+        localStorage.setItem('sg_active_user', JSON.stringify(updatedUser));
+      }
+      return newToken;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
+  let token = getStoredToken();
+  if (!token) {
+    token = await refreshTokenFromActiveUser();
+  }
+
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const buildHeaders = (tk: string | null): HeadersInit => ({
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(options.headers || {}),
+    ...(tk ? { Authorization: `Bearer ${tk}` } : {}),
+  });
+
+  let res = await fetch(url, {
+    ...options,
+    headers: buildHeaders(token),
+  });
+
+  if (res.status === 401) {
+    const refreshed = await refreshTokenFromActiveUser();
+    if (refreshed) {
+      res = await fetch(url, {
+        ...options,
+        headers: buildHeaders(refreshed),
+      });
+    }
+  }
+
+  return res;
 }
 
 export const api = {
@@ -129,6 +214,9 @@ export const api = {
       estado: (rawUser.estado || 'activo').toLowerCase(),
       token: json.token,
     };
+    if (json.token) {
+      localStorage.setItem('sg_auth_token', json.token);
+    }
     return { data: normalizedUser, message: json.message };
   },
 
@@ -146,12 +234,17 @@ export const api = {
       throw new Error(json?.message || 'No se pudo verificar el estado del usuario');
     }
     const rawUser = json.data || json.usuario || {};
+    const refreshedToken = json.token || rawUser.token;
+    if (refreshedToken) {
+      localStorage.setItem('sg_auth_token', refreshedToken);
+    }
     const normalizedUser: Usuario = {
       ...rawUser,
       id: rawUser.id,
       nombre: rawUser.nombre_completo || rawUser.nombre,
       email: rawUser.correo || rawUser.email,
       estado: (rawUser.estado || 'activo').toLowerCase(),
+      ...(refreshedToken ? { token: refreshedToken } : {}),
     };
     return { data: normalizedUser };
   },
@@ -167,7 +260,7 @@ export const api = {
 
     const qs = params.toString();
     const url = `${API_BASE_URL}/modulos${qs ? `?${qs}` : ''}`;
-    const res = await fetch(url, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(url);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar los módulos`);
     }
@@ -180,7 +273,7 @@ export const api = {
   // ==========================================
 
   async getDashboard(): Promise<{ data: DashboardResumen }> {
-    const res = await fetch(`${API_BASE_URL}/dashboard`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/dashboard`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo cargar el dashboard`);
     }
@@ -193,7 +286,7 @@ export const api = {
   // ==========================================
 
   async getServicios(): Promise<{ data: Servicio[] }> {
-    const res = await fetch(`${API_BASE_URL}/servicios`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/servicios`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar los servicios`);
     }
@@ -202,9 +295,8 @@ export const api = {
   },
 
   async createServicio(servicio: Partial<Servicio>): Promise<{ data: Servicio; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/servicios`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/servicios`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(servicio),
     });
     const json = await res.json();
@@ -215,9 +307,8 @@ export const api = {
   },
 
   async updateServicio(id: string, servicio: Partial<Servicio>): Promise<{ data: Servicio; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/servicios/${id}`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/servicios/${id}`, {
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(servicio),
     });
     const json = await res.json();
@@ -228,9 +319,8 @@ export const api = {
   },
 
   async deleteServicio(id: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE_URL}/servicios/${id}`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/servicios/${id}`, {
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
     const json = await res.json();
     if (!res.ok || json.success === false) {
@@ -239,12 +329,65 @@ export const api = {
     return { message: json.message };
   },
 
+  async uploadServicioImagen(file: File): Promise<{ imagen_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('imagen', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/servicios/imagen`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir la imagen del servicio');
+    }
+    return { imagen_url: json.imagen_url, message: json.message };
+  },
+
+  // ==========================================
+  // CATEGORÍAS DE SERVICIOS (POR TENANT)
+  // ==========================================
+
+  async getCategoriasServicio(soloActivas = false): Promise<{ data: CategoriaServicio[] }> {
+    const qs = soloActivas ? '?solo_activas=true' : '';
+    const res = await fetchWithAuth(`${API_BASE_URL}/categorias-servicio${qs}`);
+    if (!res.ok) {
+      throw new Error(`Error HTTP ${res.status}: No se pudieron consultar las categorías`);
+    }
+    const json = await res.json();
+    return { data: json.data || [] };
+  },
+
+  async createCategoriaServicio(nombre: string): Promise<{ data: CategoriaServicio; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/categorias-servicio`, {
+      method: 'POST',
+      body: JSON.stringify({ nombre }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al crear la categoría de servicio');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async toggleCategoriaServicioEstado(id: number, activo?: boolean): Promise<{ data: CategoriaServicio; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/categorias-servicio/${id}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify(typeof activo === 'boolean' ? { activo } : {}),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar el estado de la categoría');
+    }
+    return { data: json.data, message: json.message };
+  },
+
   // ==========================================
   // GESTIÓN DE BARBERÍA Y NEGOCIO
   // ==========================================
 
   async getNegocio(): Promise<{ data: Tenant; horarios: HorarioBarbero[]; barberos: Usuario[] }> {
-    const res = await fetch(`${API_BASE_URL}/negocio`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar la información del negocio`);
     }
@@ -253,9 +396,8 @@ export const api = {
   },
 
   async updateNegocio(datos: Partial<Tenant>): Promise<{ data: Tenant; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/negocio`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio`, {
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(datos),
     });
     const json = await res.json();
@@ -265,10 +407,39 @@ export const api = {
     return { data: json.data, message: json.message };
   },
 
-  async saveHorario(horario: Partial<HorarioBarbero>): Promise<{ data: HorarioBarbero; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/negocio/horarios`, {
+  async uploadNegocioLogo(file: File): Promise<{ data: Tenant; logo_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/logo`, {
       method: 'POST',
-      headers: getAuthHeaders(),
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el logo de la barbería');
+    }
+    return { data: json.data, logo_url: json.logo_url, message: json.message };
+  },
+
+  async uploadNegocioBanner(file: File): Promise<{ data: Tenant; banner_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('banner', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/banner`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el banner de la barbería');
+    }
+    return { data: json.data, banner_url: json.banner_url, message: json.message };
+  },
+
+  async saveHorario(horario: Partial<HorarioBarbero>): Promise<{ data: HorarioBarbero; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/horarios`, {
+      method: 'POST',
       body: JSON.stringify(horario),
     });
     const json = await res.json();
@@ -289,7 +460,7 @@ export const api = {
     if (filtros?.estado) params.append('estado', filtros.estado);
 
     const qs = params.toString();
-    const res = await fetch(`${API_BASE_URL}/citas${qs ? `?${qs}` : ''}`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/citas${qs ? `?${qs}` : ''}`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar la agenda`);
     }
@@ -298,9 +469,8 @@ export const api = {
   },
 
   async createCita(cita: Partial<Cita>): Promise<{ data: Cita; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/citas`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/citas`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(cita),
     });
     const json = await res.json();
@@ -311,9 +481,8 @@ export const api = {
   },
 
   async updateCitaEstado(id: string, estado: string): Promise<{ data: Cita; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/citas/${id}/estado`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/citas/${id}/estado`, {
       method: 'PATCH',
-      headers: getAuthHeaders(),
       body: JSON.stringify({ estado }),
     });
     const json = await res.json();
@@ -324,9 +493,8 @@ export const api = {
   },
 
   async deleteCita(id: string): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE_URL}/citas/${id}`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/citas/${id}`, {
       method: 'DELETE',
-      headers: getAuthHeaders(),
     });
     const json = await res.json();
     if (!res.ok || json.success === false) {
@@ -340,7 +508,7 @@ export const api = {
   // ==========================================
 
   async getAdminTenants(): Promise<{ data: Tenant[] }> {
-    const res = await fetch(`${API_BASE_URL}/admin/tenants`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/tenants`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar las barberías`);
     }
@@ -349,9 +517,8 @@ export const api = {
   },
 
   async updateTenantEstado(id: string, estado_cuenta: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO'): Promise<{ data: Tenant; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/admin/tenants/${id}/estado`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/tenants/${id}/estado`, {
       method: 'PATCH',
-      headers: getAuthHeaders(),
       body: JSON.stringify({ estado_cuenta }),
     });
     const json = await res.json();
@@ -362,9 +529,8 @@ export const api = {
   },
 
   async createTenant(datos: { nombre_comercial: string; slug_url: string; direccion?: string; telefono?: string }): Promise<{ data: Tenant; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/admin/tenants`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/tenants`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(datos),
     });
     const json = await res.json();
@@ -379,7 +545,7 @@ export const api = {
   // ==========================================
 
   async getUsuarios(): Promise<{ data: Usuario[] }> {
-    const res = await fetch(`${API_BASE_URL}/seguridad/usuarios`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/usuarios`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar los usuarios`);
     }
@@ -395,7 +561,7 @@ export const api = {
   },
 
   async getRoles(): Promise<{ data: Rol[] }> {
-    const res = await fetch(`${API_BASE_URL}/seguridad/roles`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar los roles`);
     }
@@ -404,7 +570,7 @@ export const api = {
   },
 
   async getRolesPermisos(): Promise<{ data: RolPermiso[] }> {
-    const res = await fetch(`${API_BASE_URL}/seguridad/roles/permisos`, { headers: getAuthHeaders() });
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles/permisos`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar los permisos de roles`);
     }
@@ -413,9 +579,8 @@ export const api = {
   },
 
   async updatePermiso(id_rol: number, id_opcion: number, permiso: { puede_crear?: boolean; puede_editar?: boolean; puede_consultar?: boolean; puede_eliminar?: boolean }): Promise<{ message: string }> {
-    const res = await fetch(`${API_BASE_URL}/seguridad/roles/${id_rol}/opciones/${id_opcion}/permisos`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles/${id_rol}/opciones/${id_opcion}/permisos`, {
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(permiso),
     });
     const json = await res.json();
@@ -426,9 +591,8 @@ export const api = {
   },
 
   async toggleUsuarioEstado(id: string | number, estado: string): Promise<{ data: Usuario; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/seguridad/usuarios/${id}/estado`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/usuarios/${id}/estado`, {
       method: 'PATCH',
-      headers: getAuthHeaders(),
       body: JSON.stringify({ estado }),
     });
     const json = await res.json();
@@ -442,9 +606,8 @@ export const api = {
     const nombre = usuario.nombre || usuario.nombre_completo;
     const correo = usuario.email || usuario.correo;
     const contrasena = usuario.contrasena || 'Barber123*';
-    const res = await fetch(`${API_BASE_URL}/seguridad/usuarios`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/usuarios`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify({
         nombre,
         nombre_completo: nombre,
@@ -465,9 +628,8 @@ export const api = {
   },
 
   async createBloqueoManual(barberoId: string, data: { fecha: string; hora_inicio: string; hora_fin: string; notas?: string }): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/barberos/${barberoId}/bloqueo`, {
+    const res = await fetchWithAuth(`${API_BASE_URL}/barberos/${barberoId}/bloqueo`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data),
     });
     const json = await res.json();

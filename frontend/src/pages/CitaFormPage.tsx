@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { Servicio, Usuario } from '../types';
+import { SearchableSelect } from '../components/SearchableSelect';
 import { Calendar, ArrowLeft, Save, AlertCircle, CheckCircle2, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -141,42 +142,41 @@ export const CitaFormPage: React.FC = () => {
           <div style={styles.formRow}>
             <div style={{ flex: 1.2 }}>
               <label style={styles.label}>Servicio a Realizar *</label>
-              <select 
+              <SearchableSelect
                 required
                 value={formData.servicio_id}
-                onChange={(e) => handleServicioChange(e.target.value)}
-                style={styles.input}
-              >
-                <option value="">Seleccione un servicio...</option>
-                {servicios.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nombre} ({s.duracion_minutos}m) - {formatCurrency(Number(s.precio_referencial))}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handleServicioChange(val)}
+                placeholder="Buscar o seleccionar servicio..."
+                options={servicios.map((s) => ({
+                  id: s.id,
+                  label: `${s.nombre} (${s.duracion_minutos}m)`,
+                  subLabel: formatCurrency(Number(s.precio_referencial)),
+                }))}
+              />
             </div>
 
             <div style={{ flex: 1 }}>
               <label style={styles.label}>Barbero Asignado *</label>
-              <select 
+              <SearchableSelect
                 required
                 value={formData.barbero_id}
-                onChange={(e) => setFormData({ ...formData, barbero_id: e.target.value })}
-                style={styles.input}
-              >
-                <option value="">Seleccione barbero...</option>
-                {barberos.length > 0 ? (
-                  barberos.map((b) => (
-                    <option key={b.id} value={String(b.id)}>
-                      {b.nombre_completo || b.nombre}
-                    </option>
-                  ))
-                ) : (
-                  <option value={String(currentUser?.id || '')}>
-                    {currentUser?.nombre || 'Barbero en turno'}
-                  </option>
-                )}
-              </select>
+                onChange={(val) => setFormData({ ...formData, barbero_id: val })}
+                placeholder="Buscar o seleccionar barbero..."
+                options={
+                  barberos.length > 0
+                    ? barberos.map((b) => ({
+                        id: String(b.id),
+                        label: b.nombre_completo || b.nombre || 'Barbero',
+                        subLabel: b.rol,
+                      }))
+                    : [
+                        {
+                          id: String(currentUser?.id || ''),
+                          label: currentUser?.nombre || 'Barbero en turno',
+                        },
+                      ]
+                }
+              />
             </div>
           </div>
 
