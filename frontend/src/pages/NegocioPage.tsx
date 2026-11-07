@@ -1,32 +1,59 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import { Tenant } from '../types';
-import { 
-  Building2, 
-  MapPin, 
-  Phone, 
-  Save, 
-  CheckCircle2, 
-  AlertCircle, 
+import {
+  Building2,
+  MapPin,
+  Phone,
+  Save,
+  CheckCircle2,
+  AlertCircle,
   RefreshCw,
   ShieldCheck,
-  Globe
+  Globe,
+  UploadCloud,
+  Camera,
+  Trash2,
+  Loader2,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
+const MAX_IMAGE_SIZE_MB = 5;
+const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+
 export const NegocioPage: React.FC = () => {
   const { currentUser } = useAuth();
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const bannerInputRef = useRef<HTMLInputElement | null>(null);
+
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+
+  const [isDraggingLogo, setIsDraggingLogo] = useState(false);
+  const [isDraggingBanner, setIsDraggingBanner] = useState(false);
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Estados independientes para Logo (avatar cuadrado/circular) y Banner (portada horizontal)
+  const [selectedLogoFile, setSelectedLogoFile] = useState<File | null>(null);
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string>('');
+
+  const [selectedBannerFile, setSelectedBannerFile] = useState<File | null>(null);
+  const [bannerPreviewUrl, setBannerPreviewUrl] = useState<string>('');
 
   const [formData, setFormData] = useState({
     nombre_comercial: '',
     slug_url: '',
     direccion: '',
     telefono: '',
+    descripcion: '',
     logo_url: '',
+    banner_url: '',
   });
 
   const fetchData = async () => {
@@ -41,8 +68,14 @@ export const NegocioPage: React.FC = () => {
           slug_url: res.data.slug_url || '',
           direccion: res.data.direccion || '',
           telefono: res.data.telefono || '',
+          descripcion: res.data.descripcion || '',
           logo_url: res.data.logo_url || '',
+          banner_url: res.data.banner_url || '',
         });
+        setLogoPreviewUrl(res.data.logo_url || '');
+        setBannerPreviewUrl(res.data.banner_url || '');
+        setSelectedLogoFile(null);
+        setSelectedBannerFile(null);
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al cargar los datos de la barbería');
@@ -55,16 +88,123 @@ export const NegocioPage: React.FC = () => {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (logoPreviewUrl && logoPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(logoPreviewUrl);
+      }
+      if (bannerPreviewUrl && bannerPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(bannerPreviewUrl);
+      }
+    };
+  }, [logoPreviewUrl, bannerPreviewUrl]);
+
+  const validateImageFile = (file: File): boolean => {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setErrorMsg('Formato de imagen no válido. Sube únicamente archivos PNG, JPG o WEBP.');
+      return false;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
+      setErrorMsg(
+        `La imagen seleccionada pesa ${fileSizeMB} MB y supera el límite máximo permitido de ${MAX_IMAGE_SIZE_MB} MB.`
+      );
+      return false;
+    }
+
+    return true;
+  };
+
+  const processLogoFile = (file: File | undefined | null) => {
+    if (!file) return;
+    setErrorMsg(null);
+    if (!validateImageFile(file)) return;
+
+    if (logoPreviewUrl && logoPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(logoPreviewUrl);
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    setSelectedLogoFile(file);
+    setLogoPreviewUrl(objectUrl);
+  };
+
+  const processBannerFile = (file: File | undefined | null) => {
+    if (!file) return;
+    setErrorMsg(null);
+    if (!validateImageFile(file)) return;
+
+    if (bannerPreviewUrl && bannerPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(bannerPreviewUrl);
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    setSelectedBannerFile(file);
+    setBannerPreviewUrl(objectUrl);
+  };
+
+  const handleClearLogo = () => {
+    if (logoPreviewUrl && logoPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(logoPreviewUrl);
+    }
+    setSelectedLogoFile(null);
+    setLogoPreviewUrl(formData.logo_url || '');
+    if (logoInputRef.current) {
+      logoInputRef.current.value = '';
+    }
+  };
+
+  const handleClearBanner = () => {
+    if (bannerPreviewUrl && bannerPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(bannerPreviewUrl);
+    }
+    setSelectedBannerFile(null);
+    setBannerPreviewUrl(formData.banner_url || '');
+    if (bannerInputRef.current) {
+      bannerInputRef.current.value = '';
+    }
+  };
+
   const handleSaveTenant = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSaving(true);
+
     try {
-      await api.updateNegocio(formData);
-      setSuccessMsg('Datos de la barbería actualizados correctamente.');
+      let updatedLogoUrl = formData.logo_url;
+      let updatedBannerUrl = formData.banner_url;
+
+      if (selectedLogoFile || selectedBannerFile) {
+        setUploadingMedia(true);
+
+        if (selectedLogoFile) {
+          const logoRes = await api.uploadNegocioLogo(selectedLogoFile);
+          updatedLogoUrl = logoRes.logo_url || logoRes.data?.logo_url || updatedLogoUrl;
+        }
+
+        if (selectedBannerFile) {
+          const bannerRes = await api.uploadNegocioBanner(selectedBannerFile);
+          updatedBannerUrl = bannerRes.banner_url || bannerRes.data?.banner_url || updatedBannerUrl;
+        }
+
+        setUploadingMedia(false);
+      }
+
+      await api.updateNegocio({
+        ...formData,
+        logo_url: updatedLogoUrl,
+        banner_url: updatedBannerUrl,
+      });
+
+      setSuccessMsg('Datos, logo y banner de la barbería actualizados correctamente.');
       setTimeout(() => setSuccessMsg(null), 3500);
-      fetchData();
+      await fetchData();
     } catch (err: any) {
+      setUploadingMedia(false);
       setErrorMsg(err.message || 'Error al guardar los datos del negocio');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -75,10 +215,10 @@ export const NegocioPage: React.FC = () => {
         <div>
           <h2 style={styles.title}>Perfil de Barbería</h2>
           <p style={styles.subtitle}>
-            Módulo Configuración &bull; Información comercial, dirección y marca del establecimiento
+            Módulo Configuración &bull; Identidad visual (Logo y Banner), dirección y contacto
           </p>
         </div>
-        <button onClick={fetchData} style={styles.refreshBtn}>
+        <button onClick={fetchData} style={styles.refreshBtn} type="button">
           <RefreshCw size={16} className={loading ? 'spinning' : ''} />
           Refrescar
         </button>
@@ -106,15 +246,19 @@ export const NegocioPage: React.FC = () => {
           <div>
             <h3 style={styles.cardTitle}>Datos del Establecimiento</h3>
             <p style={styles.cardSubtitle}>
-              {currentUser?.tenant_id ? `Tenant ID: ${currentUser.tenant_id}` : 'Vista administrativa de Superadmin'}
+              {currentUser?.tenant_id
+                ? `Tenant ID: ${currentUser.tenant_id}`
+                : 'Vista administrativa de Superadmin'}
             </p>
           </div>
           {tenant?.estado_cuenta && (
-            <span style={{
-              ...styles.accountBadge,
-              backgroundColor: tenant.estado_cuenta === 'ACTIVO' ? '#dcfce7' : '#fee2e2',
-              color: tenant.estado_cuenta === 'ACTIVO' ? '#15803d' : '#991b1b',
-            }}>
+            <span
+              style={{
+                ...styles.accountBadge,
+                backgroundColor: tenant.estado_cuenta === 'ACTIVO' ? '#dcfce7' : '#fee2e2',
+                color: tenant.estado_cuenta === 'ACTIVO' ? '#15803d' : '#991b1b',
+              }}
+            >
               <ShieldCheck size={14} />
               Cuenta {tenant.estado_cuenta}
             </span>
@@ -122,9 +266,192 @@ export const NegocioPage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSaveTenant} style={styles.form}>
+          {/* ============================================================== */}
+          {/* 1. UPLOADER DE LOGO DEL NEGOCIO (logo_url - Cuadrado/Avatar)   */}
+          {/* ============================================================== */}
+          <div>
+            <label style={styles.label}>
+              1. Logo del Negocio (Isotipo / Avatar circular o cuadrado &bull; PNG, JPG, WEBP máx. 5 MB)
+            </label>
+
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/png, image/jpeg, image/webp"
+              onChange={(e) => processLogoFile(e.target.files?.[0])}
+              style={{ display: 'none' }}
+            />
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingLogo(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setIsDraggingLogo(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingLogo(false);
+                processLogoFile(e.dataTransfer.files?.[0]);
+              }}
+              onClick={() => logoInputRef.current?.click()}
+              style={{
+                ...styles.dropzoneContainer,
+                ...(isDraggingLogo ? styles.dropzoneDragging : {}),
+              }}
+            >
+              <div style={styles.logoPreviewWrapper}>
+                {logoPreviewUrl ? (
+                  <img
+                    src={logoPreviewUrl}
+                    alt="Vista previa del logo"
+                    style={styles.previewImage}
+                  />
+                ) : (
+                  <div style={styles.previewPlaceholder}>
+                    <ImageIcon size={28} color="#64748b" />
+                  </div>
+                )}
+              </div>
+
+              <div style={styles.dropzoneContent}>
+                <div style={styles.dropzoneTitle}>
+                  {selectedLogoFile
+                    ? `Logo seleccionado: ${selectedLogoFile.name}`
+                    : 'Subir Logo o Avatar de la Marca'}
+                </div>
+                <p style={styles.dropzoneHint}>
+                  Imagen cuadrada o circular que representa el escudo/isotipo de la barbería.
+                </p>
+
+                <div style={styles.uploadButtonsRow} onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    style={styles.selectFileBtn}
+                  >
+                    <Camera size={15} />
+                    <span>Elegir Logo</span>
+                  </button>
+
+                  {selectedLogoFile && (
+                    <button
+                      type="button"
+                      onClick={handleClearLogo}
+                      style={styles.cancelFileBtn}
+                    >
+                      <Trash2 size={14} />
+                      <span>Descartar</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div style={styles.uploadCloudBadge}>
+                <UploadCloud size={20} color="#2563eb" />
+              </div>
+            </div>
+          </div>
+
+          {/* ============================================================== */}
+          {/* 2. UPLOADER DE BANNER DE FONDO (banner_url - Panorámico)       */}
+          {/* ============================================================== */}
+          <div>
+            <label style={styles.label}>
+              2. Banner / Portada de Fondo (Imagen horizontal panorámica del local o sillas &bull; Máx. 5 MB)
+            </label>
+
+            <input
+              ref={bannerInputRef}
+              type="file"
+              accept="image/png, image/jpeg, image/webp"
+              onChange={(e) => processBannerFile(e.target.files?.[0])}
+              style={{ display: 'none' }}
+            />
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingBanner(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setIsDraggingBanner(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingBanner(false);
+                processBannerFile(e.dataTransfer.files?.[0]);
+              }}
+              onClick={() => bannerInputRef.current?.click()}
+              style={{
+                ...styles.bannerDropzoneContainer,
+                ...(isDraggingBanner ? styles.dropzoneDragging : {}),
+              }}
+            >
+              {/* Previsualización panorámica widescreen */}
+              <div style={styles.bannerPreviewWrapper}>
+                {bannerPreviewUrl ? (
+                  <img
+                    src={bannerPreviewUrl}
+                    alt="Vista previa del banner panorámico"
+                    style={styles.previewImage}
+                  />
+                ) : (
+                  <div style={styles.bannerPlaceholder}>
+                    <ImageIcon size={32} color="#64748b" />
+                    <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 500 }}>
+                      Vista previa panorámica (16:9) sin imagen cargada
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div style={styles.bannerDropzoneFooter}>
+                <div>
+                  <div style={styles.dropzoneTitle}>
+                    {selectedBannerFile
+                      ? `Banner seleccionado: ${selectedBannerFile.name}`
+                      : 'Toca o arrastra aquí la foto horizontal de portada'}
+                  </div>
+                  <p style={styles.dropzoneHint}>
+                    Esta imagen se mostrará a ancho completo en el encabezado superior de tu página pública (/[slug]).
+                  </p>
+                </div>
+
+                <div style={styles.uploadButtonsRow} onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => bannerInputRef.current?.click()}
+                    style={styles.selectFileBtn}
+                  >
+                    <Camera size={15} />
+                    <span>Elegir Portada / Banner</span>
+                  </button>
+
+                  {selectedBannerFile && (
+                    <button
+                      type="button"
+                      onClick={handleClearBanner}
+                      style={styles.cancelFileBtn}
+                    >
+                      <Trash2 size={14} />
+                      <span>Descartar</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ============================================================== */}
+          {/* 3. DATOS COMERCIALES DEL ESTABLECIMIENTO                       */}
+          {/* ============================================================== */}
           <div>
             <label style={styles.label}>Nombre Comercial del Negocio *</label>
-            <input 
+            <input
               type="text"
               required
               value={formData.nombre_comercial}
@@ -140,11 +467,16 @@ export const NegocioPage: React.FC = () => {
               <span style={styles.slugPrefix}>
                 <Globe size={14} /> barberflow.app/
               </span>
-              <input 
+              <input
                 type="text"
                 required
                 value={formData.slug_url}
-                onChange={(e) => setFormData({ ...formData, slug_url: e.target.value.toLowerCase().replace(/\s+/g, '-') })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    slug_url: e.target.value.toLowerCase().replace(/\s+/g, '-'),
+                  })
+                }
                 placeholder="mi-barberia"
                 style={styles.slugInput}
               />
@@ -156,7 +488,7 @@ export const NegocioPage: React.FC = () => {
               <label style={styles.label}>Dirección Física</label>
               <div style={styles.inputIconWrapper}>
                 <MapPin size={16} color="#94a3b8" />
-                <input 
+                <input
                   type="text"
                   value={formData.direccion}
                   onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
@@ -169,7 +501,7 @@ export const NegocioPage: React.FC = () => {
               <label style={styles.label}>Teléfono de Contacto</label>
               <div style={styles.inputIconWrapper}>
                 <Phone size={16} color="#94a3b8" />
-                <input 
+                <input
                   type="tel"
                   value={formData.telefono}
                   onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
@@ -181,19 +513,29 @@ export const NegocioPage: React.FC = () => {
           </div>
 
           <div>
-            <label style={styles.label}>URL del Logo (Imagen pública)</label>
-            <input 
-              type="url"
-              value={formData.logo_url}
-              onChange={(e) => setFormData({ ...formData, logo_url: e.target.value })}
-              placeholder="https://images.unsplash.com/..."
-              style={styles.input}
+            <label style={styles.label}>Descripción del Negocio / Quiénes Somos</label>
+            <textarea
+              rows={4}
+              value={formData.descripcion}
+              onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
+              placeholder="Redacta la reseña o presentación de tu barbería (ej. historia, especialidad en cortes modernos, perfilado de barba y atención personalizada)..."
+              style={styles.textarea}
             />
           </div>
 
           <div style={styles.formActions}>
-            <button type="submit" style={styles.saveBtn}>
-              <Save size={16} /> Guardar Cambios de Barbería
+            <button type="submit" disabled={saving || uploadingMedia} style={styles.saveBtn}>
+              {saving || uploadingMedia ? (
+                <>
+                  <Loader2 size={16} className="spinning" />
+                  <span>{uploadingMedia ? 'Subiendo imágenes...' : 'Guardando...'}</span>
+                </>
+              ) : (
+                <>
+                  <Save size={16} />
+                  <span>Guardar Cambios de Barbería</span>
+                </>
+              )}
             </button>
           </div>
         </form>
@@ -317,18 +659,161 @@ const styles: Record<string, React.CSSProperties> = {
   form: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '1.25rem',
+    gap: '1.35rem',
   },
   formRow: {
     display: 'flex',
     gap: '1.25rem',
+    flexWrap: 'wrap',
   },
   label: {
     display: 'block',
     fontSize: '0.85rem',
     fontWeight: 600,
     color: '#334155',
-    marginBottom: '0.35rem',
+    marginBottom: '0.45rem',
+  },
+  dropzoneContainer: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '1.25rem',
+    padding: '1.15rem',
+    borderRadius: '12px',
+    border: '2px dashed #cbd5e1',
+    backgroundColor: '#f8fafc',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease',
+    flexWrap: 'wrap',
+  },
+  bannerDropzoneContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.9rem',
+    padding: '1rem',
+    borderRadius: '12px',
+    border: '2px dashed #cbd5e1',
+    backgroundColor: '#f8fafc',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease',
+  },
+  dropzoneDragging: {
+    borderColor: '#2563eb',
+    backgroundColor: '#eff6ff',
+  },
+  logoPreviewWrapper: {
+    width: '86px',
+    height: '86px',
+    borderRadius: '50%',
+    backgroundColor: '#ffffff',
+    border: '2px solid #cbd5e1',
+    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  bannerPreviewWrapper: {
+    width: '100%',
+    height: '165px',
+    borderRadius: '10px',
+    backgroundColor: '#e2e8f0',
+    border: '1px solid #cbd5e1',
+    overflow: 'hidden',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerPlaceholder: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.4rem',
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#f1f5f9',
+  },
+  bannerDropzoneFooter: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '1rem',
+    flexWrap: 'wrap',
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+  },
+  previewPlaceholder: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#f1f5f9',
+  },
+  dropzoneContent: {
+    flex: 1,
+    minWidth: '220px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.35rem',
+  },
+  dropzoneTitle: {
+    fontSize: '0.92rem',
+    fontWeight: 700,
+    color: '#0f172a',
+  },
+  dropzoneHint: {
+    fontSize: '0.8rem',
+    color: '#64748b',
+    margin: 0,
+    lineHeight: 1.45,
+  },
+  uploadButtonsRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.6rem',
+    marginTop: '0.35rem',
+    flexWrap: 'wrap',
+  },
+  selectFileBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '8px',
+    padding: '0.5rem 0.95rem',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  cancelFileBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    backgroundColor: '#fee2e2',
+    color: '#b91c1c',
+    border: '1px solid #fecaca',
+    borderRadius: '8px',
+    padding: '0.5rem 0.85rem',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  uploadCloudBadge: {
+    width: '42px',
+    height: '42px',
+    borderRadius: '10px',
+    backgroundColor: '#eff6ff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   input: {
     width: '100%',
@@ -381,6 +866,19 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '0.65rem 0',
     fontSize: '0.9rem',
     color: '#0f172a',
+    outline: 'none',
+  },
+  textarea: {
+    width: '100%',
+    padding: '0.75rem 0.9rem',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    fontSize: '0.9rem',
+    color: '#0f172a',
+    fontFamily: 'inherit',
+    lineHeight: 1.55,
+    resize: 'vertical',
+    boxSizing: 'border-box',
     outline: 'none',
   },
   formActions: {

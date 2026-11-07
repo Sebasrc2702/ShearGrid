@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ServicioController } from '../controllers/servicio.controller';
 import { authenticateToken, tenantContext, requirePermission } from '../middlewares/auth.middleware';
+import { uploadServicioImagenMiddleware } from '../middlewares/upload.middleware';
 
 const router = Router();
 
@@ -9,6 +10,7 @@ router.use(authenticateToken);
 router.use(tenantContext);
 
 router.get('/', ServicioController.getAll);
+router.post('/imagen', requirePermission('MOD_SERVICIOS', 'crear'), uploadServicioImagenMiddleware, ServicioController.uploadImagen);
 router.post('/', requirePermission('MOD_SERVICIOS', 'crear'), ServicioController.create);
 router.put('/:id', requirePermission('MOD_SERVICIOS', 'editar'), ServicioController.update);
 router.delete('/:id', requirePermission('MOD_SERVICIOS', 'eliminar'), ServicioController.delete);

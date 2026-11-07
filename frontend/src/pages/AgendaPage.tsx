@@ -1,26 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { api } from '../services/api';
-import { Cita } from '../types';
-import { 
-  Calendar as CalendarIcon, 
-  Clock, 
-  Plus, 
-  CheckCircle, 
-  XCircle, 
-  Trash2, 
-  User, 
-  Scissors, 
-  Phone, 
-  Mail, 
+import { Cita, Usuario } from '../types';
+import {
+  Calendar as CalendarIcon,
+  Clock,
+  Plus,
+  CheckCircle,
+  XCircle,
+  Trash2,
+  User,
+  Users,
+  Scissors,
+  Phone,
+  Mail,
   RefreshCw,
   CheckCircle2,
   AlertCircle,
-  PauseCircle
+  PauseCircle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const AgendaPage: React.FC = () => {
   const [citas, setCitas] = useState<Cita[]>([]);
+  const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -28,14 +30,20 @@ export const AgendaPage: React.FC = () => {
   const [selectedFecha, setSelectedFecha] = useState<string>(() => {
     return new Date().toISOString().split('T')[0];
   });
+  const [selectedBarberoId, setSelectedBarberoId] = useState<string>('TODOS');
   const [selectedEstado, setSelectedEstado] = useState<string>('TODOS');
 
   const fetchData = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const citasRes = await api.getCitas({ fecha: selectedFecha });
-      setCitas(citasRes.data);
+      const [citasRes, negocioRes] = await Promise.all([
+        api.getCitas({ fecha: selectedFecha }),
+        api.getNegocio().catch(() => ({ barberos: [] as Usuario[] })),
+      ]);
+
+      setCitas(citasRes.data || []);
+      setBarberos(negocioRes.barberos || []);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al cargar la agenda operativa');
     } finally {
@@ -46,6 +54,26 @@ export const AgendaPage: React.FC = () => {
   useEffect(() => {
     fetchData();
   }, [selectedFecha]);
+
+  // Construir lista dinámica de barberos activos del tenant (y cualquiera presente en las citas del día)
+  const barberosTabs = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of barberos) {
+      if (b.id) {
+        map.set(String(b.id), b.nombre_completo || b.nombre || 'Barbero');
+      }
+    }
+    for (const c of citas) {
+      if (c.barbero_id && !map.has(String(c.barbero_id))) {
+        map.set(String(c.barbero_id), c.barbero_nombre || 'Barbero');
+      }
+    }
+    return Array.from(map.entries()).map(([id, nombre]) => ({
+      id,
+      nombre,
+      count: citas.filter((c) => String(c.barbero_id) === id).length,
+    }));
+  }, [barberos, citas]);
 
   const handleStatusChange = async (id: string, nuevoEstado: string) => {
     try {
@@ -59,7 +87,8 @@ export const AgendaPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string, cliente: string) => {
-    if (!window.confirm(`¿Desea retirar esta entrada de ${cliente || 'este turno'} de la agenda?`)) return;
+    if (!window.confirm(`¿Desea retirar esta entrada de ${cliente || 'este turno'} de la agenda?`))
+      return;
     try {
       await api.deleteCita(id);
       setSuccessMsg('Entrada retirada de la agenda exitosamente.');
@@ -70,10 +99,19 @@ export const AgendaPage: React.FC = () => {
     }
   };
 
-  const filteredCitas = citas.filter((c) => {
-    if (selectedEstado === 'TODOS') return true;
-    return (c.estado || '').toUpperCase() === selectedEstado.toUpperCase();
-  });
+  // Filtrado combinado reactivo: Barbero Seleccionado + Estado + Fecha (citas cargadas del día)
+  const filteredCitas = useMemo(() => {
+    return citas.filter((c) => {
+      const matchBarbero =
+        selectedBarberoId === 'TODOS' || String(c.barbero_id) === String(selectedBarberoId);
+
+      const matchEstado =
+        selectedEstado === 'TODOS' ||
+        (c.estado || '').toUpperCase() === selectedEstado.toUpperCase();
+
+      return matchBarbero && matchEstado;
+    });
+  }, [citas, selectedBarberoId, selectedEstado]);
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('es-CO', {
@@ -90,10 +128,10 @@ export const AgendaPage: React.FC = () => {
         <div>
           <h2 style={styles.title}>Agenda de Turnos</h2>
           <p style={styles.subtitle}>
-            Módulo Operaciones & Agenda &bull; Turnos diarios y seguimiento en tiempo real
+            Módulo Operaciones & Agenda &bull; Turnos diarios por profesional y seguimiento en tiempo real
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <button onClick={fetchData} style={styles.refreshBtn}>
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             Recargar
@@ -119,37 +157,112 @@ export const AgendaPage: React.FC = () => {
         </div>
       )}
 
-      {/* Controles de Fecha y Estados */}
-      <div style={styles.toolbar}>
-        <div style={styles.dateSelector}>
-          <CalendarIcon size={18} color="#2563eb" />
-          <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>Fecha:</span>
-          <input 
-            type="date"
-            value={selectedFecha}
-            onChange={(e) => setSelectedFecha(e.target.value)}
-            style={styles.dateInput}
-          />
-        </div>
-
-        <div style={styles.statusFilters}>
-          {['TODOS', 'CONFIRMADA', 'COMPLETADA', 'CANCELADA'].map((st) => (
+      {/* Cabecera de Filtros: 1. Pestañas Superiores por Barbero + 2. Selector de Fecha y Estado */}
+      <div style={styles.filtersContainer}>
+        {/* Fila 1: Pestañas Horizontales Dinámicas por Barbero (Pills) */}
+        <div style={styles.barberosTabsSection}>
+          <span style={styles.tabsSectionLabel}>
+            <Users size={15} color="#2563eb" /> Profesional:
+          </span>
+          <div style={styles.barberosTabsRow}>
             <button
-              key={st}
-              onClick={() => setSelectedEstado(st)}
+              type="button"
+              onClick={() => setSelectedBarberoId('TODOS')}
               style={{
-                ...styles.filterPill,
-                backgroundColor: selectedEstado === st ? '#0f172a' : '#f8fafc',
-                color: selectedEstado === st ? '#ffffff' : '#475569',
+                ...styles.barberoTabPill,
+                backgroundColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#f1f5f9',
+                color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#334155',
+                borderColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#e2e8f0',
+                boxShadow:
+                  selectedBarberoId === 'TODOS'
+                    ? '0 2px 6px rgba(37, 99, 235, 0.25)'
+                    : 'none',
               }}
             >
-              {st}
+              <span>Todos los Barberos</span>
+              <span
+                style={{
+                  ...styles.tabCountBadge,
+                  backgroundColor:
+                    selectedBarberoId === 'TODOS' ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
+                  color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#475569',
+                }}
+              >
+                {citas.length}
+              </span>
             </button>
-          ))}
+
+            {barberosTabs.map((b) => {
+              const isActive = String(selectedBarberoId) === String(b.id);
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setSelectedBarberoId(String(b.id))}
+                  style={{
+                    ...styles.barberoTabPill,
+                    backgroundColor: isActive ? '#2563eb' : '#f8fafc',
+                    color: isActive ? '#ffffff' : '#334155',
+                    borderColor: isActive ? '#2563eb' : '#cbd5e1',
+                    boxShadow: isActive ? '0 2px 6px rgba(37, 99, 235, 0.25)' : 'none',
+                  }}
+                >
+                  <User size={14} />
+                  <span>{b.nombre}</span>
+                  <span
+                    style={{
+                      ...styles.tabCountBadge,
+                      backgroundColor: isActive ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
+                      color: isActive ? '#ffffff' : '#475569',
+                    }}
+                  >
+                    {b.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={styles.divider} />
+
+        {/* Fila 2: Filtros Combinados de Fecha y Estado */}
+        <div style={styles.toolbar}>
+          <div style={styles.dateSelector}>
+            <CalendarIcon size={18} color="#2563eb" />
+            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>Fecha:</span>
+            <input
+              type="date"
+              value={selectedFecha}
+              onChange={(e) => setSelectedFecha(e.target.value)}
+              style={styles.dateInput}
+            />
+          </div>
+
+          <div style={styles.statusFilters}>
+            {['TODOS', 'CONFIRMADA', 'COMPLETADA', 'CANCELADA'].map((st) => {
+              const isSelected = selectedEstado === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setSelectedEstado(st)}
+                  style={{
+                    ...styles.filterPill,
+                    backgroundColor: isSelected ? '#0f172a' : '#f8fafc',
+                    color: isSelected ? '#ffffff' : '#475569',
+                    borderColor: isSelected ? '#0f172a' : '#e2e8f0',
+                  }}
+                >
+                  {st}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* Lista de Citas */}
+      {/* Lista de Tarjetas de Turno */}
       {loading ? (
         <div style={styles.loadingBox}>
           <RefreshCw size={24} className="spinning" color="#2563eb" />
@@ -160,22 +273,27 @@ export const AgendaPage: React.FC = () => {
           {filteredCitas.map((c) => {
             if (c.tipo_evento === 'BLOQUEO_MANUAL') {
               return (
-                <div key={c.id} style={{
-                  ...styles.citaCard,
-                  borderLeft: '5px solid #f97316',
-                  backgroundColor: '#181e2e'
-                }}>
+                <div
+                  key={c.id}
+                  style={{
+                    ...styles.citaCard,
+                    borderLeft: '5px solid #f97316',
+                    backgroundColor: '#181e2e',
+                  }}
+                >
                   <div style={styles.timeBlock}>
-                    <div style={styles.timeText}>
+                    <div style={{ ...styles.timeText, color: '#ffffff' }}>
                       <Clock size={16} color="#f97316" />
                       {c.hora_inicio?.slice(0, 5)} - {c.hora_fin?.slice(0, 5)}
                     </div>
-                    <span style={{
-                      ...styles.statusBadge,
-                      backgroundColor: 'rgba(249, 115, 22, 0.2)',
-                      color: '#f97316',
-                      border: '1px solid rgba(249, 115, 22, 0.4)'
-                    }}>
+                    <span
+                      style={{
+                        ...styles.statusBadge,
+                        backgroundColor: 'rgba(249, 115, 22, 0.2)',
+                        color: '#f97316',
+                        border: '1px solid rgba(249, 115, 22, 0.4)',
+                      }}
+                    >
                       PAUSA / BLOQUEO
                     </span>
                   </div>
@@ -191,8 +309,8 @@ export const AgendaPage: React.FC = () => {
                   </div>
 
                   <div style={styles.serviceBlock}>
-                    <div style={styles.barberName}>
-                      Barbero: <strong>{c.barbero_nombre || 'Asignado'}</strong>
+                    <div style={{ ...styles.barberName, color: '#cbd5e1' }}>
+                      Barbero: <strong style={{ color: '#ffffff' }}>{c.barbero_nombre || 'Asignado'}</strong>
                     </div>
                     <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                       Bloqueo Manual
@@ -200,9 +318,18 @@ export const AgendaPage: React.FC = () => {
                   </div>
 
                   <div style={styles.actionsBlock}>
-                    <button 
+                    <button
                       onClick={() => handleDelete(c.id, c.notas || 'este bloqueo')}
-                      style={{ ...styles.btnDelete, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#f87171', width: 'auto', padding: '6px 12px', gap: 6, display: 'inline-flex' }}
+                      style={{
+                        ...styles.btnDelete,
+                        backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                        color: '#f87171',
+                        width: 'auto',
+                        padding: '6px 12px',
+                        gap: 6,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
                       title="Desbloquear horario"
                     >
                       <Trash2 size={15} /> Desbloquear
@@ -212,37 +339,53 @@ export const AgendaPage: React.FC = () => {
               );
             }
 
-            const isConfirmed = c.estado === 'CONFIRMADA';
-            const isCompleted = c.estado === 'COMPLETADA';
+            const estadoUpper = (c.estado || '').toUpperCase();
+            const isConfirmed = estadoUpper === 'CONFIRMADA' || estadoUpper === 'PENDIENTE';
+            const isCompleted = estadoUpper === 'COMPLETADA';
 
             return (
-              <div key={c.id} style={{
-                ...styles.citaCard,
-                borderLeft: `5px solid ${isCompleted ? '#10b981' : isConfirmed ? '#3b82f6' : '#ef4444'}`,
-              }}>
+              <div
+                key={c.id}
+                style={{
+                  ...styles.citaCard,
+                  borderLeft: `5px solid ${
+                    isCompleted ? '#10b981' : isConfirmed ? '#2563eb' : '#ef4444'
+                  }`,
+                }}
+              >
+                {/* Bloque 1: Hora de Inicio/Fin Destacada y Estado */}
                 <div style={styles.timeBlock}>
-                  <div style={styles.timeText}>
-                    <Clock size={16} />
-                    {c.hora_inicio?.slice(0, 5)} - {c.hora_fin?.slice(0, 5)}
+                  <div style={styles.timeHighlightPill}>
+                    <Clock size={16} color="#2563eb" />
+                    <span>
+                      {c.hora_inicio?.slice(0, 5)} - {c.hora_fin?.slice(0, 5)}
+                    </span>
                   </div>
-                  <span style={{
-                    ...styles.statusBadge,
-                    backgroundColor: isCompleted ? '#d1fae5' : isConfirmed ? '#dbeafe' : '#fee2e2',
-                    color: isCompleted ? '#065f46' : isConfirmed ? '#1e40af' : '#991b1b',
-                  }}>
+                  <span
+                    style={{
+                      ...styles.statusBadge,
+                      backgroundColor: isCompleted
+                        ? '#d1fae5'
+                        : isConfirmed
+                        ? '#dbeafe'
+                        : '#fee2e2',
+                      color: isCompleted ? '#065f46' : isConfirmed ? '#1e40af' : '#991b1b',
+                    }}
+                  >
                     {c.estado}
                   </span>
                 </div>
 
+                {/* Bloque 2: Datos del Cliente (Nombre y Teléfono Resaltados) */}
                 <div style={styles.clientBlock}>
                   <div style={styles.clientName}>
-                    <User size={16} color="#64748b" />
+                    <User size={16} color="#2563eb" />
                     {c.cliente_nombre || 'Cliente sin registrar'}
                   </div>
                   <div style={styles.clientContact}>
                     {c.cliente_telefono && (
-                      <span style={styles.contactPill}>
-                        <Phone size={12} /> {c.cliente_telefono}
+                      <span style={styles.phoneHighlightPill}>
+                        <Phone size={12} color="#1d4ed8" /> {c.cliente_telefono}
                       </span>
                     )}
                     {c.cliente_correo && (
@@ -251,13 +394,10 @@ export const AgendaPage: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  {c.notas && (
-                    <div style={styles.notasText}>
-                      &ldquo;{c.notas}&rdquo;
-                    </div>
-                  )}
+                  {c.notas && <div style={styles.notasText}>&ldquo;{c.notas}&rdquo;</div>}
                 </div>
 
+                {/* Bloque 3: Servicio, Barbero y Valor */}
                 <div style={styles.serviceBlock}>
                   <div style={styles.serviceName}>
                     <Scissors size={15} color="#d97706" />
@@ -271,9 +411,10 @@ export const AgendaPage: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Bloque 4: Botones de Acción (Completar, Cancelar, Eliminar) */}
                 <div style={styles.actionsBlock}>
                   {isConfirmed && (
-                    <button 
+                    <button
                       onClick={() => handleStatusChange(c.id, 'COMPLETADA')}
                       style={styles.btnComplete}
                       title="Marcar cita como completada"
@@ -282,7 +423,7 @@ export const AgendaPage: React.FC = () => {
                     </button>
                   )}
                   {isConfirmed && (
-                    <button 
+                    <button
                       onClick={() => handleStatusChange(c.id, 'CANCELADA')}
                       style={styles.btnCancel}
                       title="Cancelar cita"
@@ -290,7 +431,7 @@ export const AgendaPage: React.FC = () => {
                       <XCircle size={15} /> Cancelar
                     </button>
                   )}
-                  <button 
+                  <button
                     onClick={() => handleDelete(c.id, c.cliente_nombre || '')}
                     style={styles.btnDelete}
                     title="Eliminar de la agenda"
@@ -306,10 +447,10 @@ export const AgendaPage: React.FC = () => {
         <div style={styles.emptyBox}>
           <CalendarIcon size={44} color="#94a3b8" />
           <h4 style={{ margin: '0.75rem 0 0.25rem 0', color: '#1e293b' }}>
-            No hay citas registradas para {selectedFecha}
+            No se encontraron turnos para los filtros seleccionados ({selectedFecha})
           </h4>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            Selecciona otra fecha en el calendario o haz clic en "Agendar Nueva Cita".
+            Prueba cambiando la pestaña del barbero, el filtro de estado o selecciona otra fecha.
           </p>
           <Link to="/agenda/nueva" style={styles.emptyBtn}>
             <Plus size={16} /> Agendar Turno Ahora
@@ -325,6 +466,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: '1.5rem',
+    width: '100%',
   },
   header: {
     display: 'flex',
@@ -396,16 +538,71 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     fontSize: '0.9rem',
   },
+  filtersContainer: {
+    backgroundColor: '#ffffff',
+    padding: '1.15rem 1.35rem',
+    borderRadius: '12px',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1rem',
+  },
+  barberosTabsSection: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.85rem',
+    flexWrap: 'wrap',
+  },
+  tabsSectionLabel: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.35rem',
+    fontSize: '0.85rem',
+    fontWeight: 700,
+    color: '#334155',
+    whiteSpace: 'nowrap',
+  },
+  barberosTabsRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    flexWrap: 'wrap',
+    flex: 1,
+  },
+  barberoTabPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+    padding: '0.45rem 0.95rem',
+    borderRadius: '9999px',
+    border: '1px solid #cbd5e1',
+    fontSize: '0.84rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  },
+  tabCountBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: '20px',
+    height: '20px',
+    padding: '0 6px',
+    borderRadius: '9999px',
+    fontSize: '0.74rem',
+    fontWeight: 700,
+  },
+  divider: {
+    height: '1px',
+    backgroundColor: '#f1f5f9',
+    width: '100%',
+  },
   toolbar: {
     display: 'flex',
     flexWrap: 'wrap',
     gap: '1rem',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#ffffff',
-    padding: '1rem 1.25rem',
-    borderRadius: '12px',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
   },
   dateSelector: {
     display: 'flex',
@@ -426,12 +623,13 @@ const styles: Record<string, React.CSSProperties> = {
     flexWrap: 'wrap',
   },
   filterPill: {
-    padding: '0.4rem 0.85rem',
+    padding: '0.42rem 0.9rem',
     borderRadius: '9999px',
     border: '1px solid #e2e8f0',
     fontSize: '0.8rem',
     fontWeight: 600,
     cursor: 'pointer',
+    transition: 'all 0.15s ease',
   },
   citasList: {
     display: 'flex',
@@ -450,7 +648,11 @@ const styles: Record<string, React.CSSProperties> = {
     gap: '1.25rem',
   },
   timeBlock: {
-    minWidth: '130px',
+    minWidth: '150px',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: '0.4rem',
   },
   timeText: {
     display: 'flex',
@@ -460,10 +662,21 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
     color: '#0f172a',
   },
+  timeHighlightPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    fontSize: '1rem',
+    fontWeight: 700,
+    color: '#0f172a',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    padding: '0.3rem 0.65rem',
+    borderRadius: '8px',
+  },
   statusBadge: {
     display: 'inline-block',
-    marginTop: '0.35rem',
-    padding: '0.2rem 0.6rem',
+    padding: '0.2rem 0.65rem',
     borderRadius: '9999px',
     fontSize: '0.72rem',
     fontWeight: 700,
@@ -471,21 +684,33 @@ const styles: Record<string, React.CSSProperties> = {
   },
   clientBlock: {
     flex: '1.2',
-    minWidth: '200px',
+    minWidth: '210px',
   },
   clientName: {
     display: 'flex',
     alignItems: 'center',
     gap: '0.4rem',
     fontSize: '1.05rem',
-    fontWeight: 600,
+    fontWeight: 700,
     color: '#0f172a',
   },
   clientContact: {
     display: 'flex',
     gap: '0.5rem',
     flexWrap: 'wrap',
-    marginTop: '0.35rem',
+    marginTop: '0.4rem',
+  },
+  phoneHighlightPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.3rem',
+    fontSize: '0.78rem',
+    fontWeight: 600,
+    color: '#1e40af',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #dbeafe',
+    padding: '0.2rem 0.55rem',
+    borderRadius: '6px',
   },
   contactPill: {
     display: 'inline-flex',
@@ -494,8 +719,8 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.75rem',
     color: '#64748b',
     backgroundColor: '#f1f5f9',
-    padding: '0.15rem 0.45rem',
-    borderRadius: '4px',
+    padding: '0.2rem 0.5rem',
+    borderRadius: '6px',
   },
   notasText: {
     fontSize: '0.8rem',
@@ -511,14 +736,14 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.4rem',
-    fontWeight: 600,
+    fontWeight: 700,
     color: '#0f172a',
-    fontSize: '0.95rem',
+    fontSize: '0.96rem',
   },
   barberName: {
-    fontSize: '0.8rem',
-    color: '#64748b',
-    marginTop: '0.2rem',
+    fontSize: '0.82rem',
+    color: '#475569',
+    marginTop: '0.25rem',
   },
   priceTag: {
     fontSize: '0.95rem',
@@ -538,7 +763,7 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#dcfce7',
     border: '1px solid #86efac',
     color: '#15803d',
-    padding: '0.4rem 0.75rem',
+    padding: '0.42rem 0.8rem',
     borderRadius: '6px',
     fontSize: '0.8rem',
     fontWeight: 600,
@@ -551,14 +776,14 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#fee2e2',
     border: '1px solid #fca5a5',
     color: '#991b1b',
-    padding: '0.4rem 0.75rem',
+    padding: '0.42rem 0.8rem',
     borderRadius: '6px',
     fontSize: '0.8rem',
     fontWeight: 600,
     cursor: 'pointer',
   },
   btnDelete: {
-    padding: '0.4rem',
+    padding: '0.42rem',
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     color: '#64748b',

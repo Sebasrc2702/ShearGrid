@@ -1,10 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken } from '../utils/jwt';
-import { AccionPermiso, JwtUserPayload } from '../types/auth';
+import { AccionPermiso } from '../types/auth';
 import { pool } from '../config/db';
 
 /**
- * Middleware para validar el Bearer JWT e inyectar el usuario autenticado en req.user
+ * Middleware para validar el Bearer JWT e inyectar el usuario autenticado en req.user.
+ * Extrae el tenant_id exclusivamente del JWT firmado y verificado en el servidor,
+ * ignorando y neutralizando cualquier intento de inyectar un tenant_id ajeno en body, query o headers.
  */
 export function authenticateToken(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers['authorization'] || req.headers['x-access-token'];
@@ -23,9 +25,28 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
   try {
     const payload = verifyToken(token);
     req.user = payload;
-    req.tenantId = payload.tenantId;
+
+    const esSuperAdmin = payload.rol?.toUpperCase() === 'SUPERADMIN';
+    if (!esSuperAdmin) {
+      // Extraer el tenant_id estrictamente del JWT verificado
+      req.tenantId = payload.tenantId;
+
+      // Ignorar y sobrescribir cualquier intento de inyectar un tenant_id ajeno en headers, body o query
+      delete req.headers['x-tenant-id'];
+      if (req.body && typeof req.body === 'object') {
+        delete req.body.tenant_id;
+        delete req.body.tenantId;
+      }
+      if (req.query && typeof req.query === 'object') {
+        delete (req.query as Record<string, unknown>).tenant_id;
+        delete (req.query as Record<string, unknown>).tenantId;
+      }
+    } else {
+      req.tenantId = payload.tenantId || null;
+    }
+
     next();
-  } catch (error: any) {
+  } catch (_error: any) {
     res.status(401).json({
       success: false,
       message: 'Token de autenticación inválido o expirado',
@@ -64,6 +85,8 @@ export function requireRole(rolesPermitidos: string[]) {
 
 /**
  * Middleware para garantizar el aislamiento Multi-Tenant estricto.
+ * Para cualquier rol distinto de SUPERADMIN, el tenant_id proviene 100% del JWT verificado,
+ * ignorando cualquier valor enviado por el cliente en body, query o headers.
  */
 export function tenantContext(req: Request, res: Response, next: NextFunction): void {
   if (!req.user) {
@@ -77,34 +100,34 @@ export function tenantContext(req: Request, res: Response, next: NextFunction): 
   const esSuperAdmin = req.user.rol.toUpperCase() === 'SUPERADMIN';
 
   if (!esSuperAdmin) {
-    const userTenantId = req.user.tenantId;
-    if (!userTenantId) {
+    const jwtTenantId = req.user.tenantId;
+    if (!jwtTenantId) {
       res.status(403).json({
         success: false,
-        message: 'El usuario autenticado no posee un tenant asignado',
+        message: 'El usuario autenticado no posee un tenant asignado en su token de sesión',
       });
       return;
     }
 
-    // Asegurar req.tenantId siempre vinculado al usuario
-    req.tenantId = userTenantId;
+    // Fijar req.tenantId exclusivamente desde el JWT verificado
+    req.tenantId = jwtTenantId;
 
-    // Detectar si el cliente intenta forzar un tenant_id ajeno en params, query o body
-    const paramTenant = req.params?.tenant_id || req.params?.tenantId;
-    const queryTenant = req.query?.tenant_id || req.query?.tenantId;
-    const bodyTenant = req.body?.tenant_id || req.body?.tenantId;
-
-    const requestedTenant = paramTenant || queryTenant || bodyTenant;
-
-    if (requestedTenant && String(requestedTenant).toLowerCase() !== String(userTenantId).toLowerCase()) {
-      res.status(403).json({
-        success: false,
-        message: 'Violación de aislamiento multi-tenant: no tiene autorización para operar en otra barbería',
-      });
-      return;
+    // Neutralizar cualquier intento de inyectar un tenant_id ajeno en headers, body, query o params
+    delete req.headers['x-tenant-id'];
+    if (req.body && typeof req.body === 'object') {
+      req.body.tenant_id = jwtTenantId;
+      delete req.body.tenantId;
+    }
+    if (req.query && typeof req.query === 'object') {
+      delete (req.query as Record<string, unknown>).tenant_id;
+      delete (req.query as Record<string, unknown>).tenantId;
+    }
+    if (req.params && typeof req.params === 'object') {
+      if (req.params.tenant_id) req.params.tenant_id = jwtTenantId;
+      if (req.params.tenantId) req.params.tenantId = jwtTenantId;
     }
   } else {
-    // Si es SUPERADMIN, puede operar globalmente o especificar tenant
+    // Únicamente SUPERADMIN puede especificar un tenant objetivo o consultar globalmente
     const targetTenant =
       req.params?.tenant_id ||
       req.params?.tenantId ||
@@ -112,6 +135,7 @@ export function tenantContext(req: Request, res: Response, next: NextFunction): 
       req.query?.tenantId ||
       req.body?.tenant_id ||
       req.body?.tenantId ||
+      (req.headers['x-tenant-id'] as string) ||
       null;
 
     req.tenantId = targetTenant ? String(targetTenant) : null;
@@ -121,7 +145,8 @@ export function tenantContext(req: Request, res: Response, next: NextFunction): 
 }
 
 /**
- * Middleware para verificar permisos granulares en el RBAC relacional.
+ * Middleware para verificar permisos granulares en el RBAC relacional
+ * usando consultas 100% parametrizadas ($1, $2, $3) sin interpolación de strings.
  */
 export function requirePermission(codigoModulo: string, accion: AccionPermiso) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -137,18 +162,16 @@ export function requirePermission(codigoModulo: string, accion: AccionPermiso) {
     }
 
     try {
-      const colMap: Record<AccionPermiso, string> = {
-        crear: 'puede_crear',
-        editar: 'puede_editar',
-        consultar: 'puede_consultar',
-        eliminar: 'puede_eliminar',
-      };
-
-      const columna = colMap[accion];
-
-      const query = `
+      const sql = `
         SELECT 
-          bool_or(COALESCE(rop.${columna}, false)) AS tiene_permiso
+          bool_or(
+            CASE $3
+              WHEN 'crear' THEN COALESCE(rop.puede_crear, false)
+              WHEN 'editar' THEN COALESCE(rop.puede_editar, false)
+              WHEN 'eliminar' THEN COALESCE(rop.puede_eliminar, false)
+              ELSE COALESCE(rop.puede_consultar, false)
+            END
+          ) AS tiene_permiso
         FROM roles_opcion_permisos rop
         INNER JOIN opciones o ON rop.id_opcion = o.id
         INNER JOIN modulos m ON o.id_modulo = m.id
@@ -158,7 +181,7 @@ export function requirePermission(codigoModulo: string, accion: AccionPermiso) {
           AND COALESCE(m.activo, true) = true;
       `;
 
-      const result = await pool.query(query, [req.user.idRol, codigoModulo]);
+      const result = await pool.query(sql, [req.user.idRol, codigoModulo, accion]);
       const tienePermiso = Boolean(result.rows[0]?.tiene_permiso);
 
       if (!tienePermiso) {

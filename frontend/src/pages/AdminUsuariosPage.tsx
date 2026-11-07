@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { Usuario } from '../types';
+import { SearchableSelect } from '../components/SearchableSelect';
+import { Modal } from '../components/Modal';
 import { Users, Plus, RefreshCw, CheckCircle2, AlertCircle, UserCheck } from 'lucide-react';
 
 export const AdminUsuariosPage: React.FC = () => {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -46,9 +50,15 @@ export const AdminUsuariosPage: React.FC = () => {
     }
   };
 
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setForm({ nombre: '', email: '', contrasena: 'Barber123*', rol: 'BARBER', id_rol: 3 });
+  };
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSubmitting(true);
     try {
       const idRolMap: Record<string, number> = { SUPERADMIN: 1, OWNER: 2, BARBER: 3 };
       await api.createUsuario({
@@ -59,17 +69,19 @@ export const AdminUsuariosPage: React.FC = () => {
         id_rol: idRolMap[form.rol] || 3,
       });
       setSuccessMsg('Usuario registrado con éxito en la plataforma.');
-      setForm({ nombre: '', email: '', contrasena: 'Barber123*', rol: 'BARBER', id_rol: 3 });
+      handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al crear el usuario');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <div style={styles.container}>
-      {/* Header */}
+      {/* Header con botón primario + Nuevo Usuario al lado de Refrescar */}
       <div style={styles.header}>
         <div>
           <h2 style={styles.title}>Usuarios Globales</h2>
@@ -77,10 +89,16 @@ export const AdminUsuariosPage: React.FC = () => {
             Módulo Administración &bull; Gestión centralizada de credenciales, roles y activación
           </p>
         </div>
-        <button onClick={fetchData} style={styles.refreshBtn}>
-          <RefreshCw size={16} className={loading ? 'spinning' : ''} />
-          Refrescar
-        </button>
+        <div style={styles.headerActions}>
+          <button onClick={fetchData} style={styles.refreshBtn}>
+            <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            Refrescar
+          </button>
+          <button onClick={() => setIsModalOpen(true)} style={styles.primaryActionBtn}>
+            <Plus size={17} />
+            + Nuevo Usuario
+          </button>
+        </div>
       </div>
 
       {successMsg && (
@@ -96,134 +114,142 @@ export const AdminUsuariosPage: React.FC = () => {
         </div>
       )}
 
-      <div style={styles.grid}>
-        {/* Formulario en línea dedicado */}
-        <div style={styles.cardForm}>
-          <div style={styles.cardHeader}>
-            <div style={styles.iconCircle}>
-              <Plus size={20} color="#2563eb" />
-            </div>
-            <div>
-              <h3 style={styles.cardTitle}>Crear Usuario</h3>
-              <p style={styles.cardSubtitle}>Asigna rol y contraseña inicial</p>
-            </div>
+      {/* Tabla de Usuarios a Ancho Completo (100% w-full) */}
+      <div style={styles.cardTable}>
+        <div style={styles.cardHeader}>
+          <div style={{ ...styles.iconCircle, backgroundColor: '#eff6ff' }}>
+            <Users size={20} color="#2563eb" />
           </div>
-
-          <form onSubmit={handleCreateUser} style={styles.form}>
-            <div>
-              <label style={styles.label}>Nombre Completo *</label>
-              <input 
-                type="text"
-                required
-                placeholder="Ej. Roberto Gómez"
-                value={form.nombre}
-                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-                style={styles.input}
-              />
-            </div>
-
-            <div>
-              <label style={styles.label}>Correo Electrónico *</label>
-              <input 
-                type="email"
-                required
-                placeholder="usuario@barberflow.com"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                style={styles.input}
-              />
-            </div>
-
-            <div style={styles.formRow}>
-              <div style={{ flex: 1 }}>
-                <label style={styles.label}>Rol *</label>
-                <select 
-                  value={form.rol}
-                  onChange={(e) => setForm({ ...form, rol: e.target.value })}
-                  style={styles.input}
-                >
-                  <option value="BARBER">BARBER (Barbero)</option>
-                  <option value="OWNER">OWNER (Dueño de Barbería)</option>
-                  <option value="SUPERADMIN">SUPERADMIN (Global)</option>
-                </select>
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={styles.label}>Contraseña *</label>
-                <input 
-                  type="text"
-                  required
-                  value={form.contrasena}
-                  onChange={(e) => setForm({ ...form, contrasena: e.target.value })}
-                  style={styles.input}
-                />
-              </div>
-            </div>
-
-            <button type="submit" style={styles.submitBtn}>
-              <UserCheck size={16} /> Registrar Usuario
-            </button>
-          </form>
+          <div>
+            <h3 style={styles.cardTitle}>Listado de Usuarios</h3>
+            <p style={styles.cardSubtitle}>{usuarios.length} cuentas registradas</p>
+          </div>
         </div>
 
-        {/* Tabla de Usuarios */}
-        <div style={styles.cardTable}>
-          <div style={styles.cardHeader}>
-            <div style={{ ...styles.iconCircle, backgroundColor: '#eff6ff' }}>
-              <Users size={20} color="#2563eb" />
-            </div>
-            <div>
-              <h3 style={styles.cardTitle}>Listado de Usuarios</h3>
-              <p style={styles.cardSubtitle}>{usuarios.length} cuentas registradas</p>
-            </div>
-          </div>
-
-          <div style={styles.tableResponsive}>
-            <table style={styles.table}>
-              <thead>
-                <tr style={styles.trHead}>
-                  <th style={styles.th}>Nombre</th>
-                  <th style={styles.th}>Correo</th>
-                  <th style={styles.th}>Rol</th>
-                  <th style={styles.th}>Estado</th>
-                  <th style={styles.th}>Acción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usuarios.map((u) => (
-                  <tr key={u.id} style={styles.tr}>
-                    <td style={styles.td}>
-                      <strong>{u.nombre_completo || u.nombre}</strong>
-                    </td>
-                    <td style={styles.td}>{u.correo || u.email}</td>
-                    <td style={styles.td}>
-                      <span style={styles.roleBadge}>
-                        {u.rol || u.rol_nombre}
-                      </span>
-                    </td>
-                    <td style={styles.td}>
-                      <span style={{
+        <div style={styles.tableResponsive}>
+          <table style={styles.table}>
+            <thead>
+              <tr style={styles.trHead}>
+                <th style={styles.th}>Nombre Completo</th>
+                <th style={styles.th}>Correo Electrónico</th>
+                <th style={styles.th}>Rol de Sistema</th>
+                <th style={styles.th}>Estado</th>
+                <th style={styles.th}>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usuarios.map((u) => (
+                <tr key={u.id} style={styles.tr}>
+                  <td style={styles.td}>
+                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
+                      {u.nombre_completo || u.nombre}
+                    </div>
+                  </td>
+                  <td style={styles.td}>{u.correo || u.email}</td>
+                  <td style={styles.td}>
+                    <span style={styles.roleBadge}>{u.rol || u.rol_nombre}</span>
+                  </td>
+                  <td style={styles.td}>
+                    <span
+                      style={{
                         ...styles.statusBadge,
-                        backgroundColor: (u.estado || '').toLowerCase() === 'activo' ? '#dcfce7' : '#fee2e2',
-                        color: (u.estado || '').toLowerCase() === 'activo' ? '#15803d' : '#991b1b',
-                      }}>
-                        {u.estado}
-                      </span>
-                    </td>
-                    <td style={styles.td}>
-                      <button 
-                        onClick={() => handleToggleStatus(u.id, u.estado)}
-                        style={styles.toggleBtn}
-                      >
-                        {(u.estado || '').toLowerCase() === 'activo' ? 'Desactivar' : 'Activar'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        backgroundColor:
+                          (u.estado || '').toLowerCase() === 'activo' ? '#dcfce7' : '#fee2e2',
+                        color:
+                          (u.estado || '').toLowerCase() === 'activo' ? '#15803d' : '#991b1b',
+                      }}
+                    >
+                      {u.estado}
+                    </span>
+                  </td>
+                  <td style={styles.td}>
+                    <button
+                      onClick={() => handleToggleStatus(u.id, u.estado)}
+                      style={styles.toggleBtn}
+                    >
+                      {(u.estado || '').toLowerCase() === 'activo' ? 'Desactivar' : 'Activar'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
+
+      {/* Modal Emergente Centrado con Desenfoque (backdrop-blur-sm) */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        title="Crear Nuevo Usuario"
+        subtitle="Asigna rol y credenciales iniciales en la plataforma"
+        icon={<UserCheck size={20} color="#2563eb" />}
+        iconBgColor="#eff6ff"
+        maxWidth="540px"
+      >
+        <form onSubmit={handleCreateUser} style={styles.form}>
+          <div>
+            <label style={styles.label}>Nombre Completo *</label>
+            <input
+              type="text"
+              required
+              placeholder="Ej. Roberto Gómez"
+              value={form.nombre}
+              onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+              style={styles.input}
+            />
+          </div>
+
+          <div>
+            <label style={styles.label}>Correo Electrónico *</label>
+            <input
+              type="email"
+              required
+              placeholder="usuario@barberflow.com"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              style={styles.input}
+            />
+          </div>
+
+          <div style={styles.formRow}>
+            <div style={{ flex: 1.2 }}>
+              <label style={styles.label}>Rol *</label>
+              <SearchableSelect
+                required
+                value={form.rol}
+                onChange={(val) => setForm({ ...form, rol: val || 'BARBER' })}
+                placeholder="Buscar o seleccionar rol..."
+                options={[
+                  { id: 'BARBER', label: 'BARBER (Barbero)', subLabel: 'Operativo' },
+                  { id: 'OWNER', label: 'OWNER (Dueño de Barbería)', subLabel: 'Administrador Local' },
+                  { id: 'SUPERADMIN', label: 'SUPERADMIN (Global)', subLabel: 'Acceso Total' },
+                ]}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={styles.label}>Contraseña *</label>
+              <input
+                type="text"
+                required
+                value={form.contrasena}
+                onChange={(e) => setForm({ ...form, contrasena: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={styles.modalFooter}>
+            <button type="button" onClick={handleCloseModal} style={styles.cancelBtn}>
+              Cancelar
+            </button>
+            <button type="submit" disabled={submitting} style={styles.submitBtn}>
+              <UserCheck size={16} />
+              {submitting ? 'Registrando...' : 'Registrar Usuario'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
@@ -233,6 +259,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: '1.5rem',
+    width: '100%',
   },
   header: {
     display: 'flex',
@@ -244,6 +271,12 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '1.25rem 1.5rem',
     borderRadius: '12px',
     boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+  },
+  headerActions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    flexWrap: 'wrap',
   },
   title: {
     fontSize: '1.4rem',
@@ -263,11 +296,25 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     color: '#334155',
-    padding: '0.5rem 1rem',
+    padding: '0.55rem 1rem',
     borderRadius: '8px',
     fontSize: '0.85rem',
     fontWeight: 500,
     cursor: 'pointer',
+  },
+  primaryActionBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+    backgroundColor: '#2563eb',
+    border: 'none',
+    color: '#ffffff',
+    padding: '0.55rem 1.15rem',
+    borderRadius: '8px',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)',
   },
   successBox: {
     display: 'flex',
@@ -291,21 +338,9 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     fontSize: '0.9rem',
   },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
-    gap: '1.5rem',
-  },
-  cardForm: {
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '1.5rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    border: '1px solid #f1f5f9',
-    display: 'flex',
-    flexDirection: 'column',
-  },
   cardTable: {
+    width: '100%',
+    boxSizing: 'border-box',
     backgroundColor: '#ffffff',
     borderRadius: '12px',
     padding: '1.5rem',
@@ -348,6 +383,7 @@ const styles: Record<string, React.CSSProperties> = {
   formRow: {
     display: 'flex',
     gap: '1rem',
+    flexWrap: 'wrap',
   },
   label: {
     display: 'block',
@@ -366,22 +402,40 @@ const styles: Record<string, React.CSSProperties> = {
     boxSizing: 'border-box',
     backgroundColor: '#ffffff',
   },
+  modalFooter: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '0.75rem',
+    marginTop: '0.75rem',
+    paddingTop: '1rem',
+    borderTop: '1px solid #f1f5f9',
+  },
+  cancelBtn: {
+    padding: '0.65rem 1.15rem',
+    backgroundColor: '#f8fafc',
+    color: '#475569',
+    border: '1px solid #cbd5e1',
+    borderRadius: '8px',
+    fontSize: '0.88rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
   submitBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    padding: '0.7rem 1.25rem',
+    padding: '0.65rem 1.25rem',
     backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
     borderRadius: '8px',
-    fontSize: '0.9rem',
+    fontSize: '0.88rem',
     fontWeight: 600,
     cursor: 'pointer',
-    marginTop: '0.5rem',
   },
   tableResponsive: {
+    width: '100%',
     overflowX: 'auto',
   },
   table: {
@@ -390,45 +444,47 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: 'left',
   },
   trHead: {
-    borderBottom: '1px solid #e2e8f0',
+    borderBottom: '2px solid #e2e8f0',
+    backgroundColor: '#f8fafc',
   },
   th: {
-    padding: '0.75rem 0.5rem',
+    padding: '0.85rem 0.75rem',
     fontSize: '0.75rem',
     fontWeight: 700,
     textTransform: 'uppercase',
     color: '#64748b',
+    letterSpacing: '0.03em',
   },
   tr: {
     borderBottom: '1px solid #f1f5f9',
   },
   td: {
-    padding: '0.75rem 0.5rem',
-    fontSize: '0.85rem',
+    padding: '0.9rem 0.75rem',
+    fontSize: '0.86rem',
     color: '#334155',
     verticalAlign: 'middle',
   },
   roleBadge: {
     backgroundColor: '#eff6ff',
     color: '#1d4ed8',
-    padding: '0.2rem 0.5rem',
-    borderRadius: '4px',
-    fontSize: '0.75rem',
+    padding: '0.25rem 0.55rem',
+    borderRadius: '6px',
+    fontSize: '0.76rem',
     fontWeight: 700,
   },
   statusBadge: {
     display: 'inline-block',
-    padding: '0.2rem 0.55rem',
+    padding: '0.25rem 0.65rem',
     borderRadius: '9999px',
-    fontSize: '0.72rem',
+    fontSize: '0.74rem',
     fontWeight: 700,
   },
   toggleBtn: {
-    padding: '0.35rem 0.75rem',
+    padding: '0.4rem 0.85rem',
     borderRadius: '6px',
     border: '1px solid #cbd5e1',
     backgroundColor: '#f8fafc',
-    fontSize: '0.75rem',
+    fontSize: '0.76rem',
     fontWeight: 600,
     color: '#475569',
     cursor: 'pointer',

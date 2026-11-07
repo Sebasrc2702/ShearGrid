@@ -3,7 +3,7 @@ import { pool } from '../config/db';
 export class NegocioModel {
   static async getTenantInfo(tenantId: string) {
     const { rows } = await pool.query(`
-      SELECT id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, logo_url, banner_url, created_at, updated_at
+      SELECT id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at
       FROM tenants
       WHERE id = $1
     `, [tenantId]);
@@ -15,51 +15,44 @@ export class NegocioModel {
     slug_url: string;
     direccion: string;
     telefono: string;
+    descripcion: string | null;
     logo_url: string;
     banner_url: string;
   }>) {
-    const fields: string[] = [];
-    const values: any[] = [];
-    let idx = 1;
+    const hasDesc = data.descripcion !== undefined;
+    const cleanDesc =
+      hasDesc && data.descripcion && data.descripcion.trim() !== ''
+        ? data.descripcion.trim()
+        : null;
 
-    if (data.nombre_comercial !== undefined) {
-      fields.push(`nombre_comercial = $${idx++}`);
-      values.push(data.nombre_comercial);
-    }
-    if (data.slug_url !== undefined) {
-      fields.push(`slug_url = $${idx++}`);
-      values.push(data.slug_url);
-    }
-    if (data.direccion !== undefined) {
-      fields.push(`direccion = $${idx++}`);
-      values.push(data.direccion);
-    }
-    if (data.telefono !== undefined) {
-      fields.push(`telefono = $${idx++}`);
-      values.push(data.telefono);
-    }
-    if (data.logo_url !== undefined) {
-      fields.push(`logo_url = $${idx++}`);
-      values.push(data.logo_url);
-    }
-    if (data.banner_url !== undefined) {
-      fields.push(`banner_url = $${idx++}`);
-      values.push(data.banner_url);
-    }
+    const values = [
+      data.nombre_comercial !== undefined ? data.nombre_comercial : null,
+      data.slug_url !== undefined ? data.slug_url : null,
+      data.direccion !== undefined ? data.direccion : null,
+      data.telefono !== undefined ? data.telefono : null,
+      hasDesc,
+      cleanDesc,
+      data.logo_url !== undefined ? data.logo_url : null,
+      data.banner_url !== undefined ? data.banner_url : null,
+      tenantId,
+    ];
 
-    if (fields.length === 0) {
-      return this.getTenantInfo(tenantId);
-    }
-
-    fields.push(`updated_at = clock_timestamp()`);
-    values.push(tenantId);
-
-    const { rows } = await pool.query(`
+    const { rows } = await pool.query(
+      `
       UPDATE tenants
-      SET ${fields.join(', ')}
-      WHERE id = $${idx}
-      RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, logo_url, banner_url, created_at, updated_at
-    `, values);
+      SET nombre_comercial = COALESCE($1, nombre_comercial),
+          slug_url = COALESCE($2, slug_url),
+          direccion = COALESCE($3, direccion),
+          telefono = COALESCE($4, telefono),
+          descripcion = CASE WHEN $5::boolean THEN $6 ELSE descripcion END,
+          logo_url = COALESCE($7, logo_url),
+          banner_url = COALESCE($8, banner_url),
+          updated_at = clock_timestamp()
+      WHERE id = $9
+      RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at
+    `,
+      values
+    );
 
     return rows[0];
   }

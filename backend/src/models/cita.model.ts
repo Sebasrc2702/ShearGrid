@@ -30,32 +30,6 @@ export class CitaModel {
     tenantId?: string | null,
     filtros?: { fecha?: string; barbero_id?: string; estado?: string }
   ): Promise<CitaDTO[]> {
-    const conditions: string[] = [];
-    const values: any[] = [];
-    let idx = 1;
-
-    if (tenantId) {
-      conditions.push(`c.tenant_id = $${idx++}`);
-      values.push(tenantId);
-    }
-
-    if (filtros?.fecha) {
-      conditions.push(`c.fecha = $${idx++}`);
-      values.push(filtros.fecha);
-    }
-
-    if (filtros?.barbero_id) {
-      conditions.push(`c.barbero_id = $${idx++}`);
-      values.push(filtros.barbero_id);
-    }
-
-    if (filtros?.estado) {
-      conditions.push(`LOWER(c.estado) = LOWER($${idx++})`);
-      values.push(filtros.estado);
-    }
-
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
     const query = `
       SELECT 
         c.id,
@@ -83,9 +57,19 @@ export class CitaModel {
       FROM citas c
       LEFT JOIN usuarios u ON c.barbero_id = u.id
       LEFT JOIN servicios s ON c.servicio_id = s.id
-      ${whereClause}
+      WHERE ($1::uuid IS NULL OR c.tenant_id = $1::uuid)
+        AND ($2::date IS NULL OR c.fecha = $2::date)
+        AND ($3::uuid IS NULL OR c.barbero_id = $3::uuid)
+        AND ($4::text IS NULL OR LOWER(c.estado) = LOWER($4::text))
       ORDER BY c.fecha DESC, c.hora_inicio ASC
     `;
+
+    const values = [
+      tenantId || null,
+      filtros?.fecha || null,
+      filtros?.barbero_id || null,
+      filtros?.estado || null,
+    ];
 
     const { rows } = await pool.query(query, values);
     return rows;
@@ -104,10 +88,9 @@ export class CitaModel {
       FROM citas c
       LEFT JOIN usuarios u ON c.barbero_id = u.id
       LEFT JOIN servicios s ON c.servicio_id = s.id
-      WHERE c.id = $1 ${tenantId ? 'AND c.tenant_id = $2' : ''}
+      WHERE c.id = $1 AND ($2::uuid IS NULL OR c.tenant_id = $2::uuid)
     `;
-    const params = tenantId ? [id, tenantId] : [id];
-    const { rows } = await pool.query(query, params);
+    const { rows } = await pool.query(query, [id, tenantId || null]);
     return rows[0] || null;
   }
 
@@ -129,9 +112,9 @@ export class CitaModel {
       INSERT INTO citas (
         tenant_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
         cliente_nombre, cliente_telefono, cliente_correo, notas, estado, tipo_evento
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11, 'CONFIRMADA'), COALESCE($12, 'CITA_CLIENTE'))
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::tipo_evento_agenda_enum)
       RETURNING id, tenant_id, barbero_id, servicio_id, fecha::text, hora_inicio::text,
-                hora_fin::text, estado, tipo_evento, cliente_nombre, cliente_telefono, cliente_correo,
+                hora_fin::text, estado, tipo_evento::text AS tipo_evento, cliente_nombre, cliente_telefono, cliente_correo,
                 google_event_id, token_cancelacion, token_confirmacion, notas, created_at, updated_at
     `, [
       data.tenant_id,

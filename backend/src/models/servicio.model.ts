@@ -9,6 +9,7 @@ export interface ServicioDTO {
   precio_referencial: number;
   descripcion?: string | null;
   icono_estilo?: string;
+  imagen_url?: string | null;
   popular: boolean;
   created_at: string;
   updated_at: string;
@@ -20,7 +21,7 @@ export class ServicioModel {
       // Superadmin o global
       const { rows } = await pool.query(`
         SELECT id, tenant_id, nombre, categoria, duracion_minutos, precio_referencial::numeric, 
-               descripcion, icono_estilo, popular, created_at, updated_at
+               descripcion, icono_estilo, imagen_url, popular, created_at, updated_at
         FROM servicios
         ORDER BY categoria ASC, nombre ASC
       `);
@@ -29,7 +30,7 @@ export class ServicioModel {
 
     const { rows } = await pool.query(`
       SELECT id, tenant_id, nombre, categoria, duracion_minutos, precio_referencial::numeric, 
-             descripcion, icono_estilo, popular, created_at, updated_at
+             descripcion, icono_estilo, imagen_url, popular, created_at, updated_at
       FROM servicios
       WHERE tenant_id = $1
       ORDER BY categoria ASC, nombre ASC
@@ -54,14 +55,15 @@ export class ServicioModel {
     precio_referencial: number;
     descripcion?: string;
     icono_estilo?: string;
+    imagen_url?: string | null;
     popular?: boolean;
   }): Promise<ServicioDTO> {
     const { rows } = await pool.query(`
       INSERT INTO servicios (
-        tenant_id, nombre, categoria, duracion_minutos, precio_referencial, descripcion, icono_estilo, popular
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        tenant_id, nombre, categoria, duracion_minutos, precio_referencial, descripcion, icono_estilo, imagen_url, popular
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING id, tenant_id, nombre, categoria, duracion_minutos, precio_referencial::numeric,
-                descripcion, icono_estilo, popular, created_at, updated_at
+                descripcion, icono_estilo, imagen_url, popular, created_at, updated_at
     `, [
       data.tenant_id,
       data.nombre,
@@ -70,6 +72,7 @@ export class ServicioModel {
       data.precio_referencial,
       data.descripcion || null,
       data.icono_estilo || 'CORTE',
+      data.imagen_url || null,
       data.popular ?? false
     ]);
     return rows[0];
@@ -84,64 +87,48 @@ export class ServicioModel {
       precio_referencial: number;
       descripcion: string;
       icono_estilo: string;
+      imagen_url: string | null;
       popular: boolean;
     }>,
     tenantId?: string | null
   ): Promise<ServicioDTO | null> {
-    const fields: string[] = [];
-    const values: any[] = [];
-    let idx = 1;
+    const hasDesc = data.descripcion !== undefined;
+    const hasImg = data.imagen_url !== undefined;
 
-    if (data.nombre !== undefined) {
-      fields.push(`nombre = $${idx++}`);
-      values.push(data.nombre);
-    }
-    if (data.categoria !== undefined) {
-      fields.push(`categoria = $${idx++}`);
-      values.push(data.categoria);
-    }
-    if (data.duracion_minutos !== undefined) {
-      fields.push(`duracion_minutos = $${idx++}`);
-      values.push(data.duracion_minutos);
-    }
-    if (data.precio_referencial !== undefined) {
-      fields.push(`precio_referencial = $${idx++}`);
-      values.push(data.precio_referencial);
-    }
-    if (data.descripcion !== undefined) {
-      fields.push(`descripcion = $${idx++}`);
-      values.push(data.descripcion);
-    }
-    if (data.icono_estilo !== undefined) {
-      fields.push(`icono_estilo = $${idx++}`);
-      values.push(data.icono_estilo);
-    }
-    if (data.popular !== undefined) {
-      fields.push(`popular = $${idx++}`);
-      values.push(data.popular);
-    }
+    const values = [
+      data.nombre !== undefined ? data.nombre : null,
+      data.categoria !== undefined ? data.categoria : null,
+      data.duracion_minutos !== undefined ? Number(data.duracion_minutos) : null,
+      data.precio_referencial !== undefined ? Number(data.precio_referencial) : null,
+      hasDesc,
+      hasDesc ? data.descripcion || null : null,
+      data.icono_estilo !== undefined ? data.icono_estilo : null,
+      hasImg,
+      hasImg ? data.imagen_url || null : null,
+      data.popular !== undefined ? Boolean(data.popular) : null,
+      id,
+      tenantId || null,
+    ];
 
-    if (fields.length === 0) {
-      return this.findById(id, tenantId);
-    }
-
-    fields.push(`updated_at = clock_timestamp()`);
-    values.push(id);
-    const idIdx = idx++;
-
-    let whereClause = `WHERE id = $${idIdx}`;
-    if (tenantId) {
-      values.push(tenantId);
-      whereClause += ` AND tenant_id = $${idx++}`;
-    }
-
-    const { rows } = await pool.query(`
+    const { rows } = await pool.query(
+      `
       UPDATE servicios
-      SET ${fields.join(', ')}
-      ${whereClause}
+      SET nombre = COALESCE($1, nombre),
+          categoria = COALESCE($2, categoria),
+          duracion_minutos = COALESCE($3, duracion_minutos),
+          precio_referencial = COALESCE($4, precio_referencial),
+          descripcion = CASE WHEN $5::boolean THEN $6 ELSE descripcion END,
+          icono_estilo = COALESCE($7, icono_estilo),
+          imagen_url = CASE WHEN $8::boolean THEN $9 ELSE imagen_url END,
+          popular = COALESCE($10, popular),
+          updated_at = clock_timestamp()
+      WHERE id = $11
+        AND ($12::uuid IS NULL OR tenant_id = $12::uuid)
       RETURNING id, tenant_id, nombre, categoria, duracion_minutos, precio_referencial::numeric,
-                descripcion, icono_estilo, popular, created_at, updated_at
-    `, values);
+                descripcion, icono_estilo, imagen_url, popular, created_at, updated_at
+    `,
+      values
+    );
 
     return rows[0] || null;
   }

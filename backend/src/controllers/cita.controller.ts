@@ -3,14 +3,23 @@ import { CitaModel } from '../models/cita.model';
 import { pool } from '../config/db';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
-  let tenantId = req.tenantId || req.user?.tenantId || (req.headers['x-tenant-id'] as string) || (req.query.tenant_id as string);
-  if (!tenantId && req.user?.rol === 'SUPERADMIN') {
-    const { rows } = await pool.query("SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1");
+  if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
+    return req.user?.tenantId || null;
+  }
+
+  let tenantId =
+    req.tenantId ||
+    (req.headers['x-tenant-id'] as string) ||
+    (req.query.tenant_id as string) ||
+    null;
+
+  if (!tenantId) {
+    const { rows } = await pool.query('SELECT id FROM tenants ORDER BY created_at ASC LIMIT 1');
     if (rows[0]) {
       tenantId = rows[0].id;
     }
   }
-  return tenantId || null;
+  return tenantId;
 }
 
 export class CitaController {
@@ -57,12 +66,31 @@ export class CitaController {
         tipo_evento
       } = req.body;
 
-      if (!barbero_id || !fecha || !hora_inicio || !hora_fin) {
+      if (!barbero_id || !fecha || !hora_inicio) {
         res.status(400).json({
           success: false,
-          message: 'Debe especificar barbero, fecha, hora de inicio y hora estimada de finalización'
+          message: 'Debe especificar barbero, fecha y hora de inicio'
         });
         return;
+      }
+
+      let finalHoraFin = hora_fin;
+      if (!finalHoraFin) {
+        let duracion = 30;
+        if (servicio_id) {
+          const { rows: srvRows } = await pool.query(
+            'SELECT duracion_minutos FROM servicios WHERE id = $1',
+            [servicio_id]
+          );
+          if (srvRows[0]?.duracion_minutos) {
+            duracion = Number(srvRows[0].duracion_minutos);
+          }
+        }
+        const [h, m] = String(hora_inicio).split(':').map(Number);
+        const totalMin = h * 60 + m + duracion;
+        const finH = Math.floor(totalMin / 60).toString().padStart(2, '0');
+        const finM = (totalMin % 60).toString().padStart(2, '0');
+        finalHoraFin = `${finH}:${finM}`;
       }
 
       const nuevaCita = await CitaModel.create({
@@ -71,7 +99,7 @@ export class CitaController {
         servicio_id,
         fecha,
         hora_inicio,
-        hora_fin,
+        hora_fin: finalHoraFin,
         cliente_nombre,
         cliente_telefono,
         cliente_correo,

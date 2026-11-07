@@ -9,6 +9,7 @@ import {
   Shield,
   Users,
   Clock,
+  PauseCircle,
   PlusCircle,
   Settings,
   Menu, 
@@ -46,6 +47,7 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
     opciones: [
       { id: 4, id_modulo: 3, nombre: 'Lista de Servicios', ruta: '/servicios' },
       { id: 5, id_modulo: 3, nombre: 'Registrar Servicio', ruta: '/servicios/nuevo' },
+      { id: 11, id_modulo: 3, nombre: 'Categorías de Servicios', ruta: '/servicios/categorias' },
     ]
   },
   {
@@ -66,6 +68,7 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
     opciones: [
       { id: 8, id_modulo: 2, nombre: 'Perfil de Barbería', ruta: '/negocio/perfil' },
       { id: 9, id_modulo: 2, nombre: 'Horarios y Turnos', ruta: '/negocio/horarios' },
+      { id: 10, id_modulo: 2, nombre: 'Pausas y Bloqueos de Horario', ruta: '/negocio/bloqueos' },
     ]
   }
 ];
@@ -155,6 +158,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     if (ruta.includes('nuevo') || ruta.includes('nueva')) return PlusCircle;
     if (ruta.includes('servicios')) return Scissors;
     if (ruta.includes('agenda')) return Calendar;
+    if (ruta.includes('bloqueo')) return PauseCircle;
     if (ruta.includes('horarios')) return Clock;
     if (ruta.includes('perfil') || ruta.includes('negocio')) return Building2;
     return LayoutDashboard;
@@ -163,7 +167,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const isRouteActive = (opcionRuta: string) => {
     const current = location.pathname;
     if (current === opcionRuta) return true;
-    if (opcionRuta === '/servicios' && current.startsWith('/servicios/') && !current.includes('/nuevo')) return true;
+    if (
+      opcionRuta === '/servicios' &&
+      current.startsWith('/servicios/') &&
+      !current.includes('/nuevo') &&
+      !current.includes('/categorias')
+    )
+      return true;
     return false;
   };
 

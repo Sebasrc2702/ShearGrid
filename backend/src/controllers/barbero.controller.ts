@@ -260,7 +260,7 @@ export class BarberoController {
         return;
       }
 
-      // Obtener tenant del barbero
+      // Obtener tenant del barbero y validar aislamiento multi-tenant con el JWT verificado
       const { rows: barberoRows } = await pool.query(
         "SELECT tenant_id FROM usuarios WHERE id = $1 AND estado = 'ACTIVO'",
         [barberoId]
@@ -271,7 +271,19 @@ export class BarberoController {
         return;
       }
 
-      const tenantId = barberoRows[0].tenant_id;
+      const barberoTenantId = barberoRows[0].tenant_id;
+      const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
+      const jwtTenantId = req.user?.tenantId;
+
+      if (!esSuperAdmin && (!jwtTenantId || String(barberoTenantId) !== String(jwtTenantId))) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: no tiene autorización para registrar bloqueos sobre un barbero de otra barbería.',
+        });
+        return;
+      }
+
+      const tenantId = esSuperAdmin ? barberoTenantId : jwtTenantId;
       const horaIniFormatted = hora_inicio.length === 5 ? `${hora_inicio}:00` : hora_inicio;
       const horaFinFormatted = hora_fin.length === 5 ? `${hora_fin}:00` : hora_fin;
 
