@@ -13,5 +13,6 @@ router.put('/', requirePermission('MOD_NEGOCIO', 'editar'), uploadLogoMiddleware
 router.post('/logo', requirePermission('MOD_NEGOCIO', 'editar'), uploadLogoMiddleware, NegocioController.uploadLogo);
 router.post('/banner', requirePermission('MOD_NEGOCIO', 'editar'), uploadBannerMiddleware, NegocioController.uploadBanner);
 router.post('/horarios', requirePermission('MOD_NEGOCIO', 'crear'), NegocioController.saveHorario);
+router.delete('/horarios/:id', requirePermission('MOD_NEGOCIO', 'editar'), NegocioController.deleteHorario);
 
 export default router;

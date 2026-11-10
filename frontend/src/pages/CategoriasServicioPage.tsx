@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { CategoriaServicio } from '../types';
+import { Modal } from '../components/Modal';
+import { DataTable, DataTableColumn } from '../components/DataTable';
 import {
   Tag,
   Plus,
@@ -16,6 +18,7 @@ export const CategoriasServicioPage: React.FC = () => {
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [nombreNueva, setNombreNueva] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -37,6 +40,11 @@ export const CategoriasServicioPage: React.FC = () => {
     fetchCategorias();
   }, []);
 
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setNombreNueva('');
+  };
+
   const handleCreateCategoria = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombreNueva.trim()) return;
@@ -46,7 +54,7 @@ export const CategoriasServicioPage: React.FC = () => {
     try {
       const res = await api.createCategoriaServicio(nombreNueva.trim());
       setSuccessMsg(res.message || `Categoría "${nombreNueva.trim()}" creada exitosamente.`);
-      setNombreNueva('');
+      handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
       await fetchCategorias();
     } catch (err: any) {
@@ -68,9 +76,96 @@ export const CategoriasServicioPage: React.FC = () => {
     }
   };
 
+  const formatFecha = (iso?: string) => {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleDateString('es-CO', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+      });
+    } catch {
+      return iso.slice(0, 10);
+    }
+  };
+
+  const columns = useMemo<DataTableColumn<CategoriaServicio>[]>(
+    () => [
+      {
+        key: 'nombre',
+        header: 'Nombre de la Categoría',
+        render: (cat) => (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <div
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 8,
+                backgroundColor: cat.activo ? '#eff6ff' : '#f1f5f9',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Tag size={15} color={cat.activo ? '#2563eb' : '#94a3b8'} />
+            </div>
+            <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
+              {cat.nombre}
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: 'fecha',
+        header: 'Fecha de Registro',
+        render: (cat) => (
+          <span style={{ color: '#64748b', fontSize: '0.85rem' }}>
+            {formatFecha(cat.created_at)}
+          </span>
+        ),
+      },
+      {
+        key: 'estado',
+        header: 'Estado',
+        render: (cat) => (
+          <span
+            style={{
+              ...styles.statusBadge,
+              backgroundColor: cat.activo ? '#dcfce7' : '#f1f5f9',
+              color: cat.activo ? '#15803d' : '#64748b',
+            }}
+          >
+            {cat.activo ? 'ACTIVA' : 'INACTIVA'}
+          </span>
+        ),
+      },
+      {
+        key: 'acciones',
+        header: 'Acciones',
+        align: 'right',
+        render: (cat) => (
+          <button
+            type="button"
+            onClick={() => handleToggleActivo(cat)}
+            style={{
+              ...styles.toggleBtn,
+              backgroundColor: cat.activo ? '#fff1f2' : '#eff6ff',
+              borderColor: cat.activo ? '#fecdd3' : '#bfdbfe',
+              color: cat.activo ? '#e11d48' : '#1d4ed8',
+            }}
+          >
+            <Power size={13} />
+            <span>{cat.activo ? 'Desactivar' : 'Activar'}</span>
+          </button>
+        ),
+      },
+    ],
+    [categorias]
+  );
+
   return (
     <div style={styles.container}>
-      {/* Cabecera */}
+      {/* Cabecera Superior con Botones Refrescar y + Nueva Categoría */}
       <div style={styles.header}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <Link to="/servicios" style={styles.backBtn} title="Volver a Lista de Servicios">
@@ -84,10 +179,20 @@ export const CategoriasServicioPage: React.FC = () => {
           </div>
         </div>
 
-        <button onClick={fetchCategorias} style={styles.refreshBtn} type="button">
-          <RefreshCw size={16} className={loading ? 'spinning' : ''} />
-          Refrescar
-        </button>
+        <div style={styles.headerActions}>
+          <button onClick={fetchCategorias} style={styles.refreshBtn} type="button">
+            <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            Refrescar
+          </button>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            style={styles.primaryActionBtn}
+            type="button"
+          >
+            <Plus size={17} />
+            + Nueva Categoría
+          </button>
+        </div>
       </div>
 
       {successMsg && (
@@ -103,113 +208,64 @@ export const CategoriasServicioPage: React.FC = () => {
         </div>
       )}
 
-      <div style={styles.grid}>
-        {/* Panel 1: Crear Nueva Categoría */}
-        <div style={styles.card}>
-          <div style={styles.cardHeader}>
-            <div style={styles.iconCircle}>
-              <Plus size={20} color="#2563eb" />
-            </div>
-            <div>
-              <h3 style={styles.cardTitle}>Nueva Categoría</h3>
-              <p style={styles.cardSubtitle}>Personaliza las agrupaciones de tu catálogo</p>
-            </div>
+      {/* Tabla con Buscador y Paginación Estándar */}
+      <DataTable<CategoriaServicio>
+        title="Categorías de la Barbería"
+        subtitle={`${categorias.filter((c) => c.activo).length} activas de ${categorias.length} registradas`}
+        icon={<Tag size={20} color="#16a34a" />}
+        iconBgColor="#f0fdf4"
+        data={categorias}
+        columns={columns}
+        rowKey={(cat) => cat.id}
+        rowStyle={(cat) => ({ opacity: cat.activo ? 1 : 0.68 })}
+        searchPlaceholder="Buscar categoría por nombre o estado..."
+        searchMatcher={(cat, q) =>
+          [cat.nombre, cat.activo ? 'activa' : 'inactiva']
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        }
+        loading={loading}
+        emptyIcon={<Tag size={36} color="#94a3b8" />}
+        emptyMessage='No hay categorías registradas aún. Haz clic en "+ Nueva Categoría" para crear una.'
+      />
+
+      {/* Modal Emergente Centrado: + Nueva Categoría */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        title="Nueva Categoría de Servicio"
+        subtitle="Personaliza las agrupaciones disponibles en el catálogo de tu barbería"
+        icon={<Tag size={20} color="#2563eb" />}
+        iconBgColor="#eff6ff"
+        maxWidth="480px"
+      >
+        <form onSubmit={handleCreateCategoria} style={styles.form}>
+          <div>
+            <label style={styles.label}>Nombre de la Categoría *</label>
+            <input
+              type="text"
+              required
+              autoFocus
+              maxLength={60}
+              value={nombreNueva}
+              onChange={(e) => setNombreNueva(e.target.value)}
+              placeholder="Ej. Cortes Premium, Colorimetría, Facial..."
+              style={styles.input}
+            />
           </div>
 
-          <form onSubmit={handleCreateCategoria} style={styles.form}>
-            <div>
-              <label style={styles.label}>Nombre de la Categoría *</label>
-              <input
-                type="text"
-                required
-                maxLength={60}
-                value={nombreNueva}
-                onChange={(e) => setNombreNueva(e.target.value)}
-                placeholder="Ej. Cortes Premium, Colorimetría, Facial..."
-                style={styles.input}
-              />
-            </div>
-
+          <div style={styles.modalFooter}>
+            <button type="button" onClick={handleCloseModal} style={styles.cancelBtn}>
+              Cancelar
+            </button>
             <button type="submit" disabled={saving} style={styles.saveBtn}>
               <Plus size={16} />
               <span>{saving ? 'Guardando...' : 'Registrar Categoría'}</span>
             </button>
-          </form>
-        </div>
-
-        {/* Panel 2: Listado de Categorías de la Barbería */}
-        <div style={styles.card}>
-          <div style={styles.cardHeader}>
-            <div style={{ ...styles.iconCircle, backgroundColor: '#f0fdf4' }}>
-              <Tag size={20} color="#16a34a" />
-            </div>
-            <div>
-              <h3 style={styles.cardTitle}>Categorías de la Barbería</h3>
-              <p style={styles.cardSubtitle}>
-                {categorias.filter((c) => c.activo).length} activas de {categorias.length} registradas
-              </p>
-            </div>
           </div>
-
-          {loading ? (
-            <div style={styles.emptyBox}>
-              <RefreshCw size={24} className="spinning" color="#2563eb" />
-              <p style={{ marginTop: 8, color: '#64748b', fontSize: '0.88rem' }}>
-                Cargando categorías...
-              </p>
-            </div>
-          ) : categorias.length === 0 ? (
-            <div style={styles.emptyBox}>
-              <Tag size={36} color="#94a3b8" />
-              <p style={{ marginTop: 8, color: '#64748b', fontSize: '0.88rem' }}>
-                No hay categorías registradas aún.
-              </p>
-            </div>
-          ) : (
-            <div style={styles.listContainer}>
-              {categorias.map((cat) => (
-                <div
-                  key={cat.id}
-                  style={{
-                    ...styles.rowItem,
-                    opacity: cat.activo ? 1 : 0.65,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <Tag size={16} color={cat.activo ? '#2563eb' : '#94a3b8'} />
-                    <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
-                      {cat.nombre}
-                    </span>
-                    <span
-                      style={{
-                        ...styles.statusBadge,
-                        backgroundColor: cat.activo ? '#dcfce7' : '#f1f5f9',
-                        color: cat.activo ? '#15803d' : '#64748b',
-                      }}
-                    >
-                      {cat.activo ? 'ACTIVA' : 'INACTIVA'}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleToggleActivo(cat)}
-                    style={{
-                      ...styles.toggleBtn,
-                      backgroundColor: cat.activo ? '#fff1f2' : '#eff6ff',
-                      borderColor: cat.activo ? '#fecdd3' : '#bfdbfe',
-                      color: cat.activo ? '#e11d48' : '#1d4ed8',
-                    }}
-                  >
-                    <Power size={13} />
-                    <span>{cat.activo ? 'Desactivar' : 'Activar'}</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+        </form>
+      </Modal>
     </div>
   );
 };
@@ -219,6 +275,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: '1.5rem',
+    width: '100%',
   },
   header: {
     display: 'flex',
@@ -230,6 +287,12 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '1.25rem 1.5rem',
     borderRadius: '12px',
     boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+  },
+  headerActions: {
+    display: 'flex',
+    gap: '0.75rem',
+    alignItems: 'center',
+    flexWrap: 'wrap',
   },
   backBtn: {
     display: 'flex',
@@ -260,11 +323,25 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     color: '#334155',
-    padding: '0.5rem 1rem',
+    padding: '0.55rem 1rem',
     borderRadius: '8px',
     fontSize: '0.85rem',
     fontWeight: 500,
     cursor: 'pointer',
+  },
+  primaryActionBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+    backgroundColor: '#2563eb',
+    border: 'none',
+    color: '#ffffff',
+    padding: '0.55rem 1.15rem',
+    borderRadius: '8px',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)',
   },
   successBox: {
     display: 'flex',
@@ -288,49 +365,29 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     fontSize: '0.9rem',
   },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-    gap: '1.5rem',
-    alignItems: 'start',
-  },
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '1.5rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    border: '1px solid #f1f5f9',
-  },
-  cardHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.85rem',
-    marginBottom: '1.25rem',
-  },
-  iconCircle: {
-    width: '42px',
-    height: '42px',
-    borderRadius: '10px',
-    backgroundColor: '#eff6ff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    margin: 0,
-    fontSize: '1.15rem',
+  statusBadge: {
+    display: 'inline-block',
+    padding: '0.2rem 0.6rem',
+    borderRadius: '999px',
+    fontSize: '0.72rem',
     fontWeight: 700,
-    color: '#0f172a',
+    textTransform: 'uppercase',
   },
-  cardSubtitle: {
-    margin: '0.2rem 0 0 0',
-    fontSize: '0.8rem',
-    color: '#64748b',
+  toggleBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.35rem',
+    padding: '0.38rem 0.85rem',
+    borderRadius: '6px',
+    border: '1px solid',
+    fontSize: '0.78rem',
+    fontWeight: 600,
+    cursor: 'pointer',
   },
   form: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '1rem',
+    gap: '1.1rem',
   },
   label: {
     display: 'block',
@@ -349,58 +406,38 @@ const styles: Record<string, React.CSSProperties> = {
     boxSizing: 'border-box',
     backgroundColor: '#ffffff',
   },
+  modalFooter: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '0.75rem',
+    marginTop: '0.5rem',
+    paddingTop: '1rem',
+    borderTop: '1px solid #f1f5f9',
+  },
+  cancelBtn: {
+    padding: '0.65rem 1.15rem',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
+    color: '#475569',
+    fontSize: '0.88rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
   saveBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    padding: '0.7rem 1.25rem',
-    backgroundColor: '#0f172a',
+    backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
+    padding: '0.65rem 1.25rem',
     borderRadius: '8px',
-    fontSize: '0.9rem',
+    fontSize: '0.88rem',
     fontWeight: 600,
     cursor: 'pointer',
-  },
-  listContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.55rem',
-  },
-  rowItem: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.75rem',
-    padding: '0.75rem 0.9rem',
-    borderRadius: '8px',
-    backgroundColor: '#f8fafc',
-    border: '1px solid #e2e8f0',
-  },
-  statusBadge: {
-    fontSize: '0.7rem',
-    fontWeight: 700,
-    padding: '0.15rem 0.5rem',
-    borderRadius: '999px',
-  },
-  toggleBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    padding: '0.38rem 0.75rem',
-    borderRadius: '6px',
-    border: '1px solid',
-    fontSize: '0.78rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  emptyBox: {
-    textAlign: 'center',
-    padding: '2.5rem 1rem',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
   },
 };
 
+export default CategoriasServicioPage;

@@ -35,11 +35,20 @@ export const CitaFormPage: React.FC = () => {
     ])
       .then(([servRes, negRes]) => {
         setServicios(servRes.data);
-        if (negRes.barberos && negRes.barberos.length > 0) {
-          setBarberos(negRes.barberos);
+        const isBarber =
+          (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+        const barberosVisibles = (negRes.barberos || []).filter((b: Usuario) => {
+          const r = (b.rol || b.rol_nombre || '').toUpperCase();
+          if (r === 'SUPERADMIN') return false;
+          if (isBarber && currentUser?.id) return String(b.id) === String(currentUser.id);
+          return true;
+        });
+
+        if (barberosVisibles.length > 0) {
+          setBarberos(barberosVisibles);
           setFormData((prev) => ({
             ...prev,
-            barbero_id: String(negRes.barberos[0].id),
+            barbero_id: String(barberosVisibles[0].id),
             servicio_id: servRes.data[0]?.id || ''
           }));
         } else if (currentUser?.id) {

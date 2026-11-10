@@ -50,7 +50,8 @@ app.use('/api', generalApiLimiter);
 app.use('/negocios', generalApiLimiter);
 app.use('/barberos', generalApiLimiter);
 
-// Rutas de autenticación (Soporta /api/auth y /api/v1/auth)
+// Rutas de autenticación (Soporta /auth, /api/auth y /api/v1/auth para Google OAuth Callback)
+app.use('/auth', authRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/v1/auth', authRoutes);
 

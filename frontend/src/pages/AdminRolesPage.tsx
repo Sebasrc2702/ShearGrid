@@ -6,7 +6,7 @@ import { Shield, RefreshCw, CheckCircle2, AlertCircle, Check, X } from 'lucide-r
 export const AdminRolesPage: React.FC = () => {
   const [roles, setRoles] = useState<Rol[]>([]);
   const [permisos, setPermisos] = useState<RolPermiso[]>([]);
-  const [selectedRolId, setSelectedRolId] = useState<number>(1);
+  const [selectedRolId, setSelectedRolId] = useState<number>(2);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -19,10 +19,16 @@ export const AdminRolesPage: React.FC = () => {
         api.getRoles(),
         api.getRolesPermisos()
       ]);
-      setRoles(rolesRes.data);
-      setPermisos(permsRes.data);
-      if (rolesRes.data.length > 0 && !selectedRolId) {
-        setSelectedRolId(rolesRes.data[0].id);
+      const rolesFiltrados = (rolesRes.data || []).filter(
+        (r) => (r.nombre || '').toUpperCase() !== 'SUPERADMIN' && r.id !== 1
+      );
+      const permsFiltrados = (permsRes.data || []).filter(
+        (p) => (p.rol_nombre || '').toUpperCase() !== 'SUPERADMIN' && p.id_rol !== 1
+      );
+      setRoles(rolesFiltrados);
+      setPermisos(permsFiltrados);
+      if (rolesFiltrados.length > 0 && !rolesFiltrados.some((r) => r.id === selectedRolId)) {
+        setSelectedRolId(rolesFiltrados[0].id);
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al consultar matriz de roles y permisos');

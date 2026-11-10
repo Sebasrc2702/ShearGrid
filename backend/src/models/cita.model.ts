@@ -32,7 +32,7 @@ export class CitaModel {
   ): Promise<CitaDTO[]> {
     const query = `
       SELECT 
-        c.id,
+        c.id::text AS id,
         c.tenant_id,
         c.barbero_id,
         u.nombre_completo AS barbero_nombre,
@@ -44,7 +44,7 @@ export class CitaModel {
         c.hora_inicio::text AS hora_inicio,
         c.hora_fin::text AS hora_fin,
         c.estado,
-        COALESCE(c.tipo_evento, 'CITA_CLIENTE') AS tipo_evento,
+        COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento,
         c.google_event_id,
         c.token_cancelacion,
         c.token_confirmacion,
@@ -71,24 +71,127 @@ export class CitaModel {
       filtros?.estado || null,
     ];
 
-    const { rows } = await pool.query(query, values);
-    return rows;
+    const { rows: citasRows } = await pool.query(query, values);
+
+    // Cruzar con pausas_bloqueos_horario (usando barber_id) sin romper si existen registros puntuales
+    if (!filtros?.estado || filtros.estado.toUpperCase() === 'CONFIRMADA') {
+      try {
+        const { rows: pausasRows } = await pool.query(
+          `
+          SELECT
+            p.id::text AS id,
+            p.tenant_id,
+            p.barber_id AS barbero_id,
+            u.nombre_completo AS barbero_nombre,
+            p.fecha::text AS fecha,
+            p.hora_inicio::text AS hora_inicio,
+            p.hora_fin::text AS hora_fin,
+            COALESCE(to_jsonb(p)->>'motivo', 'Pausa / Bloqueo de horario') AS notas,
+            p.created_at
+          FROM public.pausas_bloqueos_horario p
+          LEFT JOIN usuarios u ON p.barber_id = u.id
+          WHERE ($1::uuid IS NULL OR p.tenant_id = $1::uuid)
+            AND ($2::date IS NULL OR p.fecha = $2::date)
+            AND ($3::uuid IS NULL OR p.barber_id = $3::uuid)
+          ORDER BY p.fecha DESC, p.hora_inicio ASC
+        `,
+          [tenantId || null, filtros?.fecha || null, filtros?.barbero_id || null]
+        );
+
+        for (const p of pausasRows) {
+          const yaExisteEnCitas = citasRows.some(
+            (c) =>
+              c.tipo_evento === 'BLOQUEO_MANUAL' &&
+              String(c.barbero_id) === String(p.barbero_id) &&
+              String(c.fecha).substring(0, 10) === String(p.fecha).substring(0, 10) &&
+              String(c.hora_inicio).substring(0, 5) === String(p.hora_inicio).substring(0, 5) &&
+              String(c.hora_fin).substring(0, 5) === String(p.hora_fin).substring(0, 5)
+          );
+
+          if (!yaExisteEnCitas) {
+            citasRows.push({
+              id: String(p.id),
+              tenant_id: p.tenant_id,
+              barbero_id: p.barbero_id,
+              barbero_nombre: p.barbero_nombre || 'Barbero',
+              servicio_id: null,
+              servicio_nombre: undefined,
+              precio_servicio: undefined,
+              duracion_minutos: undefined,
+              fecha: p.fecha,
+              hora_inicio: p.hora_inicio,
+              hora_fin: p.hora_fin,
+              estado: 'CONFIRMADA',
+              tipo_evento: 'BLOQUEO_MANUAL',
+              google_event_id: null,
+              cliente_nombre: null,
+              cliente_telefono: null,
+              cliente_correo: null,
+              notas: p.notas || 'Pausa / Bloqueo de horario',
+              created_at: p.created_at,
+              updated_at: p.created_at,
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('⚠️ [CitaModel.findByTenant] Aviso al consultar pausas_bloqueos_horario:', err);
+      }
+    }
+
+    return citasRows;
   }
 
   static async findById(id: string, tenantId?: string | null): Promise<CitaDTO | null> {
+    if (/^\d+$/.test(String(id))) {
+      const { rows } = await pool.query(
+        `
+        SELECT
+          p.id::text AS id,
+          p.tenant_id,
+          p.barber_id AS barbero_id,
+          u.nombre_completo AS barbero_nombre,
+          p.fecha::text AS fecha,
+          p.hora_inicio::text AS hora_inicio,
+          p.hora_fin::text AS hora_fin,
+          COALESCE(to_jsonb(p)->>'motivo', 'Pausa / Bloqueo de horario') AS notas,
+          p.created_at
+        FROM public.pausas_bloqueos_horario p
+        LEFT JOIN usuarios u ON p.barber_id = u.id
+        WHERE p.id = $1::int AND ($2::uuid IS NULL OR p.tenant_id = $2::uuid)
+      `,
+        [Number(id), tenantId || null]
+      );
+      if (!rows[0]) return null;
+      const p = rows[0];
+      return {
+        id: String(p.id),
+        tenant_id: p.tenant_id,
+        barbero_id: p.barbero_id,
+        barbero_nombre: p.barbero_nombre,
+        fecha: p.fecha,
+        hora_inicio: p.hora_inicio,
+        hora_fin: p.hora_fin,
+        estado: 'CONFIRMADA',
+        tipo_evento: 'BLOQUEO_MANUAL',
+        notas: p.notas,
+        created_at: p.created_at,
+        updated_at: p.created_at,
+      };
+    }
+
     const query = `
       SELECT 
-        c.id, c.tenant_id, c.barbero_id, u.nombre_completo AS barbero_nombre,
+        c.id::text AS id, c.tenant_id, c.barbero_id, u.nombre_completo AS barbero_nombre,
         c.servicio_id, s.nombre AS servicio_nombre, s.precio_referencial::numeric AS precio_servicio,
         c.fecha::text AS fecha, c.hora_inicio::text AS hora_inicio, c.hora_fin::text AS hora_fin,
-        c.estado, COALESCE(c.tipo_evento, 'CITA_CLIENTE') AS tipo_evento,
+        c.estado, COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento,
         c.google_event_id, c.token_cancelacion, c.token_confirmacion,
         c.cliente_nombre, c.cliente_telefono, c.cliente_correo, c.notas,
         c.created_at, c.updated_at
       FROM citas c
       LEFT JOIN usuarios u ON c.barbero_id = u.id
       LEFT JOIN servicios s ON c.servicio_id = s.id
-      WHERE c.id = $1 AND ($2::uuid IS NULL OR c.tenant_id = $2::uuid)
+      WHERE c.id = $1::uuid AND ($2::uuid IS NULL OR c.tenant_id = $2::uuid)
     `;
     const { rows } = await pool.query(query, [id, tenantId || null]);
     return rows[0] || null;
@@ -131,25 +234,111 @@ export class CitaModel {
       data.tipo_evento || 'CITA_CLIENTE'
     ]);
 
+    if (data.tipo_evento === 'BLOQUEO_MANUAL') {
+      try {
+        await pool.query(
+          `INSERT INTO public.pausas_bloqueos_horario (
+             tenant_id, barber_id, fecha, hora_inicio, hora_fin, motivo
+           ) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            data.tenant_id,
+            data.barbero_id,
+            data.fecha,
+            data.hora_inicio,
+            data.hora_fin,
+            data.notas || 'Pausa / Bloqueo de horario',
+          ]
+        );
+      } catch {
+        try {
+          await pool.query(
+            `INSERT INTO public.pausas_bloqueos_horario (
+               tenant_id, barber_id, fecha, hora_inicio, hora_fin
+             ) VALUES ($1, $2, $3, $4, $5)`,
+            [data.tenant_id, data.barbero_id, data.fecha, data.hora_inicio, data.hora_fin]
+          );
+        } catch (err2) {
+          console.warn('⚠️ [CitaModel.create] Aviso al insertar en pausas_bloqueos_horario:', err2);
+        }
+      }
+    }
+
     return this.findById(rows[0].id, data.tenant_id) as Promise<CitaDTO>;
   }
 
   static async updateEstado(id: string, estado: string, tenantId?: string | null): Promise<CitaDTO | null> {
+    if (/^\d+$/.test(String(id))) {
+      if (estado.toUpperCase() === 'CANCELADA') {
+        await this.delete(id, tenantId);
+      }
+      return null;
+    }
+
     const query = tenantId
-      ? `UPDATE citas SET estado = $1, updated_at = clock_timestamp() WHERE id = $2 AND tenant_id = $3 RETURNING id`
-      : `UPDATE citas SET estado = $1, updated_at = clock_timestamp() WHERE id = $2 RETURNING id`;
+      ? `UPDATE citas SET estado = $1, updated_at = clock_timestamp() WHERE id = $2::uuid AND tenant_id = $3::uuid RETURNING id, barbero_id, fecha::text AS fecha, hora_inicio::text AS hora_inicio, hora_fin::text AS hora_fin, COALESCE(tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento`
+      : `UPDATE citas SET estado = $1, updated_at = clock_timestamp() WHERE id = $2::uuid RETURNING id, barbero_id, fecha::text AS fecha, hora_inicio::text AS hora_inicio, hora_fin::text AS hora_fin, COALESCE(tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento`;
     const params = tenantId ? [estado, id, tenantId] : [estado, id];
     const { rows } = await pool.query(query, params);
     if (!rows[0]) return null;
+
+    if (estado.toUpperCase() === 'CANCELADA' && rows[0].tipo_evento === 'BLOQUEO_MANUAL') {
+      try {
+        await pool.query(
+          `DELETE FROM public.pausas_bloqueos_horario
+           WHERE barber_id = $1::uuid AND fecha = $2::date AND hora_inicio = $3::time AND hora_fin = $4::time`,
+          [rows[0].barbero_id, rows[0].fecha, rows[0].hora_inicio, rows[0].hora_fin]
+        );
+      } catch (err) {
+        console.warn('⚠️ [CitaModel.updateEstado] Aviso al limpiar pausas_bloqueos_horario:', err);
+      }
+    }
+
     return this.findById(id, tenantId);
   }
 
   static async delete(id: string, tenantId?: string | null): Promise<boolean> {
+    if (/^\d+$/.test(String(id))) {
+      const selectQuery = tenantId
+        ? 'SELECT id, tenant_id, barber_id, fecha::text AS fecha, hora_inicio::text AS hora_inicio, hora_fin::text AS hora_fin FROM public.pausas_bloqueos_horario WHERE id = $1::int AND tenant_id = $2::uuid'
+        : 'SELECT id, tenant_id, barber_id, fecha::text AS fecha, hora_inicio::text AS hora_inicio, hora_fin::text AS hora_fin FROM public.pausas_bloqueos_horario WHERE id = $1::int';
+      const selectParams = tenantId ? [Number(id), tenantId] : [Number(id)];
+      const { rows: pauseRows } = await pool.query(selectQuery, selectParams);
+
+      const delQuery = tenantId
+        ? 'DELETE FROM public.pausas_bloqueos_horario WHERE id = $1::int AND tenant_id = $2::uuid'
+        : 'DELETE FROM public.pausas_bloqueos_horario WHERE id = $1::int';
+      const delRes = await pool.query(delQuery, selectParams);
+
+      if (pauseRows[0]) {
+        const p = pauseRows[0];
+        await pool.query(
+          `DELETE FROM citas
+           WHERE barbero_id = $1::uuid AND fecha = $2::date AND hora_inicio = $3::time AND hora_fin = $4::time AND tipo_evento = 'BLOQUEO_MANUAL'`,
+          [p.barber_id, p.fecha, p.hora_inicio, p.hora_fin]
+        );
+      }
+      return (delRes.rowCount ?? 0) > 0;
+    }
+
+    const existing = await this.findById(id, tenantId);
     const query = tenantId
-      ? 'DELETE FROM citas WHERE id = $1 AND tenant_id = $2'
-      : 'DELETE FROM citas WHERE id = $1';
+      ? 'DELETE FROM citas WHERE id = $1::uuid AND tenant_id = $2::uuid'
+      : 'DELETE FROM citas WHERE id = $1::uuid';
     const params = tenantId ? [id, tenantId] : [id];
     const { rowCount } = await pool.query(query, params);
+
+    if (existing && existing.tipo_evento === 'BLOQUEO_MANUAL') {
+      try {
+        await pool.query(
+          `DELETE FROM public.pausas_bloqueos_horario
+           WHERE barber_id = $1::uuid AND fecha = $2::date AND hora_inicio = $3::time AND hora_fin = $4::time`,
+          [existing.barbero_id, existing.fecha, existing.hora_inicio, existing.hora_fin]
+        );
+      } catch (err) {
+        console.warn('⚠️ [CitaModel.delete] Aviso al eliminar de pausas_bloqueos_horario:', err);
+      }
+    }
+
     return (rowCount ?? 0) > 0;
   }
 }

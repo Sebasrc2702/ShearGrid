@@ -57,7 +57,7 @@ export class NegocioModel {
     return rows[0];
   }
 
-  static async getHorarios(tenantId: string) {
+  static async getHorarios(tenantId: string, barberoId?: string) {
     const { rows } = await pool.query(`
       SELECT 
         h.id, h.tenant_id, h.usuario_id, h.dia_semana, 
@@ -66,8 +66,10 @@ export class NegocioModel {
       FROM horarios_barbero h
       LEFT JOIN usuarios u ON h.usuario_id = u.id
       WHERE h.tenant_id = $1
+        AND ($2::uuid IS NULL OR h.usuario_id = $2::uuid)
+        AND UPPER(COALESCE(u.rol::text, '')) <> 'SUPERADMIN'
       ORDER BY h.dia_semana ASC, h.hora_inicio ASC
-    `, [tenantId]);
+    `, [tenantId, barberoId || null]);
     return rows;
   }
 
@@ -102,13 +104,26 @@ export class NegocioModel {
     return rows[0];
   }
 
-  static async getBarberos(tenantId: string) {
+  static async deleteHorario(tenantId: string, horarioId: string): Promise<boolean> {
+    const { rowCount } = await pool.query(
+      'DELETE FROM horarios_barbero WHERE id = $1 AND tenant_id = $2',
+      [horarioId, tenantId]
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  static async getBarberos(tenantId: string, barberoId?: string) {
     const { rows } = await pool.query(`
-      SELECT id, nombre_completo, correo, rol, foto_url, estado
+      SELECT id, nombre_completo, correo, rol, foto_url, estado,
+             COALESCE(google_calendar_connected, false) AS google_calendar_connected
       FROM usuarios
-      WHERE tenant_id = $1 AND (rol = 'BARBER' OR rol = 'OWNER') AND estado = 'ACTIVO'
+      WHERE tenant_id = $1
+        AND (rol = 'BARBER' OR rol = 'OWNER')
+        AND UPPER(COALESCE(rol::text, '')) <> 'SUPERADMIN'
+        AND estado = 'ACTIVO'
+        AND ($2::uuid IS NULL OR id = $2::uuid)
       ORDER BY nombre_completo ASC
-    `, [tenantId]);
+    `, [tenantId, barberoId || null]);
     return rows;
   }
 }

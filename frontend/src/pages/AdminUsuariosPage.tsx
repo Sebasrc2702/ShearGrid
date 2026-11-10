@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { Usuario } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
+import { DataTable, DataTableColumn } from '../components/DataTable';
 import { Users, Plus, RefreshCw, CheckCircle2, AlertCircle, UserCheck } from 'lucide-react';
 
 export const AdminUsuariosPage: React.FC = () => {
@@ -26,7 +27,12 @@ export const AdminUsuariosPage: React.FC = () => {
     setErrorMsg(null);
     try {
       const res = await api.getUsuarios();
-      setUsuarios(res.data);
+      const visibles = (res.data || []).filter(
+        (u) =>
+          (u.rol || u.rol_nombre || '').toUpperCase() !== 'SUPERADMIN' &&
+          Number(u.id_rol) !== 1
+      );
+      setUsuarios(visibles);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al consultar usuarios');
     } finally {
@@ -60,15 +66,16 @@ export const AdminUsuariosPage: React.FC = () => {
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const idRolMap: Record<string, number> = { SUPERADMIN: 1, OWNER: 2, BARBER: 3 };
+      const safeRol = form.rol === 'OWNER' ? 'OWNER' : 'BARBER';
+      const idRolMap: Record<string, number> = { OWNER: 2, BARBER: 3 };
       await api.createUsuario({
         nombre: form.nombre,
         email: form.email,
         contrasena: form.contrasena,
-        rol: form.rol,
-        id_rol: idRolMap[form.rol] || 3,
+        rol: safeRol,
+        id_rol: idRolMap[safeRol] || 3,
       });
-      setSuccessMsg('Usuario registrado con éxito en la plataforma.');
+      setSuccessMsg('Usuario registrado con éxito en la barbería.');
       handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
@@ -78,6 +85,61 @@ export const AdminUsuariosPage: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  const columns = useMemo<DataTableColumn<Usuario>[]>(
+    () => [
+      {
+        key: 'nombre',
+        header: 'Nombre Completo',
+        render: (u) => (
+          <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
+            {u.nombre_completo || u.nombre}
+          </div>
+        ),
+      },
+      {
+        key: 'correo',
+        header: 'Correo Electrónico',
+        render: (u) => <span>{u.correo || u.email}</span>,
+      },
+      {
+        key: 'rol',
+        header: 'Rol de Sistema',
+        render: (u) => <span style={styles.roleBadge}>{u.rol || u.rol_nombre}</span>,
+      },
+      {
+        key: 'estado',
+        header: 'Estado',
+        render: (u) => (
+          <span
+            style={{
+              ...styles.statusBadge,
+              backgroundColor:
+                (u.estado || '').toLowerCase() === 'activo' ? '#dcfce7' : '#fee2e2',
+              color:
+                (u.estado || '').toLowerCase() === 'activo' ? '#15803d' : '#991b1b',
+            }}
+          >
+            {u.estado}
+          </span>
+        ),
+      },
+      {
+        key: 'accion',
+        header: 'Acción',
+        align: 'right',
+        render: (u) => (
+          <button
+            onClick={() => handleToggleStatus(u.id, u.estado)}
+            style={styles.toggleBtn}
+          >
+            {(u.estado || '').toLowerCase() === 'activo' ? 'Desactivar' : 'Activar'}
+          </button>
+        ),
+      },
+    ],
+    [usuarios]
+  );
 
   return (
     <div style={styles.container}>
@@ -114,68 +176,27 @@ export const AdminUsuariosPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tabla de Usuarios a Ancho Completo (100% w-full) */}
-      <div style={styles.cardTable}>
-        <div style={styles.cardHeader}>
-          <div style={{ ...styles.iconCircle, backgroundColor: '#eff6ff' }}>
-            <Users size={20} color="#2563eb" />
-          </div>
-          <div>
-            <h3 style={styles.cardTitle}>Listado de Usuarios</h3>
-            <p style={styles.cardSubtitle}>{usuarios.length} cuentas registradas</p>
-          </div>
-        </div>
-
-        <div style={styles.tableResponsive}>
-          <table style={styles.table}>
-            <thead>
-              <tr style={styles.trHead}>
-                <th style={styles.th}>Nombre Completo</th>
-                <th style={styles.th}>Correo Electrónico</th>
-                <th style={styles.th}>Rol de Sistema</th>
-                <th style={styles.th}>Estado</th>
-                <th style={styles.th}>Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              {usuarios.map((u) => (
-                <tr key={u.id} style={styles.tr}>
-                  <td style={styles.td}>
-                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
-                      {u.nombre_completo || u.nombre}
-                    </div>
-                  </td>
-                  <td style={styles.td}>{u.correo || u.email}</td>
-                  <td style={styles.td}>
-                    <span style={styles.roleBadge}>{u.rol || u.rol_nombre}</span>
-                  </td>
-                  <td style={styles.td}>
-                    <span
-                      style={{
-                        ...styles.statusBadge,
-                        backgroundColor:
-                          (u.estado || '').toLowerCase() === 'activo' ? '#dcfce7' : '#fee2e2',
-                        color:
-                          (u.estado || '').toLowerCase() === 'activo' ? '#15803d' : '#991b1b',
-                      }}
-                    >
-                      {u.estado}
-                    </span>
-                  </td>
-                  <td style={styles.td}>
-                    <button
-                      onClick={() => handleToggleStatus(u.id, u.estado)}
-                      style={styles.toggleBtn}
-                    >
-                      {(u.estado || '').toLowerCase() === 'activo' ? 'Desactivar' : 'Activar'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Tabla con Buscador y Paginación Estándar */}
+      <DataTable<Usuario>
+        title="Listado de Usuarios"
+        subtitle={`${usuarios.length} cuentas registradas`}
+        icon={<Users size={20} color="#2563eb" />}
+        iconBgColor="#eff6ff"
+        data={usuarios}
+        columns={columns}
+        rowKey={(u) => u.id}
+        searchPlaceholder="Buscar por nombre, correo, rol o estado..."
+        searchMatcher={(u, q) =>
+          [u.nombre_completo, u.nombre, u.correo, u.email, u.rol, u.rol_nombre, u.estado]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        }
+        loading={loading}
+        emptyIcon={<Users size={40} color="#94a3b8" />}
+        emptyMessage="No hay usuarios registrados en la barbería."
+      />
 
       {/* Modal Emergente Centrado con Desenfoque (backdrop-blur-sm) */}
       <Modal
@@ -223,7 +244,6 @@ export const AdminUsuariosPage: React.FC = () => {
                 options={[
                   { id: 'BARBER', label: 'BARBER (Barbero)', subLabel: 'Operativo' },
                   { id: 'OWNER', label: 'OWNER (Dueño de Barbería)', subLabel: 'Administrador Local' },
-                  { id: 'SUPERADMIN', label: 'SUPERADMIN (Global)', subLabel: 'Acceso Total' },
                 ]}
               />
             </div>
@@ -338,43 +358,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     fontSize: '0.9rem',
   },
-  cardTable: {
-    width: '100%',
-    boxSizing: 'border-box',
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '1.5rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    border: '1px solid #f1f5f9',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  cardHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.85rem',
-    marginBottom: '1.25rem',
-  },
-  iconCircle: {
-    width: '42px',
-    height: '42px',
-    borderRadius: '10px',
-    backgroundColor: '#eff6ff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    margin: 0,
-    fontSize: '1.15rem',
-    fontWeight: 700,
-    color: '#0f172a',
-  },
-  cardSubtitle: {
-    margin: '0.2rem 0 0 0',
-    fontSize: '0.8rem',
-    color: '#64748b',
-  },
   form: {
     display: 'flex',
     flexDirection: 'column',
@@ -433,36 +416,6 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.88rem',
     fontWeight: 600,
     cursor: 'pointer',
-  },
-  tableResponsive: {
-    width: '100%',
-    overflowX: 'auto',
-  },
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse',
-    textAlign: 'left',
-  },
-  trHead: {
-    borderBottom: '2px solid #e2e8f0',
-    backgroundColor: '#f8fafc',
-  },
-  th: {
-    padding: '0.85rem 0.75rem',
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    textTransform: 'uppercase',
-    color: '#64748b',
-    letterSpacing: '0.03em',
-  },
-  tr: {
-    borderBottom: '1px solid #f1f5f9',
-  },
-  td: {
-    padding: '0.9rem 0.75rem',
-    fontSize: '0.86rem',
-    color: '#334155',
-    verticalAlign: 'middle',
   },
   roleBadge: {
     backgroundColor: '#eff6ff',

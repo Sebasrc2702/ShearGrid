@@ -37,6 +37,7 @@ export class AuthService {
         UPPER(COALESCE(u.rol, r.nombre, 'BARBER')) AS rol,
         UPPER(u.estado) AS estado,
         u.foto_url,
+        COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,
         r.nombre AS rol_nombre,
         t.nombre_comercial AS tenant_nombre,
         t.estado_cuenta AS tenant_estado_cuenta
@@ -159,6 +160,7 @@ export class AuthService {
       rol: user.rol,
       foto_url: user.foto_url,
       tenant_id: user.tenant_id,
+      google_calendar_connected: Boolean(user.google_calendar_connected),
       // Retrocompatibilidad con frontend existente
       nombre: user.nombre_completo,
       email: user.correo,

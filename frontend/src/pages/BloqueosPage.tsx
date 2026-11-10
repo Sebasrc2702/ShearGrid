@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { Usuario, Cita } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
+import { DataTable, DataTableColumn } from '../components/DataTable';
+import { useAuth } from '../context/AuthContext';
 import {
   Clock,
   Calendar,
@@ -15,6 +17,10 @@ import {
 } from 'lucide-react';
 
 export const BloqueosPage: React.FC = () => {
+  const { currentUser } = useAuth();
+  const isBarberRole =
+    (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+
   const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [bloqueos, setBloqueos] = useState<Cita[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,21 +43,34 @@ export const BloqueosPage: React.FC = () => {
     try {
       const [resNegocio, resCitas] = await Promise.all([
         api.getNegocio(),
-        api.getCitas().catch(() => ({ data: [] as Cita[] })),
+        api
+          .getCitas(isBarberRole && currentUser?.id ? { barbero_id: String(currentUser.id) } : undefined)
+          .catch(() => ({ data: [] as Cita[] })),
       ]);
 
-      setBarberos(resNegocio.barberos || []);
+      const barberosFiltrados = (resNegocio.barberos || []).filter((b) => {
+        const rolUpper = (b.rol || b.rol_nombre || '').toUpperCase();
+        if (rolUpper === 'SUPERADMIN') return false;
+        if (isBarberRole) return String(b.id) === String(currentUser?.id);
+        return true;
+      });
+      setBarberos(barberosFiltrados);
 
-      const bloqueosManuales = (resCitas.data || []).filter(
-        (c) => c.tipo_evento === 'BLOQUEO_MANUAL' && (c.estado || '').toUpperCase() !== 'CANCELADA'
-      );
+      const bloqueosManuales = (resCitas.data || []).filter((c) => {
+        if (c.tipo_evento !== 'BLOQUEO_MANUAL') return false;
+        if ((c.estado || '').toUpperCase() === 'CANCELADA') return false;
+        if (isBarberRole && currentUser?.id) {
+          return String(c.barbero_id) === String(currentUser.id);
+        }
+        return true;
+      });
       setBloqueos(bloqueosManuales);
 
-      if (resNegocio.barberos && resNegocio.barberos.length > 0) {
-        const defaultBarberoId = String(resNegocio.barberos[0].id);
+      if (barberosFiltrados.length > 0) {
+        const defaultBarberoId = String(barberosFiltrados[0].id);
         setBloqueoData((prev) => ({
           ...prev,
-          barbero_id: prev.barbero_id || defaultBarberoId,
+          barbero_id: isBarberRole ? defaultBarberoId : prev.barbero_id || defaultBarberoId,
         }));
       }
     } catch (err: any) {
@@ -103,6 +122,76 @@ export const BloqueosPage: React.FC = () => {
     }
   };
 
+  const sortedBloqueos = useMemo(() => {
+    return [...bloqueos].sort((a, b) => {
+      const fComp = (a.fecha || '').localeCompare(b.fecha || '');
+      if (fComp !== 0) return fComp;
+      return (a.hora_inicio || '').localeCompare(b.hora_inicio || '');
+    });
+  }, [bloqueos]);
+
+  const columns = useMemo<DataTableColumn<Cita>[]>(
+    () => [
+      {
+        key: 'barbero',
+        header: 'Barbero',
+        render: (b) => (
+          <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.9rem' }}>
+            {b.barbero_nombre || 'Barbero'}
+          </span>
+        ),
+      },
+      {
+        key: 'fecha',
+        header: 'Fecha',
+        render: (b) => (
+          <span style={styles.dayBadge}>
+            <Calendar size={13} />
+            {b.fecha}
+          </span>
+        ),
+      },
+      {
+        key: 'rango',
+        header: 'Rango Horario',
+        render: (b) => (
+          <span style={styles.timeTag}>
+            <Clock size={14} color="#ea580c" />
+            {b.hora_inicio?.slice(0, 5)} - {b.hora_fin?.slice(0, 5)}
+          </span>
+        ),
+      },
+      {
+        key: 'motivo',
+        header: 'Motivo',
+        render: (b) => (
+          <span style={{ fontSize: '0.85rem', color: '#ea580c', fontWeight: 600 }}>
+            {b.notas || 'Pausa / Descanso'}
+          </span>
+        ),
+      },
+      {
+        key: 'acciones',
+        header: 'Acciones',
+        align: 'right',
+        render: (b) => (
+          <button
+            type="button"
+            onClick={() =>
+              handleDeleteBloqueo(b.id, b.barbero_nombre || 'este barbero', b.fecha)
+            }
+            title="Desbloquear franja"
+            style={styles.unblockBtn}
+          >
+            <Trash2 size={14} />
+            <span>Desbloquear</span>
+          </button>
+        ),
+      },
+    ],
+    [bloqueos]
+  );
+
   return (
     <div style={styles.container}>
       {/* Header con botón de acción para abrir modal */}
@@ -114,11 +203,15 @@ export const BloqueosPage: React.FC = () => {
           </p>
         </div>
         <div style={styles.headerActions}>
-          <button onClick={fetchData} style={styles.refreshBtn}>
+          <button onClick={fetchData} style={styles.refreshBtn} type="button">
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             Refrescar
           </button>
-          <button onClick={() => setIsModalOpen(true)} style={styles.warningActionBtn}>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            style={styles.warningActionBtn}
+            type="button"
+          >
             <PauseCircle size={17} />
             + Pausar / Bloquear Horario
           </button>
@@ -139,67 +232,27 @@ export const BloqueosPage: React.FC = () => {
         </div>
       )}
 
-      {/* Listado a Ancho Completo (100% w-full): Pausas y Bloqueos Activos */}
-      <div style={styles.fullWidthCard}>
-        <div style={styles.cardHeader}>
-          <div style={{ ...styles.iconCircle, backgroundColor: '#ffedd5' }}>
-            <PauseCircle size={20} color="#ea580c" />
-          </div>
-          <div>
-            <h3 style={styles.cardTitle}>Pausas y Bloqueos Activos</h3>
-            <p style={styles.cardSubtitle}>{bloqueos.length} bloqueos manuales registrados</p>
-          </div>
-        </div>
-
-        {bloqueos.length > 0 ? (
-          <div style={styles.wideCardsGrid}>
-            {bloqueos.map((b) => (
-              <div
-                key={b.id}
-                style={{
-                  ...styles.horarioRow,
-                  borderLeft: '4px solid #ea580c',
-                  backgroundColor: '#fffaf5',
-                }}
-              >
-                <div style={{ ...styles.dayBadge, backgroundColor: '#ffedd5', color: '#c2410c' }}>
-                  <Calendar size={13} />
-                  {b.fecha}
-                </div>
-                <div style={{ flex: 1, minWidth: 120 }}>
-                  <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
-                    {b.barbero_nombre || 'Barbero'}
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: '#ea580c', fontWeight: 600 }}>
-                    {b.notas || 'Pausa / Descanso'}
-                  </div>
-                </div>
-                <div style={{ ...styles.timeTag, borderColor: '#fed7aa', color: '#c2410c' }}>
-                  <Clock size={14} color="#ea580c" />
-                  {b.hora_inicio?.slice(0, 5)} - {b.hora_fin?.slice(0, 5)}
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleDeleteBloqueo(b.id, b.barbero_nombre || 'este barbero', b.fecha)
-                  }
-                  title="Desbloquear franja"
-                  style={styles.unblockBtn}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={styles.emptyHorarios}>
-            <PauseCircle size={40} color="#94a3b8" />
-            <p style={{ marginTop: '0.75rem', color: '#64748b', fontSize: '0.9rem' }}>
-              No hay pausas ni bloqueos manuales activos programados.
-            </p>
-          </div>
-        )}
-      </div>
+      {/* Tabla con Buscador y Paginación Estándar */}
+      <DataTable<Cita>
+        title="Pausas y Bloqueos Activos"
+        subtitle={`${sortedBloqueos.length} bloqueos manuales registrados`}
+        icon={<PauseCircle size={20} color="#ea580c" />}
+        iconBgColor="#ffedd5"
+        data={sortedBloqueos}
+        columns={columns}
+        rowKey={(b) => b.id}
+        searchPlaceholder="Buscar bloqueo por barbero, fecha o motivo..."
+        searchMatcher={(b, q) =>
+          [b.barbero_nombre, b.fecha, b.hora_inicio, b.hora_fin, b.notas]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        }
+        loading={loading}
+        emptyIcon={<PauseCircle size={40} color="#94a3b8" />}
+        emptyMessage="No hay pausas ni bloqueos manuales activos programados."
+      />
 
       {/* Modal Emergente: + Pausar / Bloquear Horario */}
       <Modal
@@ -222,7 +275,7 @@ export const BloqueosPage: React.FC = () => {
               options={barberos.map((b) => ({
                 id: String(b.id),
                 label: b.nombre_completo || b.nombre || 'Barbero',
-                subLabel: b.rol,
+                subLabel: b.rol === 'OWNER' ? 'Administrador / Barbero' : 'Barbero',
               }))}
             />
           </div>
@@ -371,103 +424,50 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     fontSize: '0.9rem',
   },
-  fullWidthCard: {
-    width: '100%',
-    boxSizing: 'border-box',
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '1.5rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    border: '1px solid #f1f5f9',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  cardHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.85rem',
-    marginBottom: '1.25rem',
-  },
-  iconCircle: {
-    width: '42px',
-    height: '42px',
-    borderRadius: '10px',
-    backgroundColor: '#eff6ff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    margin: 0,
-    fontSize: '1.15rem',
-    fontWeight: 700,
-    color: '#0f172a',
-  },
-  cardSubtitle: {
-    margin: '0.2rem 0 0 0',
-    fontSize: '0.8rem',
-    color: '#64748b',
-  },
-  wideCardsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-    gap: '0.85rem',
-    width: '100%',
-  },
-  horarioRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: '0.9rem 1rem',
-    borderRadius: '10px',
-    backgroundColor: '#f8fafc',
-    border: '1px solid #f1f5f9',
-    gap: '0.75rem',
-  },
   dayBadge: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.35rem',
-    backgroundColor: '#e2e8f0',
-    color: '#1e293b',
-    padding: '0.35rem 0.65rem',
+    gap: '0.4rem',
+    backgroundColor: '#ffedd5',
+    color: '#c2410c',
+    fontWeight: 600,
+    fontSize: '0.8rem',
+    padding: '0.3rem 0.65rem',
     borderRadius: '6px',
-    fontSize: '0.76rem',
-    fontWeight: 700,
-    minWidth: '90px',
-    justifyContent: 'center',
   },
   timeTag: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.35rem',
-    fontSize: '0.85rem',
-    color: '#0f172a',
-    fontWeight: 700,
+    gap: '0.4rem',
     backgroundColor: '#ffffff',
-    padding: '0.3rem 0.65rem',
+    border: '1px solid #fed7aa',
+    padding: '0.35rem 0.7rem',
     borderRadius: '6px',
-    border: '1px solid #e2e8f0',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    color: '#c2410c',
   },
   unblockBtn: {
-    background: '#fee2e2',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.35rem',
+    backgroundColor: '#fee2e2',
     border: '1px solid #fecaca',
     color: '#dc2626',
-    cursor: 'pointer',
-    padding: '0.35rem 0.5rem',
+    padding: '0.38rem 0.75rem',
     borderRadius: '6px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
+    cursor: 'pointer',
+    fontSize: '0.78rem',
+    fontWeight: 600,
   },
   form: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '1.15rem',
+    gap: '1.1rem',
   },
   formRow: {
     display: 'flex',
-    gap: '1rem',
+    gap: '0.85rem',
   },
   label: {
     display: 'block',
@@ -496,10 +496,10 @@ const styles: Record<string, React.CSSProperties> = {
   },
   cancelBtn: {
     padding: '0.65rem 1.15rem',
-    backgroundColor: '#f8fafc',
-    color: '#475569',
-    border: '1px solid #cbd5e1',
     borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
+    color: '#475569',
     fontSize: '0.88rem',
     fontWeight: 600,
     cursor: 'pointer',
@@ -509,20 +509,15 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    padding: '0.65rem 1.25rem',
     backgroundColor: '#ea580c',
     color: '#ffffff',
     border: 'none',
+    padding: '0.65rem 1.25rem',
     borderRadius: '8px',
     fontSize: '0.88rem',
     fontWeight: 600,
     cursor: 'pointer',
   },
-  emptyHorarios: {
-    textAlign: 'center',
-    padding: '3rem 1rem',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-  },
 };
+
+export default BloqueosPage;

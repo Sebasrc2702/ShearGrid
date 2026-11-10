@@ -8,6 +8,7 @@ export interface Usuario {
   id_rol: number;
   rol_nombre?: string;
   estado: string;
+  google_calendar_connected?: boolean;
   created_at: string;
 }
 
@@ -53,10 +54,14 @@ export class SeguridadModel {
         COALESCE(r.nombre, u.rol) AS rol_nombre,
         u.tenant_id,
         LOWER(u.estado) AS estado,
+        COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
       WHERE ($1::uuid IS NULL OR u.tenant_id = $1::uuid)
+        AND UPPER(COALESCE(u.rol::text, '')) <> 'SUPERADMIN'
+        AND UPPER(COALESCE(r.nombre, '')) <> 'SUPERADMIN'
+        AND COALESCE(u.id_rol, 0) <> 1
       ORDER BY u.created_at DESC;
     `;
     const result = await pool.query(query, [tenantId || null]);
@@ -77,6 +82,7 @@ export class SeguridadModel {
         u.rol,
         COALESCE(r.nombre, u.rol) AS rol_nombre,
         LOWER(u.estado) AS estado,
+        COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
@@ -233,10 +239,15 @@ export class SeguridadModel {
   }
 
   /**
-   * Lista todos los roles disponibles en el sistema.
+   * Lista los roles disponibles para las barberías (excluyendo estrictamente SUPERADMIN).
    */
   static async getRoles(): Promise<Rol[]> {
-    const result = await pool.query(`SELECT id, nombre, descripcion, estado FROM roles ORDER BY id ASC;`);
+    const result = await pool.query(
+      `SELECT id, nombre, descripcion, estado
+       FROM roles
+       WHERE UPPER(nombre) <> 'SUPERADMIN' AND id <> 1
+       ORDER BY id ASC;`
+    );
     return result.rows;
   }
 
@@ -305,6 +316,7 @@ export class SeguridadModel {
       INNER JOIN roles r ON rop.id_rol = r.id
       INNER JOIN opciones o ON rop.id_opcion = o.id
       INNER JOIN modulos m ON o.id_modulo = m.id
+      WHERE UPPER(r.nombre) <> 'SUPERADMIN' AND rop.id_rol <> 1
       ORDER BY r.id ASC, m.orden ASC, o.id ASC;
     `;
     const result = await pool.query(query);

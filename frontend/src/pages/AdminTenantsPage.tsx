@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { Modal } from '../components/Modal';
+import { DataTable, DataTableColumn } from '../components/DataTable';
 import {
   Building2,
   Plus,
@@ -34,7 +35,7 @@ export const AdminTenantsPage: React.FC = () => {
     setErrorMsg(null);
     try {
       const res = await api.getAdminTenants();
-      setTenants(res.data);
+      setTenants(res.data || []);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al consultar barberías');
     } finally {
@@ -82,6 +83,144 @@ export const AdminTenantsPage: React.FC = () => {
     }
   };
 
+  const columns = useMemo<DataTableColumn<any>[]>(
+    () => [
+      {
+        key: 'barberia',
+        header: 'Barbería',
+        render: (t) => (
+          <div>
+            <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
+              {t.nombre_comercial}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
+              {t.id}
+            </div>
+          </div>
+        ),
+      },
+      {
+        key: 'slug_url',
+        header: 'Slug URL',
+        render: (t) => (
+          <a
+            href={`/${t.slug_url}`}
+            target="_blank"
+            rel="noreferrer"
+            style={{ ...styles.slugBadge, textDecoration: 'none' }}
+          >
+            /{t.slug_url}
+          </a>
+        ),
+      },
+      {
+        key: 'ubicacion',
+        header: 'Ubicación / Contacto',
+        render: (t) => (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.2rem',
+              fontSize: '0.8rem',
+              color: '#475569',
+            }}
+          >
+            {t.direccion ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <MapPin size={12} color="#64748b" /> {t.direccion}
+              </span>
+            ) : (
+              <span style={{ color: '#94a3b8' }}>Sin dirección</span>
+            )}
+            {t.telefono && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <Phone size={12} color="#64748b" /> {t.telefono}
+              </span>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: 'barberos',
+        header: 'Barberos',
+        render: (t) => <strong>{t.total_barberos || 0}</strong>,
+      },
+      {
+        key: 'servicios',
+        header: 'Servicios',
+        render: (t) => <strong>{t.total_servicios || 0}</strong>,
+      },
+      {
+        key: 'citas',
+        header: 'Citas',
+        render: (t) => <strong>{t.total_citas || 0}</strong>,
+      },
+      {
+        key: 'estado_cuenta',
+        header: 'Estado Cuenta',
+        render: (t) => (
+          <span
+            style={{
+              ...styles.statusBadge,
+              backgroundColor:
+                t.estado_cuenta === 'ACTIVO'
+                  ? '#dcfce7'
+                  : t.estado_cuenta === 'PAUSADO'
+                  ? '#fef3c7'
+                  : '#fee2e2',
+              color:
+                t.estado_cuenta === 'ACTIVO'
+                  ? '#15803d'
+                  : t.estado_cuenta === 'PAUSADO'
+                  ? '#b45309'
+                  : '#991b1b',
+            }}
+          >
+            {t.estado_cuenta}
+          </span>
+        ),
+      },
+      {
+        key: 'acciones',
+        header: 'Acciones',
+        align: 'right',
+        render: (t) => (
+          <div style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            {t.estado_cuenta !== 'ACTIVO' && (
+              <button
+                onClick={() => handleUpdateStatus(t.id, 'ACTIVO')}
+                style={styles.actionPillSuccess}
+                title="Activar cuenta"
+              >
+                <Unlock size={13} /> Activar
+              </button>
+            )}
+            {t.estado_cuenta === 'ACTIVO' && (
+              <button
+                onClick={() => handleUpdateStatus(t.id, 'PAUSADO')}
+                style={styles.actionPillWarning}
+                title="Pausar por cobro"
+              >
+                <Lock size={13} /> Pausar
+              </button>
+            )}
+            {t.estado_cuenta !== 'SUSPENDIDO' && (
+              <button
+                onClick={() => handleUpdateStatus(t.id, 'SUSPENDIDO')}
+                style={styles.actionPillDanger}
+                title="Suspender acceso"
+              >
+                <PowerOff size={13} />
+              </button>
+            )}
+          </div>
+        ),
+      },
+    ],
+    [tenants]
+  );
+
   return (
     <div style={styles.container}>
       {/* Header con botón primario + Nueva Barbería al lado de Refrescar */}
@@ -117,136 +256,27 @@ export const AdminTenantsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tabla de Barberías a Ancho Completo (100% w-full) */}
-      <div style={styles.cardTable}>
-        <div style={styles.cardHeader}>
-          <div style={{ ...styles.iconCircle, backgroundColor: '#eff6ff' }}>
-            <Building2 size={20} color="#2563eb" />
-          </div>
-          <div>
-            <h3 style={styles.cardTitle}>Barberías Activas en la Plataforma</h3>
-            <p style={styles.cardSubtitle}>{tenants.length} tenants registrados</p>
-          </div>
-        </div>
-
-        <div style={styles.tableResponsive}>
-          <table style={styles.table}>
-            <thead>
-              <tr style={styles.trHead}>
-                <th style={styles.th}>Barbería</th>
-                <th style={styles.th}>Slug URL</th>
-                <th style={styles.th}>Ubicación / Contacto</th>
-                <th style={styles.th}>Barberos</th>
-                <th style={styles.th}>Servicios</th>
-                <th style={styles.th}>Citas</th>
-                <th style={styles.th}>Estado Cuenta</th>
-                <th style={styles.th}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tenants.map((t) => (
-                <tr key={t.id} style={styles.tr}>
-                  <td style={styles.td}>
-                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
-                      {t.nombre_comercial}
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
-                      {t.id}
-                    </div>
-                  </td>
-                  <td style={styles.td}>
-                    <a
-                      href={`/${t.slug_url}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ ...styles.slugBadge, textDecoration: 'none' }}
-                    >
-                      /{t.slug_url}
-                    </a>
-                  </td>
-                  <td style={styles.td}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.8rem', color: '#475569' }}>
-                      {t.direccion ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <MapPin size={12} color="#64748b" /> {t.direccion}
-                        </span>
-                      ) : (
-                        <span style={{ color: '#94a3b8' }}>Sin dirección</span>
-                      )}
-                      {t.telefono && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <Phone size={12} color="#64748b" /> {t.telefono}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td style={styles.td}>
-                    <strong>{t.total_barberos || 0}</strong>
-                  </td>
-                  <td style={styles.td}>
-                    <strong>{t.total_servicios || 0}</strong>
-                  </td>
-                  <td style={styles.td}>
-                    <strong>{t.total_citas || 0}</strong>
-                  </td>
-                  <td style={styles.td}>
-                    <span
-                      style={{
-                        ...styles.statusBadge,
-                        backgroundColor:
-                          t.estado_cuenta === 'ACTIVO'
-                            ? '#dcfce7'
-                            : t.estado_cuenta === 'PAUSADO'
-                            ? '#fef3c7'
-                            : '#fee2e2',
-                        color:
-                          t.estado_cuenta === 'ACTIVO'
-                            ? '#15803d'
-                            : t.estado_cuenta === 'PAUSADO'
-                            ? '#b45309'
-                            : '#991b1b',
-                      }}
-                    >
-                      {t.estado_cuenta}
-                    </span>
-                  </td>
-                  <td style={styles.td}>
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                      {t.estado_cuenta !== 'ACTIVO' && (
-                        <button
-                          onClick={() => handleUpdateStatus(t.id, 'ACTIVO')}
-                          style={styles.actionPillSuccess}
-                          title="Activar cuenta"
-                        >
-                          <Unlock size={13} /> Activar
-                        </button>
-                      )}
-                      {t.estado_cuenta === 'ACTIVO' && (
-                        <button
-                          onClick={() => handleUpdateStatus(t.id, 'PAUSADO')}
-                          style={styles.actionPillWarning}
-                          title="Pausar por cobro"
-                        >
-                          <Lock size={13} /> Pausar
-                        </button>
-                      )}
-                      {t.estado_cuenta !== 'SUSPENDIDO' && (
-                        <button
-                          onClick={() => handleUpdateStatus(t.id, 'SUSPENDIDO')}
-                          style={styles.actionPillDanger}
-                          title="Suspender acceso"
-                        >
-                          <PowerOff size={13} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Tabla con Buscador y Paginación Estándar */}
+      <DataTable
+        title="Barberías Activas en la Plataforma"
+        subtitle={`${tenants.length} tenants registrados`}
+        icon={<Building2 size={20} color="#2563eb" />}
+        iconBgColor="#eff6ff"
+        data={tenants}
+        columns={columns}
+        rowKey={(t) => t.id}
+        searchPlaceholder="Buscar por nombre comercial, slug, dirección o estado..."
+        searchMatcher={(t, q) =>
+          [t.nombre_comercial, t.slug_url, t.direccion, t.telefono, t.estado_cuenta]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        }
+        loading={loading}
+        emptyIcon={<Building2 size={40} color="#94a3b8" />}
+        emptyMessage="No hay barberías registradas aún en la plataforma."
+      />
 
       {/* Modal Emergente Centrado con Desenfoque (backdrop-blur-sm) */}
       <Modal
@@ -411,43 +441,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     fontSize: '0.9rem',
   },
-  cardTable: {
-    width: '100%',
-    boxSizing: 'border-box',
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '1.5rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    border: '1px solid #f1f5f9',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  cardHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.85rem',
-    marginBottom: '1.25rem',
-  },
-  iconCircle: {
-    width: '42px',
-    height: '42px',
-    borderRadius: '10px',
-    backgroundColor: '#f5f3ff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    margin: 0,
-    fontSize: '1.15rem',
-    fontWeight: 700,
-    color: '#0f172a',
-  },
-  cardSubtitle: {
-    margin: '0.2rem 0 0 0',
-    fontSize: '0.8rem',
-    color: '#64748b',
-  },
   form: {
     display: 'flex',
     flexDirection: 'column',
@@ -501,36 +494,6 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.88rem',
     fontWeight: 600,
     cursor: 'pointer',
-  },
-  tableResponsive: {
-    width: '100%',
-    overflowX: 'auto',
-  },
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse',
-    textAlign: 'left',
-  },
-  trHead: {
-    borderBottom: '2px solid #e2e8f0',
-    backgroundColor: '#f8fafc',
-  },
-  th: {
-    padding: '0.85rem 0.75rem',
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    textTransform: 'uppercase',
-    color: '#64748b',
-    letterSpacing: '0.03em',
-  },
-  tr: {
-    borderBottom: '1px solid #f1f5f9',
-  },
-  td: {
-    padding: '0.9rem 0.75rem',
-    fontSize: '0.86rem',
-    color: '#334155',
-    verticalAlign: 'middle',
   },
   slugBadge: {
     backgroundColor: '#f1f5f9',
