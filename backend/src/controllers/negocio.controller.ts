@@ -40,9 +40,12 @@ export class NegocioController {
         return;
       }
 
+      const userRole = (req.user?.rol || '').toUpperCase();
+      const filterBarberoId = userRole === 'BARBER' ? String(req.user?.sub || '') : undefined;
+
       const tenant = await NegocioModel.getTenantInfo(tenantId);
-      const horarios = await NegocioModel.getHorarios(tenantId);
-      const barberos = await NegocioModel.getBarberos(tenantId);
+      const horarios = await NegocioModel.getHorarios(tenantId, filterBarberoId);
+      const barberos = await NegocioModel.getBarberos(tenantId, filterBarberoId);
 
       res.status(200).json({
         success: true,
@@ -227,6 +230,40 @@ export class NegocioController {
       res.status(500).json({
         success: false,
         message: 'Error al guardar horario de barbero',
+      });
+    }
+  }
+
+  static async deleteHorario(req: Request, res: Response): Promise<void> {
+    try {
+      const tenantId = await resolveTenantId(req);
+      const { id } = req.params;
+      if (!tenantId || !id) {
+        res.status(400).json({
+          success: false,
+          message: 'Se requiere barbería e identificador de jornada válidos.',
+        });
+        return;
+      }
+
+      const deleted = await NegocioModel.deleteHorario(tenantId, id);
+      if (!deleted) {
+        res.status(404).json({
+          success: false,
+          message: 'Jornada no encontrada o no pertenece a su barbería.',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Jornada semanal eliminada correctamente.',
+      });
+    } catch (error) {
+      console.error('❌ [NegocioController.deleteHorario] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Error al eliminar la jornada semanal.',
       });
     }
   }

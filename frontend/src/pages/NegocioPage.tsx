@@ -247,8 +247,8 @@ export const NegocioPage: React.FC = () => {
             <h3 style={styles.cardTitle}>Datos del Establecimiento</h3>
             <p style={styles.cardSubtitle}>
               {currentUser?.tenant_id
-                ? `Tenant ID: ${currentUser.tenant_id}`
-                : 'Vista administrativa de Superadmin'}
+                ? `ID de Sucursal: ${currentUser.tenant_id}`
+                : 'Configuración general del establecimiento'}
             </p>
           </div>
           {tenant?.estado_cuenta && (

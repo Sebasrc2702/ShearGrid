@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
 import { AuthService, AuthError } from '../services/auth.service';
 import { SeguridadModel } from '../models/seguridad.model';
-import { signToken } from '../utils/jwt';
+import { signToken, verifyToken } from '../utils/jwt';
+import { googleCalendarService } from '../services/googleCalendar.service';
+import { pool } from '../config/db';
 
 export class AuthController {
   /**
@@ -150,6 +152,146 @@ export class AuthController {
     } catch (error: any) {
       console.error('❌ [AuthController.verifyStatus] Error:', error);
       res.status(500).json({ success: false, message: 'Error al verificar estado de usuario' });
+    }
+  }
+
+  /**
+   * GET /auth/google (también /api/auth/google y /api/v1/auth/google)
+   * Genera la URL de autorización OAuth 2.0 de Google Calendar con access_type=offline y prompt=consent
+   * y redirige al usuario a la pantalla de consentimiento de Google.
+   */
+  static async googleAuth(req: Request, res: Response): Promise<void> {
+    try {
+      let userId =
+        (req.query.userId as string) ||
+        (req.query.barberoId as string) ||
+        req.user?.sub ||
+        '';
+
+      // Intentar extraer userId desde token JWT si fue enviado por query o header
+      if (!userId) {
+        const rawToken =
+          (req.query.token as string) ||
+          (req.headers.authorization?.startsWith('Bearer ')
+            ? req.headers.authorization.slice(7).trim()
+            : '');
+        if (rawToken) {
+          try {
+            const decoded = verifyToken(rawToken);
+            if (decoded?.sub) {
+              userId = String(decoded.sub);
+            }
+          } catch {
+            // Ignorar token expirado y usar fallback
+          }
+        }
+      }
+
+      // Fallback al barbero/administrador principal activo si se invocó directo desde el navegador
+      if (!userId) {
+        const { rows } = await pool.query(
+          `SELECT id::text AS id
+           FROM public.usuarios
+           WHERE estado = 'ACTIVO' AND rol IN ('BARBER', 'OWNER')
+           ORDER BY CASE WHEN rol = 'BARBER' THEN 0 ELSE 1 END ASC, created_at ASC
+           LIMIT 1`
+        );
+        if (rows[0]?.id) {
+          userId = rows[0].id;
+        }
+      }
+
+      const returnTo = (req.query.returnTo as string) || '/negocio/horarios';
+      const statePayload = Buffer.from(
+        JSON.stringify({ userId, returnTo })
+      ).toString('base64url');
+
+      const authUrl = googleCalendarService.generateAuthUrl(statePayload);
+      res.redirect(authUrl);
+    } catch (error: any) {
+      console.error('❌ [AuthController.googleAuth] Error generando URL de Google OAuth:', error);
+      res.status(500).json({
+        success: false,
+        message: error?.message || 'Error al iniciar la autenticación con Google Calendar',
+      });
+    }
+  }
+
+  /**
+   * GET /auth/google/callback (también /api/auth/google/callback y /api/v1/auth/google/callback)
+   * Recibe el código de autorización (code) de Google, lo intercambia por tokens,
+   * almacena google_refresh_token y google_calendar_connected = TRUE en la tabla usuarios,
+   * y redirige de vuelta al panel administrativo.
+   */
+  static async googleCallback(req: Request, res: Response): Promise<void> {
+    const frontendBase = (process.env.APP_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    let returnTo = '/negocio/horarios';
+    let userId = '';
+
+    try {
+      const { code, state, error: oauthError } = req.query;
+
+      if (typeof state === 'string' && state.trim() !== '') {
+        try {
+          const parsed = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+          if (parsed?.userId) userId = String(parsed.userId);
+          if (parsed?.returnTo && String(parsed.returnTo).startsWith('/')) {
+            returnTo = String(parsed.returnTo);
+          }
+        } catch {
+          // Si state no es base64url JSON, asumir que podría ser directamente el userId
+          userId = state;
+        }
+      }
+
+      if (oauthError) {
+        const sep = returnTo.includes('?') ? '&' : '?';
+        res.redirect(`${frontendBase}${returnTo}${sep}google_error=${encodeURIComponent(String(oauthError))}`);
+        return;
+      }
+
+      if (!code || typeof code !== 'string') {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió el código de autorización (code) de Google OAuth.',
+        });
+        return;
+      }
+
+      const tokens = await googleCalendarService.exchangeCodeForTokens(code);
+      const refreshToken = tokens.refresh_token || tokens.access_token || null;
+
+      if (userId) {
+        await pool.query(
+          `UPDATE public.usuarios
+           SET google_refresh_token = COALESCE($1, google_refresh_token),
+               google_calendar_connected = TRUE,
+               updated_at = clock_timestamp()
+           WHERE id::text = $2::text`,
+          [refreshToken, userId]
+        );
+      } else {
+        // Fallback: si no vino userId en state, vincular al barbero/owner activo de la barbería principal
+        await pool.query(
+          `UPDATE public.usuarios
+           SET google_refresh_token = COALESCE($1, google_refresh_token),
+               google_calendar_connected = TRUE,
+               updated_at = clock_timestamp()
+           WHERE estado = 'ACTIVO' AND rol IN ('BARBER', 'OWNER')`,
+          [refreshToken]
+        );
+      }
+
+      const sep = returnTo.includes('?') ? '&' : '?';
+      res.redirect(`${frontendBase}${returnTo}${sep}google_connected=true`);
+    } catch (error: any) {
+      console.error('❌ [AuthController.googleCallback] Error en callback de Google OAuth:', error);
+      const sep = returnTo.includes('?') ? '&' : '?';
+      res.redirect(
+        `${frontendBase}${returnTo}${sep}google_error=${encodeURIComponent(
+          error?.message || 'Error al vincular Google Calendar'
+        )}`
+      );
     }
   }
 }

@@ -66,13 +66,25 @@ export class PublicController {
         WHERE tenant_id = $1
       `, [tenant.id]);
 
+      // 6. Consultar pausas y bloqueos activos de horario (cruzando public.pausas_bloqueos_horario con barber_id y citas BLOQUEO_MANUAL)
+      const { rows: pausasBloqueos } = await pool.query(`
+        SELECT p.id::text AS id, p.barber_id AS barbero_id, p.fecha::text AS fecha, p.hora_inicio::text AS hora_inicio, p.hora_fin::text AS hora_fin, COALESCE(to_jsonb(p)->>'motivo', 'Pausa / Bloqueo') AS motivo
+        FROM public.pausas_bloqueos_horario p
+        WHERE p.tenant_id = $1
+        UNION
+        SELECT c.id::text AS id, c.barbero_id, c.fecha::text AS fecha, c.hora_inicio::text AS hora_inicio, c.hora_fin::text AS hora_fin, COALESCE(c.notas, 'Pausa / Bloqueo') AS motivo
+        FROM public.citas c
+        WHERE c.tenant_id = $1 AND c.tipo_evento = 'BLOQUEO_MANUAL' AND c.estado NOT IN ('CANCELADA')
+      `, [tenant.id]);
+
       res.status(200).json({
         success: true,
         data: {
           tenant,
           servicios,
           barberos,
-          horarios
+          horarios,
+          pausas_bloqueos: pausasBloqueos
         }
       });
     } catch (error) {
@@ -136,7 +148,7 @@ export class PublicController {
       }
 
       const duracion = parseInt(String(duracion_minutos || 30), 10);
-      const jornada = horarios[0];
+      const jornadaPrincipal = horarios[0];
 
       // Convertir HH:MM a minutos desde medianoche
       const toMinutes = (timeStr: string) => {
@@ -150,23 +162,50 @@ export class PublicController {
         return `${h}:${m}`;
       };
 
-      const inicioJornadaMin = toMinutes(jornada.hora_inicio);
-      const finJornadaMin = toMinutes(jornada.hora_fin);
+      // 4. Consultar tanto citas existentes (incluyendo BLOQUEO_MANUAL) como registros en public.pausas_bloqueos_horario
+      const [{ rows: citasExistentes }, { rows: pausasTabla }] = await Promise.all([
+        pool.query(`
+          SELECT hora_inicio::text, hora_fin::text, COALESCE(tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento, notas
+          FROM citas
+          WHERE tenant_id = $1 
+            AND barbero_id = $2 
+            AND fecha = $3 
+            AND estado NOT IN ('CANCELADA')
+        `, [tenantId, barbero_id, fechaStr]),
+        pool.query(`
+          SELECT p.hora_inicio::text AS hora_inicio, p.hora_fin::text AS hora_fin, COALESCE(to_jsonb(p)->>'motivo', 'Pausa / Bloqueo') AS motivo
+          FROM public.pausas_bloqueos_horario p
+          WHERE p.tenant_id = $1
+            AND p.barber_id = $2
+            AND p.fecha = $3
+        `, [tenantId, barbero_id, fechaStr]),
+      ]);
 
-      // 4. Consultar citas existentes del barbero para ese día que no estén canceladas
-      const { rows: citasExistentes } = await pool.query(`
-        SELECT hora_inicio::text, hora_fin::text
-        FROM citas
-        WHERE tenant_id = $1 
-          AND barbero_id = $2 
-          AND fecha = $3 
-          AND estado NOT IN ('CANCELADA')
-      `, [tenantId, barbero_id, fechaStr]);
+      const rangosOcupadosYBloqueados = [
+        ...citasExistentes.map((c) => ({
+          inicio: toMinutes(c.hora_inicio),
+          fin: toMinutes(c.hora_fin),
+        })),
+        ...pausasTabla.map((p) => ({
+          inicio: toMinutes(p.hora_inicio),
+          fin: toMinutes(p.hora_fin),
+        })),
+      ];
 
-      const citasRangos = citasExistentes.map((c) => ({
-        inicio: toMinutes(c.hora_inicio),
-        fin: toMinutes(c.hora_fin)
-      }));
+      const bloqueosDelDia = [
+        ...pausasTabla.map((p) => ({
+          hora_inicio: p.hora_inicio.substring(0, 5),
+          hora_fin: p.hora_fin.substring(0, 5),
+          motivo: p.motivo || 'Pausa / Bloqueo',
+        })),
+        ...citasExistentes
+          .filter((c) => c.tipo_evento === 'BLOQUEO_MANUAL')
+          .map((c) => ({
+            hora_inicio: c.hora_inicio.substring(0, 5),
+            hora_fin: c.hora_fin.substring(0, 5),
+            motivo: c.notas || 'Pausa / Bloqueo',
+          })),
+      ];
 
       // 5. Validar hora actual si la fecha es hoy
       const now = new Date();
@@ -176,45 +215,53 @@ export class PublicController {
         now.getDate() === day;
       const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-      // 6. Generar bloques de tiempo discretos (intervalos de 30 mins)
-      const disponibles: string[] = [];
-      const step = 30; // Bloque base de búsqueda
+      // 6. Generar bloques de tiempo discretos (intervalos de 30 mins) recorriendo las jornadas del día y excluyendo pausas/bloqueos
+      const disponiblesSet = new Set<string>();
+      const step = 30;
 
-      for (let slotStart = inicioJornadaMin; slotStart + duracion <= finJornadaMin; slotStart += step) {
-        const slotEnd = slotStart + duracion;
+      for (const jornada of horarios) {
+        const inicioJornadaMin = toMinutes(jornada.hora_inicio);
+        const finJornadaMin = toMinutes(jornada.hora_fin);
 
-        // Si es hoy y el slot ya pasó, omitirlo
-        if (isToday && slotStart <= currentMinutes + 15) {
-          continue;
-        }
+        for (let slotStart = inicioJornadaMin; slotStart + duracion <= finJornadaMin; slotStart += step) {
+          const slotEnd = slotStart + duracion;
 
-        // Si existe pausa explícita configurada (pausa_inicio y pausa_fin), omitir
-        if (jornada.pausa_inicio && jornada.pausa_fin) {
-          const pIni = toMinutes(jornada.pausa_inicio);
-          const pFin = toMinutes(jornada.pausa_fin);
-          if (slotStart < pFin && slotEnd > pIni) {
+          // Si es hoy y el slot ya pasó, omitirlo
+          if (isToday && slotStart <= currentMinutes + 15) {
             continue;
           }
-        }
 
-        // Validar si solapa con alguna cita o bloqueo manual existente
-        // Solape ocurre cuando: slotStart < cita.fin && slotEnd > cita.inicio
-        const solapa = citasRangos.some(
-          (c) => slotStart < c.fin && slotEnd > c.inicio
-        );
+          // Si existe pausa explícita configurada en horarios_barbero (pausa_inicio y pausa_fin), omitir
+          if (jornada.pausa_inicio && jornada.pausa_fin) {
+            const pIni = toMinutes(jornada.pausa_inicio);
+            const pFin = toMinutes(jornada.pausa_fin);
+            if (slotStart < pFin && slotEnd > pIni) {
+              continue;
+            }
+          }
 
-        if (!solapa) {
-          disponibles.push(fromMinutes(slotStart));
+          // Validar si solapa con alguna cita o con pausas_bloqueos_horario
+          // Solape ocurre cuando: slotStart < rango.fin && slotEnd > rango.inicio
+          const solapa = rangosOcupadosYBloqueados.some(
+            (r) => slotStart < r.fin && slotEnd > r.inicio
+          );
+
+          if (!solapa) {
+            disponiblesSet.add(fromMinutes(slotStart));
+          }
         }
       }
+
+      const disponibles = Array.from(disponiblesSet).sort();
 
       res.status(200).json({
         success: true,
         data: {
           disponibles,
+          bloqueos: bloqueosDelDia,
           jornada: {
-            hora_inicio: jornada.hora_inicio,
-            hora_fin: jornada.hora_fin
+            hora_inicio: jornadaPrincipal.hora_inicio,
+            hora_fin: jornadaPrincipal.hora_fin
           }
         }
       });
@@ -315,20 +362,29 @@ export class PublicController {
       const hora_fin = `${finH}:${finM}:00`;
       const hora_inicio_formatted = hora_inicio.length === 5 ? `${hora_inicio}:00` : hora_inicio;
 
-      // 6. Verificar que no exista colisión de horarios con citas no canceladas
-      const { rows: solapes } = await pool.query(`
-        SELECT id FROM citas
-        WHERE tenant_id = $1 
-          AND barbero_id = $2 
-          AND fecha = $3 
-          AND estado NOT IN ('CANCELADA')
-          AND (hora_inicio < $4 AND hora_fin > $5)
-      `, [tenant.id, barbero_id, fecha, hora_fin, hora_inicio_formatted]);
+      // 6. Verificar que no exista colisión de horarios con citas no canceladas ni con pausas_bloqueos_horario
+      const [{ rows: solapesCitas }, { rows: solapesPausas }] = await Promise.all([
+        pool.query(`
+          SELECT id FROM citas
+          WHERE tenant_id = $1 
+            AND barbero_id = $2 
+            AND fecha = $3 
+            AND estado NOT IN ('CANCELADA')
+            AND (hora_inicio < $4 AND hora_fin > $5)
+        `, [tenant.id, barbero_id, fecha, hora_fin, hora_inicio_formatted]),
+        pool.query(`
+          SELECT p.id FROM public.pausas_bloqueos_horario p
+          WHERE p.tenant_id = $1
+            AND p.barber_id = $2
+            AND p.fecha = $3
+            AND (p.hora_inicio < $4 AND p.hora_fin > $5)
+        `, [tenant.id, barbero_id, fecha, hora_fin, hora_inicio_formatted]),
+      ]);
 
-      if (solapes.length > 0) {
+      if (solapesCitas.length > 0 || solapesPausas.length > 0) {
         res.status(409).json({
           success: false,
-          message: 'El horario seleccionado ya no se encuentra disponible. Por favor elige otro horario.'
+          message: 'El horario seleccionado ya no se encuentra disponible o tiene una pausa programada. Por favor elige otro horario.'
         });
         return;
       }
@@ -363,34 +419,21 @@ export class PublicController {
 
       const cita = nuevaCita[0];
 
-      // 8. Despacho explícito de correos 100% dinámicos (cliente_correo del formulario y barbero.correo de la BD)
+      // 8. Despacho de correo de confirmación únicamente al cliente.
+      // (Se desactivan los correos hacia el barbero para evitar saturación; el barbero gestiona sus citas en Google Calendar).
       try {
-        await Promise.all([
-          emailService.sendClienteConfirmacion({
-            clienteNombre: cita.cliente_nombre,
-            clienteCorreo: cita.cliente_correo,
-            negocioNombre: tenant.nombre_comercial,
-            servicioNombre: servicio.nombre,
-            barberoNombre: barbero.nombre_completo,
-            fecha: cita.fecha,
-            horaInicio: cita.hora_inicio.substring(0, 5),
-            tokenConfirmacion: cita.token_confirmacion,
-          }),
-          emailService.sendBarberoNotificacion({
-            barberoNombre: barbero.nombre_completo,
-            barberoCorreo: barbero.correo,
-            negocioNombre: tenant.nombre_comercial,
-            servicioNombre: servicio.nombre,
-            clienteNombre: cita.cliente_nombre,
-            clienteTelefono: cita.cliente_telefono,
-            clienteCorreo: cita.cliente_correo,
-            fecha: cita.fecha,
-            horaInicio: cita.hora_inicio.substring(0, 5),
-            notas: cita.notas
-          })
-        ]);
+        await emailService.sendClienteConfirmacion({
+          clienteNombre: cita.cliente_nombre,
+          clienteCorreo: cita.cliente_correo,
+          negocioNombre: tenant.nombre_comercial,
+          servicioNombre: servicio.nombre,
+          barberoNombre: barbero.nombre_completo,
+          fecha: cita.fecha,
+          horaInicio: cita.hora_inicio.substring(0, 5),
+          tokenConfirmacion: cita.token_confirmacion,
+        });
       } catch (emailErr: any) {
-        console.error('❌ [PublicController.reservarCita] Error al despachar correos SMTP:', emailErr?.message || emailErr);
+        console.error('❌ [PublicController.reservarCita] Error al despachar correo SMTP al cliente:', emailErr?.message || emailErr);
       }
 
       res.status(201).json({
@@ -429,13 +472,14 @@ export class PublicController {
         return;
       }
 
-      // 1. Buscar la cita por su token_confirmacion o token_cancelacion
+      // 1. Buscar la cita por su token_confirmacion o token_cancelacion incluyendo el google_refresh_token del barbero
       const { rows } = await pool.query(`
         SELECT 
           c.id, c.tenant_id, c.estado, c.fecha::text, c.hora_inicio::text, c.hora_fin::text,
           c.cliente_nombre, c.cliente_correo, c.cliente_telefono, c.notas, c.google_event_id,
           s.nombre AS servicio_nombre, s.precio_referencial::numeric AS precio_servicio,
           u.id AS barbero_id, u.nombre_completo AS barbero_nombre, u.correo AS barbero_correo,
+          u.google_refresh_token AS barbero_google_refresh_token,
           t.nombre_comercial AS negocio_nombre, t.direccion AS negocio_direccion, t.telefono AS negocio_telefono,
           t.slug_url
         FROM citas c
@@ -456,7 +500,7 @@ export class PublicController {
       const cita = rows[0];
       let googleSyncResult = null;
 
-      // 2. Si la cita estaba en PENDIENTE, cambiar a CONFIRMADA y sincronizar de inmediato con Google Calendar
+      // 2. Si la cita estaba en PENDIENTE, cambiar a CONFIRMADA y sincronizar automáticamente en el Google Calendar del barbero
       if (cita.estado === 'PENDIENTE' || !cita.google_event_id) {
         if (cita.estado === 'PENDIENTE') {
           await pool.query(
@@ -466,10 +510,12 @@ export class PublicController {
           cita.estado = 'CONFIRMADA';
         }
 
-        // Inserción 100% desatendida en Google Calendar API (calendar.events.insert)
+        // Inserción 100% desatendida en el calendario primario del barbero asignado usando su google_refresh_token
         try {
           googleSyncResult = await googleCalendarService.syncCita({
             citaId: cita.id,
+            barberoId: cita.barbero_id,
+            barberoRefreshToken: cita.barbero_google_refresh_token,
             negocioNombre: cita.negocio_nombre || 'BarberFlow',
             negocioDireccion: cita.negocio_direccion,
             servicioNombre: cita.servicio_nombre || 'Corte de Cabello',
@@ -487,28 +533,6 @@ export class PublicController {
           cita.google_event_id = googleSyncResult.googleEventId;
         } catch (gcalErr: any) {
           console.error('❌ [GoogleCalendar] Error durante calendar.events.insert:', gcalErr?.message || gcalErr);
-        }
-
-        // Correo informativo de solo lectura al barbero: "Nueva cita agendada automáticamente en tu calendario"
-        if (cita.barbero_correo) {
-          try {
-            await emailService.sendBarberoConfirmadaConGoogle({
-              barberoNombre: cita.barbero_nombre,
-              barberoCorreo: cita.barbero_correo,
-              negocioNombre: cita.negocio_nombre,
-              servicioNombre: cita.servicio_nombre,
-              clienteNombre: cita.cliente_nombre,
-              clienteTelefono: cita.cliente_telefono,
-              clienteCorreo: cita.cliente_correo,
-              fecha: cita.fecha,
-              horaInicio: cita.hora_inicio.substring(0, 5),
-              horaFin: cita.hora_fin.substring(0, 5),
-              notas: cita.notas,
-              googleEventId: cita.google_event_id,
-            });
-          } catch (mailErr: any) {
-            console.error('⚠️ [EmailConfirmada] Error al enviar correo informativo al barbero:', mailErr?.message || mailErr);
-          }
         }
       }
 

@@ -1,18 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { Servicio, CategoriaServicio } from '../types';
-import { 
-  Scissors, 
-  Plus, 
-  Edit3, 
-  Trash2, 
-  Clock, 
-  Sparkles, 
-  Search, 
+import { DataTable, DataTableColumn } from '../components/DataTable';
+import {
+  Scissors,
+  Plus,
+  Edit3,
+  Trash2,
+  Clock,
+  Sparkles,
   RefreshCw,
   CheckCircle2,
   AlertCircle,
-  Tag
+  Tag,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -22,7 +22,6 @@ export const ServiciosPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('TODAS');
   const navigate = useNavigate();
 
@@ -34,7 +33,7 @@ export const ServiciosPage: React.FC = () => {
         api.getServicios(),
         api.getCategoriasServicio(true).catch(() => ({ data: [] as CategoriaServicio[] })),
       ]);
-      setServicios(res.data);
+      setServicios(res.data || []);
       setCategoriasTenant(catRes.data || []);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al cargar el catálogo de servicios');
@@ -67,22 +66,101 @@ export const ServiciosPage: React.FC = () => {
     }
   };
 
-  const filteredServicios = servicios.filter((s) => {
-    const matchesSearch = s.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (s.descripcion || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCat = selectedCategory === 'TODAS' || (s.categoria || '').toUpperCase() === selectedCategory.toUpperCase();
-    return matchesSearch && matchesCat;
-  });
+  const filteredByCategory = useMemo(() => {
+    return servicios.filter(
+      (s) =>
+        selectedCategory === 'TODAS' ||
+        (s.categoria || '').toUpperCase() === selectedCategory.toUpperCase()
+    );
+  }, [servicios, selectedCategory]);
 
-  const categories = [
-    'TODAS',
-    ...Array.from(
-      new Set([
-        ...categoriasTenant.map((c) => c.nombre),
-        ...servicios.map((s) => s.categoria).filter((c): c is string => Boolean(c)),
-      ])
-    ),
-  ];
+  const categories = useMemo(
+    () => [
+      'TODAS',
+      ...Array.from(
+        new Set([
+          ...categoriasTenant.map((c) => c.nombre),
+          ...servicios.map((s) => s.categoria).filter((c): c is string => Boolean(c)),
+        ])
+      ),
+    ],
+    [categoriasTenant, servicios]
+  );
+
+  const columns = useMemo<DataTableColumn<Servicio>[]>(
+    () => [
+      {
+        key: 'servicio',
+        header: 'Servicio & Descripción',
+        width: '36%',
+        render: (s) => (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.94rem' }}>
+                {s.nombre}
+              </span>
+              {s.popular && (
+                <span style={styles.popularBadge}>
+                  <Sparkles size={11} /> Popular
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.2rem' }}>
+              {s.descripcion || 'Sin descripción detallada.'}
+            </div>
+          </div>
+        ),
+      },
+      {
+        key: 'categoria',
+        header: 'Categoría',
+        render: (s) => (
+          <span style={styles.cardCategoryBadge}>{s.categoria || 'Servicio'}</span>
+        ),
+      },
+      {
+        key: 'duracion',
+        header: 'Duración',
+        render: (s) => (
+          <div style={styles.metricItem}>
+            <Clock size={15} color="#64748b" />
+            <span>{s.duracion_minutos} min</span>
+          </div>
+        ),
+      },
+      {
+        key: 'precio',
+        header: 'Precio',
+        render: (s) => (
+          <span style={styles.priceTag}>{formatCurrency(Number(s.precio_referencial))}</span>
+        ),
+      },
+      {
+        key: 'acciones',
+        header: 'Acciones',
+        align: 'right',
+        render: (s) => (
+          <div style={{ display: 'inline-flex', gap: '0.45rem', justifyContent: 'flex-end' }}>
+            <button
+              onClick={() => navigate(`/servicios/${s.id}/editar`)}
+              style={styles.editBtn}
+              title="Editar servicio"
+            >
+              <Edit3 size={14} /> Editar
+            </button>
+            <button
+              onClick={() => handleDelete(s.id, s.nombre)}
+              style={styles.deleteBtn}
+              title="Eliminar servicio"
+            >
+              <Trash2 size={14} /> Eliminar
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [servicios]
+  );
 
   return (
     <div style={styles.container}>
@@ -99,7 +177,17 @@ export const ServiciosPage: React.FC = () => {
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             Refrescar
           </button>
-          <Link to="/servicios/categorias" style={{ ...styles.refreshBtn, textDecoration: 'none', color: '#1d4ed8', borderColor: '#bfdbfe', backgroundColor: '#eff6ff', fontWeight: 600 }}>
+          <Link
+            to="/servicios/categorias"
+            style={{
+              ...styles.refreshBtn,
+              textDecoration: 'none',
+              color: '#1d4ed8',
+              borderColor: '#bfdbfe',
+              backgroundColor: '#eff6ff',
+              fontWeight: 600,
+            }}
+          >
             <Tag size={16} />
             Categorías
           </Link>
@@ -124,104 +212,50 @@ export const ServiciosPage: React.FC = () => {
         </div>
       )}
 
-      {/* Filtros */}
-      <div style={styles.filterBar}>
-        <div style={styles.searchBox}>
-          <Search size={18} color="#94a3b8" />
-          <input 
-            type="text" 
-            placeholder="Buscar por nombre o descripción..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={styles.searchInput}
-          />
-        </div>
-        <div style={styles.categoryPills}>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              style={{
-                ...styles.pillBtn,
-                backgroundColor: selectedCategory === cat ? '#0f172a' : '#f1f5f9',
-                color: selectedCategory === cat ? '#ffffff' : '#475569',
-              }}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Grid de Servicios */}
-      {loading ? (
-        <div style={styles.loadingBox}>
-          <RefreshCw size={24} className="spinning" color="#2563eb" />
-          <p>Cargando catálogo de servicios...</p>
-        </div>
-      ) : filteredServicios.length > 0 ? (
-        <div style={styles.cardsGrid}>
-          {filteredServicios.map((s) => (
-            <div key={s.id} style={styles.serviceCard}>
-              <div style={styles.cardTop}>
-                <div style={styles.cardCategoryBadge}>
-                  {s.categoria || 'Servicio'}
-                </div>
-                {s.popular && (
-                  <span style={styles.popularBadge}>
-                    <Sparkles size={12} /> Popular
-                  </span>
-                )}
-              </div>
-
-              <h3 style={styles.cardTitle}>{s.nombre}</h3>
-              <p style={styles.cardDesc}>
-                {s.descripcion || 'Sin descripción detallada para este servicio.'}
-              </p>
-
-              <div style={styles.cardMetrics}>
-                <div style={styles.metricItem}>
-                  <Clock size={16} color="#64748b" />
-                  <span>{s.duracion_minutos} minutos</span>
-                </div>
-                <div style={styles.priceTag}>
-                  {formatCurrency(Number(s.precio_referencial))}
-                </div>
-              </div>
-
-              <div style={styles.cardActions}>
-                <button 
-                  onClick={() => navigate(`/servicios/${s.id}/editar`)}
-                  style={styles.editBtn}
-                  title="Editar servicio"
-                >
-                  <Edit3 size={15} /> Editar
-                </button>
-                <button 
-                  onClick={() => handleDelete(s.id, s.nombre)}
-                  style={styles.deleteBtn}
-                  title="Eliminar servicio"
-                >
-                  <Trash2 size={15} /> Eliminar
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={styles.emptyBox}>
-          <Scissors size={48} color="#94a3b8" />
-          <h4 style={{ margin: '0.75rem 0 0.25rem 0', color: '#1e293b' }}>
-            No se encontraron servicios
-          </h4>
-          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            Ajusta los filtros o haz clic en "Registrar Servicio" para agregar uno.
-          </p>
+      {/* Tabla de Servicios con Buscador, Filtro por Categoría y Paginación */}
+      <DataTable<Servicio>
+        title="Catálogo de Servicios"
+        subtitle={`${filteredByCategory.length} servicios listados`}
+        icon={<Scissors size={20} color="#2563eb" />}
+        iconBgColor="#eff6ff"
+        subHeaderBanner={
+          <div style={styles.categoryPills}>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                style={{
+                  ...styles.pillBtn,
+                  backgroundColor: selectedCategory === cat ? '#0f172a' : '#f1f5f9',
+                  color: selectedCategory === cat ? '#ffffff' : '#475569',
+                }}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        }
+        data={filteredByCategory}
+        columns={columns}
+        rowKey={(s) => s.id}
+        searchPlaceholder="Buscar por nombre, categoría o descripción..."
+        searchMatcher={(s, q) =>
+          [s.nombre, s.categoria, s.descripcion, s.precio_referencial, s.duracion_minutos]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        }
+        loading={loading}
+        emptyIcon={<Scissors size={40} color="#94a3b8" />}
+        emptyMessage="No se encontraron servicios registrados en el catálogo."
+        emptyAction={
           <Link to="/servicios/nuevo" style={styles.emptyCreateBtn}>
             <Plus size={16} /> Registrar Servicio
           </Link>
-        </div>
-      )}
+        }
+      />
     </div>
   );
 };
@@ -231,6 +265,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: '1.5rem',
+    width: '100%',
   },
   header: {
     display: 'flex',
@@ -281,15 +316,15 @@ const styles: Record<string, React.CSSProperties> = {
     textDecoration: 'none',
   },
   emptyCreateBtn: {
-    marginTop: '1rem',
+    marginTop: '0.85rem',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '0.4rem',
     backgroundColor: '#0f172a',
     color: '#ffffff',
-    padding: '0.6rem 1.25rem',
+    padding: '0.55rem 1.15rem',
     borderRadius: '8px',
-    fontSize: '0.85rem',
+    fontSize: '0.84rem',
     fontWeight: 600,
     textDecoration: 'none',
   },
@@ -315,36 +350,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     fontSize: '0.9rem',
   },
-  filterBar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '1rem',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#ffffff',
-    padding: '1rem 1.25rem',
-    borderRadius: '12px',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-  },
-  searchBox: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#f8fafc',
-    border: '1px solid #e2e8f0',
-    borderRadius: '8px',
-    padding: '0.45rem 0.85rem',
-    flex: '1',
-    minWidth: '260px',
-  },
-  searchInput: {
-    border: 'none',
-    background: 'transparent',
-    outline: 'none',
-    fontSize: '0.9rem',
-    width: '100%',
-    color: '#0f172a',
-  },
   categoryPills: {
     display: 'flex',
     gap: '0.5rem',
@@ -354,38 +359,19 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '0.4rem 0.85rem',
     borderRadius: '9999px',
     border: 'none',
-    fontSize: '0.8rem',
+    fontSize: '0.78rem',
     fontWeight: 600,
     cursor: 'pointer',
-  },
-  cardsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
-    gap: '1.25rem',
-  },
-  serviceCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '1.25rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    border: '1px solid #f1f5f9',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  cardTop: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '0.75rem',
   },
   cardCategoryBadge: {
     backgroundColor: '#f1f5f9',
     color: '#475569',
-    padding: '0.2rem 0.6rem',
+    padding: '0.22rem 0.6rem',
     borderRadius: '6px',
-    fontSize: '0.75rem',
-    fontWeight: 600,
+    fontSize: '0.74rem',
+    fontWeight: 700,
     textTransform: 'uppercase',
+    display: 'inline-block',
   },
   popularBadge: {
     display: 'inline-flex',
@@ -393,50 +379,25 @@ const styles: Record<string, React.CSSProperties> = {
     gap: '0.25rem',
     backgroundColor: '#fef3c7',
     color: '#b45309',
-    padding: '0.2rem 0.5rem',
+    padding: '0.18rem 0.5rem',
     borderRadius: '6px',
-    fontSize: '0.75rem',
+    fontSize: '0.72rem',
     fontWeight: 700,
-  },
-  cardTitle: {
-    fontSize: '1.15rem',
-    fontWeight: 700,
-    color: '#0f172a',
-    margin: '0 0 0.5rem 0',
-  },
-  cardDesc: {
-    fontSize: '0.85rem',
-    color: '#64748b',
-    margin: '0 0 1rem 0',
-    flex: '1',
-    lineHeight: 1.45,
-  },
-  cardMetrics: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: '0.75rem',
-    borderTop: '1px solid #f1f5f9',
-    marginBottom: '1rem',
   },
   metricItem: {
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
     gap: '0.35rem',
     fontSize: '0.85rem',
-    color: '#64748b',
+    color: '#475569',
+    fontWeight: 600,
   },
   priceTag: {
-    fontSize: '1.2rem',
+    fontSize: '0.95rem',
     fontWeight: 800,
     color: '#0f172a',
   },
-  cardActions: {
-    display: 'flex',
-    gap: '0.5rem',
-  },
   editBtn: {
-    flex: 1,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -444,9 +405,9 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#f8fafc',
     border: '1px solid #e2e8f0',
     color: '#334155',
-    padding: '0.45rem',
+    padding: '0.4rem 0.75rem',
     borderRadius: '6px',
-    fontSize: '0.8rem',
+    fontSize: '0.78rem',
     fontWeight: 600,
     cursor: 'pointer',
   },
@@ -458,26 +419,10 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#fff1f2',
     border: '1px solid #fecdd3',
     color: '#e11d48',
-    padding: '0.45rem 0.75rem',
+    padding: '0.4rem 0.75rem',
     borderRadius: '6px',
-    fontSize: '0.8rem',
+    fontSize: '0.78rem',
     fontWeight: 600,
     cursor: 'pointer',
-  },
-  loadingBox: {
-    textAlign: 'center',
-    padding: '3rem',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '0.75rem',
-    color: '#64748b',
-  },
-  emptyBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '3rem',
-    textAlign: 'center',
-    border: '1px solid #f1f5f9',
   },
 };

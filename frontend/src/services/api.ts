@@ -449,6 +449,17 @@ export const api = {
     return { data: json.data, message: json.message };
   },
 
+  async deleteHorario(id: string): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/horarios/${id}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al eliminar la jornada');
+    }
+    return { message: json.message };
+  },
+
   // ==========================================
   // AGENDA Y CITAS OPERATIVAS
   // ==========================================
@@ -648,6 +659,14 @@ export const api = {
     servicios: Servicio[];
     barberos: Usuario[];
     horarios: HorarioBarbero[];
+    pausas_bloqueos?: {
+      id?: string;
+      barbero_id: string;
+      fecha: string;
+      hora_inicio: string;
+      hora_fin: string;
+      motivo?: string;
+    }[];
   }> {
     const res = await fetch(`${API_BASE_URL}/public/${slug}`);
     const json = await res.json();
@@ -662,7 +681,11 @@ export const api = {
     barberoId: string,
     fecha: string,
     duracionMinutos?: number
-  ): Promise<{ disponibles: string[]; jornada?: { hora_inicio: string; hora_fin: string } }> {
+  ): Promise<{
+    disponibles: string[];
+    bloqueos?: { hora_inicio: string; hora_fin: string; motivo?: string }[];
+    jornada?: { hora_inicio: string; hora_fin: string };
+  }> {
     const query = new URLSearchParams({
       barbero_id: barberoId,
       fecha,

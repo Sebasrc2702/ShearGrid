@@ -45,14 +45,20 @@ export class SeguridadController {
       const nombre = req.body.nombre_completo || req.body.nombre;
       const email = req.body.correo || req.body.email;
       const password = req.body.contrasena || req.body.password;
-      const id_rol = req.body.id_rol ? parseInt(req.body.id_rol, 10) : undefined;
-      const rol = req.body.rol;
+      let id_rol = req.body.id_rol ? parseInt(req.body.id_rol, 10) : undefined;
+      let rol = req.body.rol;
       let tenant_id = req.body.tenant_id;
       const estado = req.body.estado || 'ACTIVO';
 
       if (!nombre || !email || !password) {
         res.status(400).json({ success: false, message: 'Nombre completo, correo y contraseña son obligatorios' });
         return;
+      }
+
+      // Bloquear asignación del rol SUPERADMIN desde interfaces de usuario
+      if (id_rol === 1 || String(rol || '').toUpperCase() === 'SUPERADMIN') {
+        id_rol = 3;
+        rol = 'BARBER';
       }
 
       // REGLA MULTI-TENANT: Si el creador no es SUPERADMIN, forzar obligatoriamente el tenant_id de su sesión

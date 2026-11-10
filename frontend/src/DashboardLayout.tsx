@@ -22,6 +22,9 @@ import { api } from './services/api';
 import { ModuloSistema } from './types';
 import { useAuth } from './context/AuthContext';
 
+const RAW_API = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api/v1';
+const BACKEND_ORIGIN = RAW_API.replace(/\/api(\/v1)?\/?$/, '');
+
 export interface DashboardLayoutProps {
   children?: React.ReactNode;
 }
@@ -81,6 +84,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const { 
     currentUser, 
     logout,
+    refreshUser,
     isProfileModalOpen, 
     setIsProfileModalOpen 
   } = useAuth();
@@ -88,6 +92,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const [welcomeToast, setWelcomeToast] = useState<string | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('google_connected') === 'true') {
+      setWelcomeToast('¡Tu cuenta fue vinculada con Google Calendar exitosamente!');
+      refreshUser();
+      window.history.replaceState({}, document.title, window.location.pathname);
+      const timer = setTimeout(() => setWelcomeToast(null), 5000);
+      return () => clearTimeout(timer);
+    }
     const toast = sessionStorage.getItem('sg_welcome_toast');
     if (toast) {
       setWelcomeToast(toast);
@@ -203,6 +215,15 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         .toUpperCase()
     : 'BF';
 
+  const displayRoleLabel = (() => {
+    const raw = (currentUser?.rol_nombre || currentUser?.rol || '').trim();
+    const upper = raw.toUpperCase();
+    if (upper === 'SUPERADMIN') return 'Administrador';
+    if (upper === 'OWNER') return 'OWNER';
+    if (upper === 'BARBER') return 'BARBER';
+    return raw || 'Usuario';
+  })();
+
   return (
     <div className="layout-container">
       {/* Barra lateral / Aside */}
@@ -313,7 +334,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
 
             <div style={styles.userInfoSidebar}>
               <div style={styles.userNameSidebar}>{currentUser?.nombre || 'Usuario'}</div>
-              <div style={styles.userRoleSidebar}>{currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}</div>
+              <div style={styles.userRoleSidebar}>{displayRoleLabel}</div>
             </div>
 
             <ChevronRight size={16} color="#94a3b8" />
@@ -371,7 +392,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 {currentUser?.nombre ? currentUser.nombre.split(' ')[0] : 'Usuario'}
               </span>
               <span style={styles.userBadge} className="user-header-badge">
-                {currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}
+                {displayRoleLabel}
               </span>
             </button>
 
@@ -428,7 +449,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 Opción Bloqueada por Permisos
               </h2>
               <p style={{ color: '#64748b', fontSize: '0.9rem', maxWidth: '440px', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-                Tu rol actual (<strong>{currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}</strong>) no cuenta con autorización para acceder a esta sección.
+                Tu rol actual (<strong>{displayRoleLabel}</strong>) no cuenta con autorización para acceder a esta sección.
               </p>
               <NavLink to="/dashboard" style={styles.returnBtn}>
                 Volver al Panel General
@@ -470,15 +491,15 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               </div>
               <div style={styles.infoRow}>
                 <span style={styles.infoLabel}>Rol Asignado:</span>
-                <span style={styles.roleTag}>{currentUser?.rol_nombre || currentUser?.rol || 'Usuario'}</span>
+                <span style={styles.roleTag}>{displayRoleLabel}</span>
               </div>
               <div style={styles.infoRow}>
-                <span style={styles.infoLabel}>Tenant ID:</span>
+                <span style={styles.infoLabel}>Barbería Asociada:</span>
                 <span style={{ fontSize: '0.8rem', color: '#64748b', wordBreak: 'break-all' }}>
-                  {currentUser?.tenant_id || 'Superadmin (Sin aislamiento de tenant)'}
+                  {currentUser?.tenant_id || 'Sucursal Principal'}
                 </span>
               </div>
-              <div style={styles.infoRow}>
+              <div style={{ ...styles.infoRow, borderBottom: 'none' }}>
                 <span style={styles.infoLabel}>Estado Cuenta:</span>
                 <span style={{ color: '#16a34a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                   <CheckCircle2 size={14} /> Cuenta Activa

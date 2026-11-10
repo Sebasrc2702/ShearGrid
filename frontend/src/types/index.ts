@@ -23,6 +23,7 @@ export interface Usuario {
   rol_nombre?: string;
   foto_url?: string | null;
   tenant_id?: string | null;
+  google_calendar_connected?: boolean;
   estado: string;
   created_at?: string;
   token?: string;

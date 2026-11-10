@@ -19,8 +19,13 @@ import {
   PauseCircle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export const AgendaPage: React.FC = () => {
+  const { currentUser } = useAuth();
+  const isBarberRole =
+    (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+
   const [citas, setCitas] = useState<Cita[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,20 +35,45 @@ export const AgendaPage: React.FC = () => {
   const [selectedFecha, setSelectedFecha] = useState<string>(() => {
     return new Date().toISOString().split('T')[0];
   });
-  const [selectedBarberoId, setSelectedBarberoId] = useState<string>('TODOS');
+  const [selectedBarberoId, setSelectedBarberoId] = useState<string>(() =>
+    isBarberRole && currentUser?.id ? String(currentUser.id) : 'TODOS'
+  );
   const [selectedEstado, setSelectedEstado] = useState<string>('TODOS');
+
+  useEffect(() => {
+    if (isBarberRole && currentUser?.id) {
+      setSelectedBarberoId(String(currentUser.id));
+    }
+  }, [isBarberRole, currentUser?.id]);
 
   const fetchData = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
       const [citasRes, negocioRes] = await Promise.all([
-        api.getCitas({ fecha: selectedFecha }),
+        api.getCitas({
+          fecha: selectedFecha,
+          ...(isBarberRole && currentUser?.id ? { barbero_id: String(currentUser.id) } : {}),
+        }),
         api.getNegocio().catch(() => ({ barberos: [] as Usuario[] })),
       ]);
 
-      setCitas(citasRes.data || []);
-      setBarberos(negocioRes.barberos || []);
+      const rawCitas = citasRes.data || [];
+      const citasVisibles =
+        isBarberRole && currentUser?.id
+          ? rawCitas.filter((c) => String(c.barbero_id) === String(currentUser.id))
+          : rawCitas;
+
+      const rawBarberos = (negocioRes.barberos || []).filter(
+        (b) => (b.rol || b.rol_nombre || '').toUpperCase() !== 'SUPERADMIN'
+      );
+      const barberosVisibles =
+        isBarberRole && currentUser?.id
+          ? rawBarberos.filter((b) => String(b.id) === String(currentUser.id))
+          : rawBarberos;
+
+      setCitas(citasVisibles);
+      setBarberos(barberosVisibles);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al cargar la agenda operativa');
     } finally {
@@ -165,32 +195,34 @@ export const AgendaPage: React.FC = () => {
             <Users size={15} color="#2563eb" /> Profesional:
           </span>
           <div style={styles.barberosTabsRow}>
-            <button
-              type="button"
-              onClick={() => setSelectedBarberoId('TODOS')}
-              style={{
-                ...styles.barberoTabPill,
-                backgroundColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#f1f5f9',
-                color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#334155',
-                borderColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#e2e8f0',
-                boxShadow:
-                  selectedBarberoId === 'TODOS'
-                    ? '0 2px 6px rgba(37, 99, 235, 0.25)'
-                    : 'none',
-              }}
-            >
-              <span>Todos los Barberos</span>
-              <span
+            {!isBarberRole && (
+              <button
+                type="button"
+                onClick={() => setSelectedBarberoId('TODOS')}
                 style={{
-                  ...styles.tabCountBadge,
-                  backgroundColor:
-                    selectedBarberoId === 'TODOS' ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
-                  color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#475569',
+                  ...styles.barberoTabPill,
+                  backgroundColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#f1f5f9',
+                  color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#334155',
+                  borderColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#e2e8f0',
+                  boxShadow:
+                    selectedBarberoId === 'TODOS'
+                      ? '0 2px 6px rgba(37, 99, 235, 0.25)'
+                      : 'none',
                 }}
               >
-                {citas.length}
-              </span>
-            </button>
+                <span>Todos los Barberos</span>
+                <span
+                  style={{
+                    ...styles.tabCountBadge,
+                    backgroundColor:
+                      selectedBarberoId === 'TODOS' ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
+                    color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#475569',
+                  }}
+                >
+                  {citas.length}
+                </span>
+              </button>
+            )}
 
             {barberosTabs.map((b) => {
               const isActive = String(selectedBarberoId) === String(b.id);

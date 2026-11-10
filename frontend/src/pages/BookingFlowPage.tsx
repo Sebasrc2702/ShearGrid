@@ -40,6 +40,9 @@ export const BookingFlowPage: React.FC = () => {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
+  const [pausasBloqueos, setPausasBloqueos] = useState<
+    { barbero_id: string; fecha: string; hora_inicio: string; hora_fin: string; motivo?: string }[]
+  >([]);
 
   // Bloque 1: Servicio seleccionado (con opción de cambiar en línea)
   const [selectedServicio, setSelectedServicio] = useState<Servicio | null>(
@@ -87,6 +90,7 @@ export const BookingFlowPage: React.FC = () => {
         const listaBarberos: Usuario[] = data.barberos || [];
         setServicios(listaServicios);
         setBarberos(listaBarberos);
+        setPausasBloqueos(data.pausas_bloqueos || []);
 
         // Fallback / Protección: si no hay servicios configurados, redirigir al catálogo
         if (listaServicios.length === 0) {
@@ -117,7 +121,7 @@ export const BookingFlowPage: React.FC = () => {
       });
   }, [slug]);
 
-  // 2. Consultar disponibilidad de horarios al cambiar barbero, fecha o servicio
+  // 2. Consultar disponibilidad de horarios al cambiar barbero, fecha, servicio o paso
   useEffect(() => {
     if (!slug || !selectedBarbero || !fecha) {
       setHorasDisponibles([]);
@@ -129,10 +133,37 @@ export const BookingFlowPage: React.FC = () => {
 
     const duracion = selectedServicio?.duracion_minutos || 30;
 
+    const toMinutes = (timeStr: string): number => {
+      const [hh, mm] = String(timeStr || '00:00')
+        .substring(0, 5)
+        .split(':')
+        .map(Number);
+      return (hh || 0) * 60 + (mm || 0);
+    };
+
     api
       .getPublicDisponibilidad(slug, String(selectedBarbero.id), fecha, duracion)
       .then((res) => {
-        const libres = res.disponibles || [];
+        const rawLibres = res.disponibles || [];
+        const bloqueosApi = res.bloqueos || [];
+        const bloqueosCache = pausasBloqueos.filter(
+          (b) =>
+            String(b.barbero_id) === String(selectedBarbero.id) &&
+            String(b.fecha).substring(0, 10) === String(fecha).substring(0, 10)
+        );
+        const todosBloqueos = [...bloqueosApi, ...bloqueosCache];
+
+        const libres = rawLibres.filter((slot) => {
+          const slotStart = toMinutes(slot);
+          const slotEnd = slotStart + duracion;
+          const solapaConBloqueo = todosBloqueos.some((b) => {
+            const bStart = toMinutes(b.hora_inicio);
+            const bEnd = toMinutes(b.hora_fin);
+            return slotStart < bEnd && slotEnd > bStart;
+          });
+          return !solapaConBloqueo;
+        });
+
         setHorasDisponibles(libres);
         if (libres.length > 0) {
           setSelectedHora(libres[0]);
@@ -145,7 +176,7 @@ export const BookingFlowPage: React.FC = () => {
       .finally(() => {
         setLoadingHoras(false);
       });
-  }, [slug, selectedBarbero, fecha, selectedServicio]);
+  }, [slug, selectedBarbero, fecha, selectedServicio, currentStep, pausasBloqueos]);
 
   const formatPrecioCOP = (precio: number | string) => {
     const formatted = new Intl.NumberFormat('es-CO', {

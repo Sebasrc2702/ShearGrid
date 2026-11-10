@@ -146,31 +146,52 @@ export class BarberoController {
         return `${h}:${m}`;
       };
 
-      // 5. Consultar eventos ocupados en la tabla 'citas' para esa fecha y barbero
-      // Incluye reservas de clientes (CITA_CLIENTE) y bloqueos manuales (BLOQUEO_MANUAL) no cancelados
-      const { rows: citasOcupadas } = await pool.query(`
-        SELECT 
-          id,
-          hora_inicio::text,
-          hora_fin::text,
-          COALESCE(tipo_evento, 'CITA_CLIENTE') AS tipo_evento,
-          estado,
-          cliente_nombre,
-          notas
-        FROM citas
-        WHERE barbero_id = $1
-          AND fecha = $2
-          AND estado NOT IN ('CANCELADA')
-        ORDER BY hora_inicio ASC
-      `, [barberoId, fechaStr]);
+      // 5. Consultar eventos ocupados en la tabla 'citas' y en 'pausas_bloqueos_horario' para esa fecha y barbero
+      const [{ rows: citasOcupadas }, { rows: pausasTabla }] = await Promise.all([
+        pool.query(`
+          SELECT 
+            id,
+            hora_inicio::text,
+            hora_fin::text,
+            COALESCE(tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento,
+            estado,
+            cliente_nombre,
+            notas
+          FROM citas
+          WHERE barbero_id = $1
+            AND fecha = $2
+            AND estado NOT IN ('CANCELADA')
+          ORDER BY hora_inicio ASC
+        `, [barberoId, fechaStr]),
+        pool.query(`
+          SELECT
+            p.id::text AS id,
+            p.hora_inicio::text AS hora_inicio,
+            p.hora_fin::text AS hora_fin,
+            COALESCE(to_jsonb(p)->>'motivo', 'Pausa / Bloqueo de horario') AS motivo
+          FROM public.pausas_bloqueos_horario p
+          WHERE p.barber_id = $1
+            AND p.fecha = $2
+          ORDER BY p.hora_inicio ASC
+        `, [barberoId, fechaStr]),
+      ]);
 
-      const ocupadosRangos = citasOcupadas.map((c) => ({
-        id: c.id,
-        inicio: toMinutes(c.hora_inicio),
-        fin: toMinutes(c.hora_fin),
-        tipo_evento: c.tipo_evento,
-        motivo: c.tipo_evento === 'BLOQUEO_MANUAL' ? (c.notas || 'Bloqueo Manual') : 'Cita Cliente'
-      }));
+      const ocupadosRangos = [
+        ...citasOcupadas.map((c) => ({
+          id: c.id,
+          inicio: toMinutes(c.hora_inicio),
+          fin: toMinutes(c.hora_fin),
+          tipo_evento: c.tipo_evento,
+          motivo: c.tipo_evento === 'BLOQUEO_MANUAL' ? (c.notas || 'Bloqueo Manual') : 'Cita Cliente'
+        })),
+        ...pausasTabla.map((p) => ({
+          id: p.id,
+          inicio: toMinutes(p.hora_inicio),
+          fin: toMinutes(p.hora_fin),
+          tipo_evento: 'BLOQUEO_MANUAL',
+          motivo: p.motivo || 'Pausa / Bloqueo de horario'
+        })),
+      ];
 
       // 6. Validar hora actual si la fecha es hoy
       const now = new Date();
@@ -300,6 +321,34 @@ export class BarberoController {
         RETURNING id, barbero_id, fecha::text, hora_inicio::text, hora_fin::text, 
                   estado, tipo_evento, notas, created_at
       `, [tenantId, barberoId, fecha, horaIniFormatted, horaFinFormatted, notas || 'Bloqueo Manual / Imprevisto']);
+
+      // Persistir también en la tabla dedicada public.pausas_bloqueos_horario (usando barber_id)
+      try {
+        await pool.query(
+          `INSERT INTO public.pausas_bloqueos_horario (
+             tenant_id, barber_id, fecha, hora_inicio, hora_fin, motivo
+           ) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            tenantId,
+            barberoId,
+            fecha,
+            horaIniFormatted,
+            horaFinFormatted,
+            notas || 'Bloqueo Manual / Imprevisto',
+          ]
+        );
+      } catch {
+        try {
+          await pool.query(
+            `INSERT INTO public.pausas_bloqueos_horario (
+               tenant_id, barber_id, fecha, hora_inicio, hora_fin
+             ) VALUES ($1, $2, $3, $4, $5)`,
+            [tenantId, barberoId, fecha, horaIniFormatted, horaFinFormatted]
+          );
+        } catch (err2) {
+          console.warn('⚠️ [BarberoController.createBloqueoManual] Aviso al insertar en pausas_bloqueos_horario:', err2);
+        }
+      }
 
       res.status(201).json({
         success: true,

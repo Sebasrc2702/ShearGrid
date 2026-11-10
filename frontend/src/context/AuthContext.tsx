@@ -115,7 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if ((res.data.estado || '').toLowerCase() !== 'activo') {
         return {
           success: false,
-          message: 'Esta cuenta ha sido desactivada. Comuníquese con el Superadministrador.',
+          message: 'Esta cuenta ha sido desactivada. Comuníquese con el administrador de la barbería.',
         };
       }
       setCurrentUser(res.data);
