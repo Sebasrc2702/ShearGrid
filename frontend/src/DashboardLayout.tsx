@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -19,11 +19,8 @@ import {
   LogOut
 } from 'lucide-react';
 import { api } from './services/api';
-import { ModuloSistema } from './types';
+import { ModuloSistema, OpcionSistema } from './types';
 import { useAuth } from './context/AuthContext';
-
-const RAW_API = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api/v1';
-const BACKEND_ORIGIN = RAW_API.replace(/\/api(\/v1)?\/?$/, '');
 
 export interface DashboardLayoutProps {
   children?: React.ReactNode;
@@ -190,21 +187,50 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   };
 
   const isSuperadmin = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'SUPERADMIN';
-  const allowedRoutes = modulos.flatMap((m) => m.opciones.map((o) => o.ruta));
+  const isBarber = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'BARBER';
+
+  // Menú dinámico y adaptado por rol
+  const modulosVisibles: ModuloSistema[] = useMemo(() => {
+    if (isBarber) {
+      return modulos
+        .filter((m: ModuloSistema) => m.codigo !== 'MOD_ADMIN' && m.codigo !== 'MOD_SERVICIOS')
+        .map((m: ModuloSistema) => {
+          if (m.codigo === 'MOD_NEGOCIO') {
+            return {
+              ...m,
+              nombre: 'Mi Disponibilidad',
+              opciones: m.opciones
+                .filter((o: OpcionSistema) => !o.ruta.includes('/perfil'))
+                .map((o: OpcionSistema) => {
+                  if (o.ruta.includes('/horarios')) {
+                    return { ...o, nombre: 'Mi Horario y Turnos' };
+                  }
+                  return o;
+                }),
+            };
+          }
+          return m;
+        });
+    }
+    return modulos;
+  }, [modulos, isBarber]);
+
+  const allowedRoutes = modulosVisibles.flatMap((m: ModuloSistema) => m.opciones.map((o: OpcionSistema) => o.ruta));
   
   const isCurrentRouteAllowed =
     isSuperadmin ||
     location.pathname === '/dashboard' ||
     location.pathname === '/' ||
-    allowedRoutes.some((r) => isRouteActive(r));
+    location.pathname === '/mi-horario' ||
+    allowedRoutes.some((r: string) => isRouteActive(r));
 
-  const activeOption = modulos
-    .flatMap((m) => m.opciones)
-    .find((o) => isRouteActive(o.ruta)) || modulos[0]?.opciones[0];
+  const activeOption = modulosVisibles
+    .flatMap((m: ModuloSistema) => m.opciones)
+    .find((o: OpcionSistema) => isRouteActive(o.ruta)) || modulosVisibles[0]?.opciones[0];
 
-  const activeModule = modulos.find((m) =>
-    m.opciones.some((o) => o.id === activeOption?.id)
-  ) || modulos[0];
+  const activeModule = modulosVisibles.find((m: ModuloSistema) =>
+    m.opciones.some((o: OpcionSistema) => o.id === activeOption?.id)
+  ) || modulosVisibles[0];
 
   const userInitials = currentUser?.nombre
     ? currentUser.nombre
@@ -274,7 +300,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         {/* Navegación Jerárquica por Módulos y Sub-opciones */}
         <nav style={styles.navContainer}>
           <div style={styles.modulesScroll}>
-            {modulos.map((modulo) => {
+            {modulosVisibles.map((modulo) => {
               const ModIcon = getModuloIcon(modulo.codigo);
               const isModuleActive = modulo.id === activeModule?.id;
 

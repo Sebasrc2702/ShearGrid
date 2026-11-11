@@ -10,6 +10,7 @@ import {
   AlertCircle,
   Loader2,
   Image as ImageIcon,
+  Search,
 } from 'lucide-react';
 
 const DEFAULT_BANNER_URL =
@@ -25,6 +26,7 @@ export const PublicBookingPage: React.FC = () => {
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [selectedCategoria, setSelectedCategoria] = useState<string>('TODOS');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
   useEffect(() => {
     if (!slug) return;
@@ -112,15 +114,20 @@ export const PublicBookingPage: React.FC = () => {
     ),
   ];
 
-  const serviciosFiltrados =
-    selectedCategoria === 'TODOS'
-      ? servicios
-      : servicios.filter((s) => s.categoria === selectedCategoria);
+  const serviciosFiltrados = servicios.filter((s) => {
+    const matchesCat = selectedCategoria === 'TODOS' || s.categoria === selectedCategoria;
+    const matchesSearch =
+      !searchQuery.trim() ||
+      s.nombre.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.descripcion && s.descripcion.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (s.categoria && s.categoria.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesCat && matchesSearch;
+  });
 
   return (
     <div style={styles.page}>
       {/* ==================================================== */}
-      {/* 1. CABECERA HERO LIMPIA Y SIN CONTENEDORES           */}
+      {/* 1. CABECERA HERO LIMPIA Y CON GRAN VISIBILIDAD       */}
       {/* ==================================================== */}
       <header
         style={{
@@ -128,7 +135,6 @@ export const PublicBookingPage: React.FC = () => {
           backgroundImage: `url("${bannerBg}")`,
         }}
       >
-        {/* Degradado orgánico que funde la imagen directamente con el fondo #090d16 */}
         <div style={styles.heroOverlay}>
           <div style={styles.heroContainer}>
             <div style={styles.brandIdentityRow}>
@@ -149,24 +155,27 @@ export const PublicBookingPage: React.FC = () => {
               </div>
 
               <div style={styles.brandTextCol}>
-                <h1 style={styles.barberiaTitle}>{tenant?.nombre_comercial}</h1>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <h1 style={styles.barberiaTitle}>{tenant?.nombre_comercial}</h1>
+                  <span style={styles.barberiaBadge}>Barbería</span>
+                </div>
 
                 <div style={styles.subtleMetaBar}>
                   {tenant?.direccion && (
                     <span style={styles.subtleMetaItem}>
-                      <MapPin size={15} color="#60a5fa" />
+                      <MapPin size={15} color="#93c5fd" />
                       <span>{tenant.direccion}</span>
                     </span>
                   )}
                   {tenant?.telefono && (
                     <a href={`tel:${tenant.telefono}`} style={styles.subtleMetaItem}>
-                      <Phone size={15} color="#34d399" />
+                      <Phone size={15} color="#86efac" />
                       <span>{tenant.telefono}</span>
                     </a>
                   )}
                   <span style={styles.subtleMetaItem}>
-                    <Clock size={15} color="#fbbf24" />
-                    <span>Atención continua con cita previa</span>
+                    <Clock size={15} color="#fde047" />
+                    <span>Abierto hoy &bull; Cita previa</span>
                   </span>
                 </div>
               </div>
@@ -176,40 +185,34 @@ export const PublicBookingPage: React.FC = () => {
       </header>
 
       {/* ==================================================== */}
-      {/* 2. CUERPO PRINCIPAL: SOBRE NOSOTROS + CATÁLOGO       */}
+      {/* 2. CUERPO PRINCIPAL                                  */}
       {/* ==================================================== */}
       <main style={styles.mainContainer}>
-        {/* SECCIÓN TIPOGRÁFICA LIMPIA Y ABIERTA SOBRE EL FONDO (SIN TARJETAS NI BORDES) */}
+        {/* PRESENTACIÓN TIPOGRÁFICA FLUIDA E INTEGRADA (SIN BORDES DE TARJETA) */}
         <section style={styles.openPresentationSection}>
           <div style={styles.openPresentationRow}>
-            {/* Presentación abierta */}
             <div style={styles.openAboutBlock}>
-              <span style={styles.openSectionBadge}>
-                Quiénes Somos &bull; Sobre Nosotros
-              </span>
-              <h2 style={styles.openAboutHeading}>
-                Sobre {tenant?.nombre_comercial}
-              </h2>
+              <span style={styles.openSectionBadge}>Expertos en Estilo &bull; BarberFlow</span>
+              <h2 style={styles.openAboutHeading}>Sobre {tenant?.nombre_comercial}</h2>
               <p style={styles.openAboutParagraph}>
                 {tenant?.descripcion && tenant.descripcion.trim().length > 0
                   ? tenant.descripcion
-                  : `Bienvenidos a ${tenant?.nombre_comercial || 'nuestra barbería'}. Expertos en cuidado masculino y estilo.`}
+                  : `Brindamos cortes de alta calidad y atención personalizada. ¡Tu estilo y confort son nuestra prioridad!`}
               </p>
             </div>
 
-            {/* Indicadores en texto plano sin caja */}
             <div style={styles.openMetricsList}>
               <div style={styles.openMetricItem}>
                 <span style={styles.checkIconEmerald}>✓</span>
                 <span>
-                  <strong style={{ color: '#f8fafc' }}>Reserva 100% Garantizada</strong>
+                  <strong style={{ color: '#0f172a' }}>Reserva 100% Confirmada</strong>
                 </span>
               </div>
               <div style={styles.openMetricItem}>
                 <span style={styles.checkIconBlue}>✓</span>
                 <span>
-                  <strong style={{ color: '#f8fafc' }}>
-                    {barberos.length} {barberos.length === 1 ? 'Barbero Disponible' : 'Barberos Disponibles'}
+                  <strong style={{ color: '#0f172a' }}>
+                    {barberos.length} {barberos.length === 1 ? 'Barbero Profesional' : 'Barberos Profesionales'}
                   </strong>
                 </span>
               </div>
@@ -217,117 +220,151 @@ export const PublicBookingPage: React.FC = () => {
           </div>
         </section>
 
-        {/* CABECERA Y FILTROS DEL CATÁLOGO DE SERVICIOS */}
-        <div style={styles.catalogHeaderRow}>
-          <div>
-            <h2 style={styles.sectionTitle}>Catálogo de Servicios</h2>
-            <p style={styles.sectionSubtitle}>
-              Elige el servicio que deseas realizarte y presiona <strong>"Reservar Cita"</strong> para continuar
-            </p>
+        {/* SECCIÓN DE CATÁLOGO GENERAL DE SERVICIOS */}
+        <section style={styles.catalogSection}>
+          <div style={styles.catalogHeaderCol}>
+            <h2 style={styles.sectionTitle}>Servicios</h2>
+
+            {/* BARRA DE BÚSQUEDA */}
+            <div style={styles.searchBarWrapper}>
+              <Search size={18} color="#94a3b8" style={styles.searchIcon} />
+              <input
+                type="text"
+                placeholder="Buscar servicios..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={styles.searchInput}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  style={styles.searchClearBtn}
+                >
+                  &times;
+                </button>
+              )}
+            </div>
+
+            {/* FILTRO DE CATEGORÍAS */}
+            {categoriasUnicas.length > 1 && (
+              <div style={styles.categoryFilterBar}>
+                {categoriasUnicas.map((cat) => {
+                  const active = selectedCategoria === cat;
+                  const count =
+                    cat === 'TODOS'
+                      ? servicios.length
+                      : servicios.filter((s) => s.categoria === cat).length;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategoria(cat)}
+                      style={{
+                        ...styles.categoryFilterBtn,
+                        ...(active ? styles.categoryFilterBtnActive : {}),
+                      }}
+                    >
+                      <span>{cat === 'TODOS' ? 'Todos los servicios' : cat}</span>
+                      <span
+                        style={{
+                          ...styles.categoryCountBadge,
+                          ...(active ? styles.categoryCountBadgeActive : {}),
+                        }}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {categoriasUnicas.length > 2 && (
-            <div style={styles.categoryFilterBar}>
-              {categoriasUnicas.map((cat) => {
-                const active = selectedCategoria === cat;
+          {/* GRILLA DE SERVICIOS */}
+          {serviciosFiltrados.length === 0 ? (
+            <div style={styles.emptyCatalogBox}>
+              <AlertCircle size={32} color="#94a3b8" style={{ marginBottom: 10 }} />
+              <p style={{ color: '#64748b', margin: 0, fontSize: 15, fontWeight: 500 }}>
+                {searchQuery
+                  ? `No se encontraron servicios que coincidan con "${searchQuery}".`
+                  : 'No hay servicios registrados en esta categoría actualmente.'}
+              </p>
+            </div>
+          ) : (
+            <div style={styles.catalogGrid}>
+              {serviciosFiltrados.map((srv) => {
+                const precioNum = (srv as any).precio ?? srv.precio_referencial;
                 return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategoria(cat)}
-                    style={{
-                      ...styles.categoryFilterBtn,
-                      ...(active ? styles.categoryFilterBtnActive : {}),
-                    }}
-                  >
-                    {cat === 'TODOS' ? 'Todos los servicios' : cat}
-                  </button>
+                  <article key={srv.id} style={styles.serviceCard}>
+                    <div style={styles.mediaWrapper}>
+                      {srv.imagen_url ? (
+                        <img
+                          src={srv.imagen_url}
+                          alt={srv.nombre}
+                          style={styles.serviceImage}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div style={styles.imageFallback}>
+                          <div style={styles.fallbackIconRing}>
+                            <ImageIcon size={24} color="#3b82f6" />
+                          </div>
+                          <span style={styles.fallbackCaption}>
+                            {srv.categoria || 'BarberFlow'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div style={styles.mediaTopBadges}>
+                        {srv.categoria && (
+                          <span style={styles.categoryPill}>{srv.categoria}</span>
+                        )}
+                        {srv.popular && (
+                          <span style={styles.popularPill}>Popular</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={styles.cardBody}>
+                      <div style={styles.cardHeaderInfo}>
+                        <h3 style={styles.serviceName}>{srv.nombre}</h3>
+                        <div style={styles.priceHighlight}>
+                          {formatPrecioCOP(precioNum)}
+                        </div>
+                      </div>
+
+                      <p style={styles.serviceDesc}>
+                        {srv.descripcion ||
+                          'Atención personalizada con técnicas modernas de barbería y acabado de primera calidad.'}
+                      </p>
+
+                      <div style={styles.metaPriceRow}>
+                        <div style={styles.durationBadge}>
+                          <Clock size={14} color="#2563eb" />
+                          <span>{srv.duracion_minutos} min</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleSelectServiceToBook(srv)}
+                          style={styles.btnBookService}
+                        >
+                          <CalendarPlus size={16} />
+                          <span>Reservar</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
                 );
               })}
             </div>
           )}
-        </div>
-
-        {/* GRILLA DEL CATÁLOGO DE SERVICIOS */}
-        {serviciosFiltrados.length === 0 ? (
-          <div style={styles.emptyCatalogBox}>
-            <AlertCircle size={32} color="#64748b" style={{ marginBottom: 10 }} />
-            <p style={{ color: '#94a3b8', margin: 0, fontSize: 15 }}>
-              No hay servicios registrados en esta categoría actualmente.
-            </p>
-          </div>
-        ) : (
-          <div style={styles.catalogGrid}>
-            {serviciosFiltrados.map((srv) => {
-              const precioNum = (srv as any).precio ?? srv.precio_referencial;
-              return (
-                <article key={srv.id} style={styles.serviceCard}>
-                  <div style={styles.mediaWrapper}>
-                    {srv.imagen_url ? (
-                      <img
-                        src={srv.imagen_url}
-                        alt={srv.nombre}
-                        style={styles.serviceImage}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div style={styles.imageFallback}>
-                        <div style={styles.fallbackIconRing}>
-                          <ImageIcon size={26} color="#60a5fa" />
-                        </div>
-                        <span style={styles.fallbackCaption}>
-                          {srv.categoria || 'Servicio Profesional'}
-                        </span>
-                      </div>
-                    )}
-
-                    <div style={styles.mediaTopBadges}>
-                      {srv.categoria && (
-                        <span style={styles.categoryPill}>{srv.categoria}</span>
-                      )}
-                      {srv.popular && (
-                        <span style={styles.popularPill}>★ Destacado</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div style={styles.cardBody}>
-                    <h3 style={styles.serviceName}>{srv.nombre}</h3>
-
-                    <p style={styles.serviceDesc}>
-                      {srv.descripcion ||
-                        'Atención personalizada con técnicas modernas de barbería y acabado de primera calidad.'}
-                    </p>
-
-                    <div style={styles.metaPriceRow}>
-                      <div style={styles.durationBadge}>
-                        <Clock size={14} color="#38bdf8" />
-                        <span>{srv.duracion_minutos} min</span>
-                      </div>
-
-                      <div style={styles.priceBadge}>
-                        {formatPrecioCOP(precioNum)}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSelectServiceToBook(srv)}
-                      style={styles.btnBookService}
-                    >
-                      <CalendarPlus size={18} />
-                      <span>Reservar Cita</span>
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+        </section>
       </main>
 
       {/* ==================================================== */}
-      {/* 3. FOOTER DINÁMICO CON BRANDING DEL TENANT           */}
+      {/* 3. FOOTER DINÁMICO                                   */}
       {/* ==================================================== */}
       <footer style={styles.footer}>
         <div style={styles.footerInner}>
@@ -346,11 +383,11 @@ export const PublicBookingPage: React.FC = () => {
               )}
             </div>
             <div>
-              <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: 15 }}>
+              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 15 }}>
                 {tenant?.nombre_comercial}
               </div>
               {tenant?.direccion && (
-                <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+                <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
                   {tenant.direccion} {tenant.telefono ? `• Tel: ${tenant.telefono}` : ''}
                 </div>
               )}
@@ -358,7 +395,7 @@ export const PublicBookingPage: React.FC = () => {
           </div>
 
           <div style={styles.footerCopy}>
-            &copy; {new Date().getFullYear()} <strong>{tenant?.nombre_comercial}</strong> &bull; Todos los derechos reservados
+            &copy; {new Date().getFullYear()} <strong>{tenant?.nombre_comercial}</strong> &bull; Sistema BarberFlow
           </div>
         </div>
       </footer>
@@ -368,12 +405,12 @@ export const PublicBookingPage: React.FC = () => {
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
     minHeight: '100vh',
     display: 'flex',
     flexDirection: 'column',
-    color: '#f8fafc',
-    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    color: '#0f172a',
+    fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   },
   loadingContainer: {
     minHeight: '100vh',
@@ -381,7 +418,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
     padding: 24,
   },
   errorFullContainer: {
@@ -389,21 +426,23 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
     padding: 24,
   },
   errorCard: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
     borderRadius: 16,
     padding: '40px 32px',
     maxWidth: 420,
     textAlign: 'center',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
   },
   heroBanner: {
     position: 'relative',
     width: '100%',
-    height: 'clamp(256px, 32vw, 320px)',
+    height: 'clamp(280px, 35vw, 360px)',
+    minHeight: 280,
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat',
@@ -414,7 +453,7 @@ const styles: Record<string, React.CSSProperties> = {
     width: '100%',
     height: '100%',
     background:
-      'linear-gradient(to top, #090d16 0%, rgba(9, 13, 22, 0.58) 52%, rgba(0, 0, 0, 0.12) 100%)',
+      'linear-gradient(to top, rgba(15, 23, 42, 0.82) 0%, rgba(15, 23, 42, 0.35) 50%, rgba(0, 0, 0, 0.1) 100%)',
     display: 'flex',
     alignItems: 'flex-end',
   },
@@ -422,7 +461,7 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: 1240,
     width: '100%',
     margin: '0 auto',
-    padding: '0 24px 28px',
+    padding: '0 24px 32px',
   },
   brandIdentityRow: {
     display: 'flex',
@@ -431,12 +470,12 @@ const styles: Record<string, React.CSSProperties> = {
     flexWrap: 'wrap',
   },
   logoWrapper: {
-    width: 84,
-    height: 84,
+    width: 88,
+    height: 88,
     borderRadius: '50%',
-    backgroundColor: '#0f172a',
-    border: '2px solid rgba(255, 255, 255, 0.35)',
-    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.65)',
+    backgroundColor: '#ffffff',
+    border: '3px solid #ffffff',
+    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -451,7 +490,7 @@ const styles: Record<string, React.CSSProperties> = {
   logoFallback: {
     width: '100%',
     height: '100%',
-    background: 'linear-gradient(135deg, #1d4ed8 0%, #0f172a 100%)',
+    background: 'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -475,7 +514,17 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#ffffff',
     margin: 0,
     letterSpacing: '-0.025em',
-    textShadow: '0 3px 14px rgba(0, 0, 0, 0.85)',
+    textShadow: '0 2px 10px rgba(0, 0, 0, 0.75)',
+  },
+  barberiaBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backdropFilter: 'blur(8px)',
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: 700,
+    padding: '4px 10px',
+    borderRadius: 999,
+    border: '1px solid rgba(255, 255, 255, 0.35)',
   },
   subtleMetaBar: {
     display: 'flex',
@@ -487,9 +536,9 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 7,
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: 500,
-    color: 'rgba(255, 255, 255, 0.92)',
+    color: '#ffffff',
     textDecoration: 'none',
     textShadow: '0 1px 6px rgba(0, 0, 0, 0.85)',
   },
@@ -497,26 +546,25 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: 1240,
     width: '100%',
     margin: '0 auto',
-    padding: '16px 24px 64px',
+    padding: '0 24px 64px',
     flex: 1,
   },
   openPresentationSection: {
     backgroundColor: 'transparent',
-    padding: '24px 0 28px',
-    marginBottom: 28,
-    borderBottom: '1px solid rgba(30, 41, 59, 0.75)',
+    padding: '32px 0 28px',
+    marginBottom: 24,
+    borderBottom: '1px solid #e2e8f0',
   },
   openPresentationRow: {
     display: 'flex',
     flexWrap: 'wrap',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 32,
+    gap: 24,
   },
   openAboutBlock: {
-    maxWidth: 680,
+    maxWidth: 720,
     flex: '1 1 340px',
-    backgroundColor: 'transparent',
   },
   openSectionBadge: {
     display: 'inline-block',
@@ -524,66 +572,94 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.06em',
-    color: '#60a5fa',
+    color: '#2563eb',
   },
   openAboutHeading: {
-    fontSize: 'clamp(1.25rem, 2.5vw, 1.5rem)',
+    fontSize: 'clamp(1.2rem, 2.2vw, 1.45rem)',
     fontWeight: 800,
-    color: '#ffffff',
-    margin: '6px 0 8px',
+    color: '#0f172a',
+    margin: '4px 0 8px',
     letterSpacing: '-0.015em',
   },
   openAboutParagraph: {
     margin: 0,
-    color: '#cbd5e1',
-    fontSize: 15,
-    lineHeight: 1.7,
+    color: '#475569',
+    fontSize: 14.5,
+    lineHeight: 1.6,
   },
   openMetricsList: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 12,
-    color: '#cbd5e1',
+    gap: 10,
     fontSize: 14,
-    paddingTop: 4,
-    backgroundColor: 'transparent',
   },
   openMetricItem: {
     display: 'flex',
     alignItems: 'center',
     gap: 10,
-    lineHeight: 1.5,
   },
   checkIconEmerald: {
-    color: '#34d399',
+    color: '#10b981',
     fontWeight: 800,
     fontSize: 15,
-    flexShrink: 0,
   },
   checkIconBlue: {
-    color: '#60a5fa',
+    color: '#2563eb',
     fontWeight: 800,
     fontSize: 15,
-    flexShrink: 0,
   },
-  catalogHeaderRow: {
+  catalogSection: {
     display: 'flex',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'column',
+    gap: 20,
+  },
+  catalogHeaderCol: {
+    display: 'flex',
+    flexDirection: 'column',
     gap: 16,
-    marginBottom: 24,
   },
   sectionTitle: {
-    fontSize: 'clamp(1.35rem, 3vw, 1.75rem)',
+    fontSize: 22,
     fontWeight: 800,
-    color: '#ffffff',
+    color: '#0f172a',
     margin: 0,
+    letterSpacing: '-0.015em',
   },
-  sectionSubtitle: {
+  searchBarWrapper: {
+    position: 'relative',
+    width: '100%',
+    maxWidth: 520,
+  },
+  searchIcon: {
+    position: 'absolute',
+    left: 14,
+    top: '50%',
+    transform: 'translateY(-50%)',
+    pointerEvents: 'none',
+  },
+  searchInput: {
+    width: '100%',
+    padding: '11px 40px 11px 42px',
+    borderRadius: 10,
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
     fontSize: 14,
+    color: '#0f172a',
+    outline: 'none',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+    boxSizing: 'border-box',
+  },
+  searchClearBtn: {
+    position: 'absolute',
+    right: 12,
+    top: '50%',
+    transform: 'translateY(-50%)',
+    background: 'none',
+    border: 'none',
+    fontSize: 18,
     color: '#94a3b8',
-    margin: '4px 0 0',
+    cursor: 'pointer',
+    padding: 0,
   },
   categoryFilterBar: {
     display: 'flex',
@@ -593,48 +669,64 @@ const styles: Record<string, React.CSSProperties> = {
     paddingBottom: 4,
   },
   categoryFilterBtn: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
-    color: '#94a3b8',
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
+    color: '#475569',
     borderRadius: 999,
-    padding: '8px 16px',
+    padding: '7px 14px',
     fontSize: 13,
     fontWeight: 600,
     cursor: 'pointer',
     whiteSpace: 'nowrap',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 8,
+    transition: 'all 0.15s ease',
   },
   categoryFilterBtnActive: {
     backgroundColor: '#2563eb',
-    borderColor: '#3b82f6',
+    borderColor: '#2563eb',
+    color: '#ffffff',
+  },
+  categoryCountBadge: {
+    fontSize: 11,
+    padding: '2px 6px',
+    borderRadius: 999,
+    backgroundColor: '#f1f5f9',
+    color: '#64748b',
+    fontWeight: 700,
+  },
+  categoryCountBadgeActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
     color: '#ffffff',
   },
   emptyCatalogBox: {
-    backgroundColor: '#0f172a',
-    border: '1px dashed #334155',
-    borderRadius: 16,
-    padding: '48px 24px',
+    backgroundColor: '#ffffff',
+    border: '1px dashed #cbd5e1',
+    borderRadius: 14,
+    padding: '44px 24px',
     textAlign: 'center',
   },
   catalogGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
-    gap: 22,
+    gap: 20,
   },
   serviceCard: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 18,
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 14,
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
-    transition: 'transform 0.2s ease, border-color 0.2s ease',
+    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
+    transition: 'transform 0.2s ease, box-shadow 0.2s ease',
   },
   mediaWrapper: {
     position: 'relative',
     width: '100%',
-    height: 175,
-    backgroundColor: '#131c31',
+    height: 165,
+    backgroundColor: '#f8fafc',
     overflow: 'hidden',
   },
   serviceImage: {
@@ -646,35 +738,34 @@ const styles: Record<string, React.CSSProperties> = {
   imageFallback: {
     width: '100%',
     height: '100%',
-    background: 'radial-gradient(circle at center, #1e293b 0%, #0f172a 100%)',
+    background: 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   fallbackIconRing: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: 'rgba(37, 99, 235, 0.14)',
-    border: '1px solid rgba(59, 130, 246, 0.35)',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
   },
   fallbackCaption: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#64748b',
     fontWeight: 600,
     textTransform: 'uppercase',
-    letterSpacing: '0.05em',
   },
   mediaTopBadges: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    right: 12,
+    top: 10,
+    left: 10,
+    right: 10,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -682,41 +773,53 @@ const styles: Record<string, React.CSSProperties> = {
     pointerEvents: 'none',
   },
   categoryPill: {
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    border: '1px solid rgba(148, 163, 184, 0.25)',
-    color: '#e2e8f0',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    border: '1px solid #e2e8f0',
+    color: '#0f172a',
     fontSize: 11,
     fontWeight: 600,
-    padding: '4px 10px',
+    padding: '3px 8px',
     borderRadius: 999,
-    backdropFilter: 'blur(6px)',
   },
   popularPill: {
-    backgroundColor: 'rgba(234, 179, 8, 0.9)',
-    color: '#090d16',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    color: '#2563eb',
     fontSize: 11,
-    fontWeight: 800,
-    padding: '4px 10px',
+    fontWeight: 700,
+    padding: '3px 8px',
     borderRadius: 999,
   },
   cardBody: {
-    padding: '20px',
+    padding: '16px',
     display: 'flex',
     flexDirection: 'column',
     flex: 1,
-    gap: 12,
+    gap: 10,
+  },
+  cardHeaderInfo: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   serviceName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 700,
-    color: '#ffffff',
+    color: '#0f172a',
     margin: 0,
     lineHeight: 1.3,
   },
+  priceHighlight: {
+    fontSize: 16,
+    fontWeight: 800,
+    color: '#0f172a',
+    whiteSpace: 'nowrap',
+  },
   serviceDesc: {
-    fontSize: 13.5,
-    color: '#94a3b8',
-    lineHeight: 1.55,
+    fontSize: 13,
+    color: '#64748b',
+    lineHeight: 1.5,
     margin: 0,
     flex: 1,
   },
@@ -724,59 +827,51 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
-    borderTop: '1px solid #1e293b',
+    paddingTop: 10,
+    borderTop: '1px solid #f1f5f9',
     gap: 10,
   },
   durationBadge: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 8,
-    padding: '6px 11px',
-    fontSize: 12.5,
+    gap: 5,
+    backgroundColor: '#f1f5f9',
+    border: '1px solid #e2e8f0',
+    borderRadius: 6,
+    padding: '4px 8px',
+    fontSize: 12,
     fontWeight: 600,
-    color: '#e2e8f0',
-  },
-  priceBadge: {
-    fontSize: 16,
-    fontWeight: 800,
-    color: '#34d399',
+    color: '#475569',
   },
   btnBookService: {
-    marginTop: 4,
-    width: '100%',
     backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
-    borderRadius: 12,
-    padding: '13px 18px',
-    fontSize: 14.5,
+    borderRadius: 8,
+    padding: '8px 14px',
+    fontSize: 13,
     fontWeight: 700,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)',
+    gap: 6,
     transition: 'background-color 0.15s ease',
   },
   btnSecondary: {
     display: 'inline-block',
-    backgroundColor: '#1e293b',
+    backgroundColor: '#2563eb',
     color: '#ffffff',
-    border: '1px solid #334155',
     borderRadius: 8,
     padding: '10px 20px',
     fontSize: 14,
     textDecoration: 'none',
+    fontWeight: 600,
   },
   footer: {
-    borderTop: '1px solid #1e293b',
-    backgroundColor: '#0b1120',
-    padding: '28px 24px',
+    borderTop: '1px solid #e2e8f0',
+    backgroundColor: '#ffffff',
+    padding: '24px',
+    marginTop: 'auto',
   },
   footerInner: {
     maxWidth: 1240,
@@ -793,11 +888,11 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 12,
   },
   footerLogoBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    border: '1px solid #e2e8f0',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -810,9 +905,9 @@ const styles: Record<string, React.CSSProperties> = {
     objectFit: 'cover',
   },
   footerLogoInitials: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: 800,
-    color: '#60a5fa',
+    color: '#2563eb',
   },
   footerCopy: {
     fontSize: 13,
