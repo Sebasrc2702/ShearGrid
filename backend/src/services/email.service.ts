@@ -122,6 +122,7 @@ class EmailService {
   /**
    * 1. Envía correo de confirmación preliminar al cliente.
    * Destinatario (to): Exactamente el string ingresado en cliente_correo en tiempo de ejecución.
+   * Estilo visual unificado: Paleta limpia clásica Azul y Blanco (#F8FAFC, #FFFFFF, #2563EB, #0F172A).
    */
   async sendClienteConfirmacion(options: EmailClienteOptions): Promise<void> {
     const appUrl = this.getAppUrl();
@@ -135,7 +136,7 @@ Has solicitado una cita en ${options.negocioNombre} con los siguientes detalles:
 - Servicio: ${options.servicioNombre}
 - Barbero: ${options.barberoNombre}
 - Fecha: ${options.fecha}
-- Hora: ${options.horaInicio}
+- Hora: ${options.horaInicio} hrs
 
 Estado: PENDIENTE DE CONFIRMACIÓN
 
@@ -146,59 +147,105 @@ ${confirmationUrl}
     `.trim();
 
     const htmlContent = `
-      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #1e293b;">
-        <div style="background: linear-gradient(135deg, #1e1b4b, #312e81); padding: 30px; text-align: center;">
-          <h1 style="margin: 0; color: #60a5fa; font-size: 26px; font-weight: 700;">${options.negocioNombre}</h1>
-          <p style="margin: 8px 0 0; color: #94a3b8; font-size: 15px;">Confirmación Preliminar de Reserva</p>
-        </div>
-        
-        <div style="padding: 32px 28px;">
-          <p style="font-size: 16px; color: #e2e8f0; margin-top: 0;">Hola <strong>${options.clienteNombre}</strong>,</p>
-          <p style="font-size: 14px; color: #94a3b8; line-height: 1.6;">
-            Hemos recibido tu solicitud de reserva. Para confirmar definitivamente tu turno con el barbero, haz clic en el botón de abajo:
-          </p>
-          
-          <div style="background: #1e293b; border-radius: 8px; padding: 20px; margin: 24px 0; border: 1px solid #334155;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Servicio:</td>
-                <td style="padding: 8px 0; color: #f8fafc; font-weight: 600; text-align: right;">${options.servicioNombre}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Barbero:</td>
-                <td style="padding: 8px 0; color: #f8fafc; font-weight: 600; text-align: right;">${options.barberoNombre}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Fecha:</td>
-                <td style="padding: 8px 0; color: #60a5fa; font-weight: 600; text-align: right;">${options.fecha}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Hora:</td>
-                <td style="padding: 8px 0; color: #60a5fa; font-weight: 600; text-align: right;">${options.horaInicio} hrs</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Estado:</td>
-                <td style="padding: 8px 0; color: #fbbf24; font-weight: 600; text-align: right;">PENDIENTE DE VALIDACIÓN</td>
-              </tr>
-            </table>
-          </div>
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Confirmación de Reserva</title>
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 40px 16px;">
+          <tr>
+            <td align="center">
+              <!-- CONTENEDOR PRINCIPAL: TARJETA BLANCA -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 580px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); overflow: hidden; text-align: left;">
+                
+                <!-- ENCABEZADO LIMPIO -->
+                <tr>
+                  <td style="padding: 36px 32px 24px; text-align: center; border-bottom: 1px solid #E2E8F0; background-color: #FFFFFF;">
+                    <div style="display: inline-block; padding: 4px 12px; background-color: #EFF6FF; border-radius: 9999px; margin-bottom: 12px;">
+                      <span style="font-size: 11px; font-weight: 700; color: #2563EB; letter-spacing: 0.05em; text-transform: uppercase;">BarberFlow &bull; Notificación Oficial</span>
+                    </div>
+                    <h1 style="margin: 0; color: #0F172A; font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.25;">
+                      ${options.negocioNombre}
+                    </h1>
+                    <p style="margin: 8px 0 0; color: #64748B; font-size: 14px; font-weight: 500;">
+                      Confirmación Preliminar de Reserva
+                    </p>
+                  </td>
+                </tr>
 
-          <div style="text-align: center; margin: 32px 0;">
-            <a href="${confirmationUrl}" style="background: #2563eb; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);">
-              Confirmar Mi Cita Ahora
-            </a>
-          </div>
+                <!-- CUERPO DEL CORREO -->
+                <tr>
+                  <td style="padding: 32px;">
+                    <p style="margin: 0 0 14px; font-size: 16px; color: #0F172A; font-weight: 600;">
+                      Hola ${options.clienteNombre},
+                    </p>
+                    <p style="margin: 0 0 24px; font-size: 14.5px; color: #475569; line-height: 1.6;">
+                      Hemos recibido tu solicitud de agendamiento. Para asegurar tu turno con el profesional y sincronizarlo de forma automática, confirma tu reserva a través del siguiente botón:
+                    </p>
 
-          <p style="font-size: 12px; color: #64748b; text-align: center; margin-bottom: 0;">
-            Si el botón no funciona, copia y pega este enlace en tu navegador:<br/>
-            <a href="${confirmationUrl}" style="color: #60a5fa; word-break: break-all;">${confirmationUrl}</a>
-          </p>
-        </div>
+                    <!-- CAJA DE DETALLES DE LA CITA -->
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; margin-bottom: 28px;">
+                      <tr>
+                        <td style="padding: 20px 24px;">
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 14px; border-collapse: collapse;">
+                            <tr>
+                              <td style="padding: 8px 0; color: #64748B; font-weight: 500; width: 38%;">Servicio:</td>
+                              <td style="padding: 8px 0; color: #0F172A; font-weight: 700; text-align: right;">${options.servicioNombre}</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; color: #64748B; font-weight: 500;">Barbero asignado:</td>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; color: #0F172A; font-weight: 700; text-align: right;">${options.barberoNombre}</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; color: #64748B; font-weight: 500;">Fecha de la cita:</td>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; color: #2563EB; font-weight: 700; text-align: right;">${options.fecha}</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; color: #64748B; font-weight: 500;">Hora programada:</td>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; color: #2563EB; font-weight: 700; text-align: right;">${options.horaInicio} hrs</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; color: #64748B; font-weight: 500;">Estado actual:</td>
+                              <td style="padding: 8px 0; border-top: 1px solid #F1F5F9; text-align: right;">
+                                <span style="display: inline-block; background-color: #FEF3C7; color: #B45309; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.03em;">
+                                  PENDIENTE DE CONFIRMACIÓN
+                                </span>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
 
-        <div style="background: #090d16; padding: 16px; text-align: center; font-size: 12px; color: #475569;">
-          &copy; ${new Date().getFullYear()} ${options.negocioNombre} &bull; BarberFlow Platform
-        </div>
-      </div>
+                    <!-- BOTÓN DE ACCIÓN PRINCIPAL -->
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td align="center" style="padding: 8px 0 16px;">
+                          <a href="${confirmationUrl}" target="_blank" style="background-color: #2563EB; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; padding: 14px 32px; border-radius: 8px; display: inline-block; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); text-align: center;">
+                            Confirmar Mi Cita Ahora
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- PIE DEL CORREO -->
+                <tr>
+                  <td style="padding: 20px 32px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: center; font-size: 12px; color: #64748B;">
+                    &copy; ${new Date().getFullYear()} <strong>${options.negocioNombre}</strong> &bull; Sistema de Gestión BarberFlow
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
     `;
 
     // Destinatario 100% dinámico: el correo exacto digitado por el cliente en el formulario (options.clienteCorreo)
@@ -216,6 +263,7 @@ ${confirmationUrl}
   /**
    * 2. Envía correo informativo al barbero seleccionado.
    * Destinatario (to): Exactamente la columna `correo` de la tabla `usuarios` para el `barbero_id` seleccionado.
+   * Paleta unificada: Azul y Blanco (#F8FAFC, #FFFFFF, #2563EB, #0F172A).
    */
   async sendBarberoNotificacion(options: EmailBarberoOptions): Promise<void> {
     const appUrl = this.getAppUrl();
@@ -237,61 +285,101 @@ Estado: PENDIENTE DE VALIDACIÓN DEL CLIENTE
     `.trim();
 
     const htmlContent = `
-      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #1e293b;">
-        <div style="background: linear-gradient(135deg, #1e1b4b, #4338ca); padding: 24px; text-align: center;">
-          <h2 style="margin: 0; color: #a5b4fc; font-size: 22px;">Nueva Solicitud de Cita</h2>
-          <p style="margin: 6px 0 0; color: #cbd5e1; font-size: 14px;">${options.negocioNombre}</p>
-        </div>
-        
-        <div style="padding: 28px;">
-          <p style="font-size: 15px; color: #e2e8f0; margin-top: 0;">Hola <strong>${options.barberoNombre}</strong>,</p>
-          <p style="font-size: 14px; color: #94a3b8; line-height: 1.6;">
-            El cliente <strong>${options.clienteNombre}</strong> ha solicitado una cita contigo y se encuentra en estado <strong style="color: #fbbf24;">PENDIENTE</strong> mientras confirma su correo.
-          </p>
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Nueva Solicitud de Cita</title>
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 40px 16px;">
+          <tr>
+            <td align="center">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 580px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); overflow: hidden; text-align: left;">
+                
+                <!-- HEADER -->
+                <tr>
+                  <td style="padding: 32px 32px 20px; text-align: center; border-bottom: 1px solid #E2E8F0;">
+                    <div style="display: inline-block; padding: 4px 12px; background-color: #EFF6FF; border-radius: 9999px; margin-bottom: 10px;">
+                      <span style="font-size: 11px; font-weight: 700; color: #2563EB; text-transform: uppercase;">Aviso de Agendamiento</span>
+                    </div>
+                    <h2 style="margin: 0; color: #0F172A; font-size: 22px; font-weight: 800;">Nueva Solicitud de Cita</h2>
+                    <p style="margin: 6px 0 0; color: #64748B; font-size: 14px;">${options.negocioNombre}</p>
+                  </td>
+                </tr>
 
-          <div style="background: #1e293b; border-radius: 8px; padding: 18px; margin: 20px 0; border: 1px solid #334155;">
-            <h4 style="margin: 0 0 12px 0; color: #38bdf8; font-size: 15px;">Datos del Cliente</h4>
-            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-              <tr>
-                <td style="padding: 6px 0; color: #94a3b8;">Nombre:</td>
-                <td style="padding: 6px 0; color: #f8fafc; font-weight: 600;">${options.clienteNombre}</td>
-              </tr>
-              <tr>
-                <td style="padding: 6px 0; color: #94a3b8;">Teléfono:</td>
-                <td style="padding: 6px 0; color: #f8fafc; font-weight: 600;">${options.clienteTelefono}</td>
-              </tr>
-              <tr>
-                <td style="padding: 6px 0; color: #94a3b8;">Correo:</td>
-                <td style="padding: 6px 0; color: #f8fafc; font-weight: 600;">${options.clienteCorreo}</td>
-              </tr>
-            </table>
+                <!-- CONTENIDO -->
+                <tr>
+                  <td style="padding: 28px 32px;">
+                    <p style="font-size: 15px; color: #0F172A; margin: 0 0 12px; font-weight: 600;">
+                      Hola ${options.barberoNombre},
+                    </p>
+                    <p style="font-size: 14px; color: #475569; line-height: 1.6; margin: 0 0 20px;">
+                      El cliente <strong>${options.clienteNombre}</strong> ha solicitado una cita contigo. Se encuentra en estado <span style="color: #B45309; font-weight: 700;">PENDIENTE</span> mientras confirma su correo electrónico.
+                    </p>
 
-            <h4 style="margin: 16px 0 12px 0; color: #38bdf8; font-size: 15px;">Detalles de la Cita</h4>
-            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-              <tr>
-                <td style="padding: 6px 0; color: #94a3b8;">Servicio:</td>
-                <td style="padding: 6px 0; color: #f8fafc; font-weight: 600;">${options.servicioNombre}</td>
-              </tr>
-              <tr>
-                <td style="padding: 6px 0; color: #94a3b8;">Fecha y Hora:</td>
-                <td style="padding: 6px 0; color: #38bdf8; font-weight: 600;">${options.fecha} a las ${options.horaInicio}</td>
-              </tr>
-              ${options.notas ? `
-              <tr>
-                <td style="padding: 6px 0; color: #94a3b8;">Notas:</td>
-                <td style="padding: 6px 0; color: #cbd5e1; font-style: italic;">${options.notas}</td>
-              </tr>
-              ` : ''}
-            </table>
-          </div>
+                    <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 18px 22px; margin-bottom: 24px;">
+                      <h4 style="margin: 0 0 12px 0; color: #2563EB; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.04em;">Datos del Cliente</h4>
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 13.5px; border-collapse: collapse;">
+                        <tr>
+                          <td style="padding: 6px 0; color: #64748B;">Nombre:</td>
+                          <td style="padding: 6px 0; color: #0F172A; font-weight: 700; text-align: right;">${options.clienteNombre}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Teléfono:</td>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #0F172A; font-weight: 700; text-align: right;">${options.clienteTelefono}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Correo:</td>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #0F172A; font-weight: 700; text-align: right;">${options.clienteCorreo}</td>
+                        </tr>
+                      </table>
 
-          <div style="text-align: center; margin: 24px 0 12px 0;">
-            <a href="${appUrl}/agenda" style="background: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
-              Revisar en mi Agenda
-            </a>
-          </div>
-        </div>
-      </div>
+                      <h4 style="margin: 16px 0 12px 0; color: #2563EB; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.04em;">Detalles del Turno</h4>
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 13.5px; border-collapse: collapse;">
+                        <tr>
+                          <td style="padding: 6px 0; color: #64748B;">Servicio:</td>
+                          <td style="padding: 6px 0; color: #0F172A; font-weight: 700; text-align: right;">${options.servicioNombre}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Fecha y Hora:</td>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #2563EB; font-weight: 700; text-align: right;">${options.fecha} a las ${options.horaInicio}</td>
+                        </tr>
+                        ${options.notas ? `
+                        <tr>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Notas:</td>
+                          <td style="padding: 6px 0; border-top: 1px solid #F1F5F9; color: #475569; font-style: italic; text-align: right;">${options.notas}</td>
+                        </tr>
+                        ` : ''}
+                      </table>
+                    </div>
+
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td align="center">
+                          <a href="${appUrl}/agenda" target="_blank" style="background-color: #2563EB; color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 28px; border-radius: 8px; display: inline-block;">
+                            Revisar en mi Agenda
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- FOOTER -->
+                <tr>
+                  <td style="padding: 18px 32px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: center; font-size: 12px; color: #64748B;">
+                    &copy; ${new Date().getFullYear()} ${options.negocioNombre} &bull; BarberFlow Platform
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
     `;
 
     // Destinatario 100% dinámico: la columna `correo` del barbero en la tabla `usuarios` (options.barberoCorreo)
@@ -309,6 +397,7 @@ Estado: PENDIENTE DE VALIDACIÓN DEL CLIENTE
   /**
    * 3. Correo Informativo de Solo Lectura para el Barbero tras la confirmación:
    * Notifica que la cita ya fue agendada automáticamente en su Google Calendar sin requerir acción manual.
+   * Paleta unificada: Limpio, Azul y Blanco (#F8FAFC, #FFFFFF, #2563EB, #0F172A).
    */
   async sendBarberoConfirmadaConGoogle(options: EmailConfirmadaGoogleOptions): Promise<void> {
     const subject = `Nueva cita agendada automáticamente en tu calendario - ${options.clienteNombre}`;
@@ -330,50 +419,86 @@ Este turno ya fue sincronizado de forma automática en tu Google Calendar. No ne
     `.trim();
 
     const htmlContent = `
-      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #1e293b;">
-        <div style="background: linear-gradient(135deg, #065f46, #047857); padding: 26px; text-align: center;">
-          <h2 style="margin: 0; color: #6ee7b7; font-size: 21px;">Nueva cita agendada automáticamente en tu calendario</h2>
-          <p style="margin: 6px 0 0; color: #d1fae5; font-size: 14px;">${options.negocioNombre}</p>
-        </div>
-        
-        <div style="padding: 28px;">
-          <p style="font-size: 15px; color: #e2e8f0; margin-top: 0;">Hola <strong>${options.barberoNombre}</strong>,</p>
-          <p style="font-size: 14px; color: #94a3b8; line-height: 1.6;">
-            El cliente ha confirmado su asistencia. La cita ha pasado a estado <strong style="color: #4ade80;">CONFIRMADA</strong> y ya fue sincronizada automáticamente en tu <strong>Google Calendar</strong>:
-          </p>
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Cita Sincronizada con Google Calendar</title>
+      </head>
+      <body style="margin: 0; padding: 0; background-color: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F8FAFC; padding: 40px 16px;">
+          <tr>
+            <td align="center">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 580px; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); overflow: hidden; text-align: left;">
+                
+                <!-- HEADER -->
+                <tr>
+                  <td style="padding: 32px 32px 20px; text-align: center; border-bottom: 1px solid #E2E8F0;">
+                    <div style="display: inline-block; padding: 4px 12px; background-color: #ECFDF5; border-radius: 9999px; margin-bottom: 10px;">
+                      <span style="font-size: 11px; font-weight: 700; color: #059669; text-transform: uppercase;">Sincronización Automática</span>
+                    </div>
+                    <h2 style="margin: 0; color: #0F172A; font-size: 21px; font-weight: 800;">Cita Agendada en tu Google Calendar</h2>
+                    <p style="margin: 6px 0 0; color: #64748B; font-size: 14px;">${options.negocioNombre}</p>
+                  </td>
+                </tr>
 
-          <div style="background: #1e293b; border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid #334155;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Servicio:</td>
-                <td style="padding: 8px 0; color: #f8fafc; font-weight: 600; text-align: right;">${options.servicioNombre}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Cliente:</td>
-                <td style="padding: 8px 0; color: #f8fafc; font-weight: 600; text-align: right;">${options.clienteNombre}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Teléfono:</td>
-                <td style="padding: 8px 0; color: #f8fafc; font-weight: 600; text-align: right;">${options.clienteTelefono || 'No registrado'}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Fecha y Hora:</td>
-                <td style="padding: 8px 0; color: #4ade80; font-weight: 600; text-align: right;">${options.fecha} (${options.horaInicio} - ${options.horaFin})</td>
-              </tr>
-              ${options.notas ? `
-              <tr>
-                <td style="padding: 8px 0; color: #94a3b8;">Notas:</td>
-                <td style="padding: 8px 0; color: #cbd5e1; text-align: right;">${options.notas}</td>
-              </tr>
-              ` : ''}
-            </table>
-          </div>
+                <!-- CUERPO -->
+                <tr>
+                  <td style="padding: 28px 32px;">
+                    <p style="font-size: 15px; color: #0F172A; margin: 0 0 12px; font-weight: 600;">
+                      Hola ${options.barberoNombre},
+                    </p>
+                    <p style="font-size: 14px; color: #475569; line-height: 1.6; margin: 0 0 20px;">
+                      El cliente ha confirmado su asistencia. La cita ha pasado a estado <strong style="color: #059669;">CONFIRMADA</strong> y ya fue sincronizada automáticamente en tu <strong>Google Calendar</strong>:
+                    </p>
 
-          <p style="font-size: 12.5px; color: #64748b; text-align: center; margin-bottom: 0;">
-            Notificación informativa automática &bull; No requiere acción manual de tu parte.
-          </p>
-        </div>
-      </div>
+                    <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 18px 22px; margin-bottom: 24px;">
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 14px; border-collapse: collapse;">
+                        <tr>
+                          <td style="padding: 7px 0; color: #64748B;">Servicio:</td>
+                          <td style="padding: 7px 0; color: #0F172A; font-weight: 700; text-align: right;">${options.servicioNombre}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Cliente:</td>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #0F172A; font-weight: 700; text-align: right;">${options.clienteNombre}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Teléfono:</td>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #0F172A; font-weight: 700; text-align: right;">${options.clienteTelefono || 'No registrado'}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Fecha y Horario:</td>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #2563EB; font-weight: 700; text-align: right;">${options.fecha} (${options.horaInicio} - ${options.horaFin})</td>
+                        </tr>
+                        ${options.notas ? `
+                        <tr>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #64748B;">Notas:</td>
+                          <td style="padding: 7px 0; border-top: 1px solid #F1F5F9; color: #475569; text-align: right;">${options.notas}</td>
+                        </tr>
+                        ` : ''}
+                      </table>
+                    </div>
+
+                    <p style="font-size: 13px; color: #64748B; text-align: center; margin: 0; background-color: #F1F5F9; padding: 10px; border-radius: 6px;">
+                      ℹ️ Notificación informativa automática &bull; No requiere ninguna acción adicional de tu parte.
+                    </p>
+                  </td>
+                </tr>
+
+                <!-- FOOTER -->
+                <tr>
+                  <td style="padding: 18px 32px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: center; font-size: 12px; color: #64748B;">
+                    &copy; ${new Date().getFullYear()} ${options.negocioNombre} &bull; BarberFlow Platform
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
     `;
 
     await this.dispatchDynamicMail(

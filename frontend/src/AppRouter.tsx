@@ -74,7 +74,8 @@ export const AppRouter: React.FC = () => {
           <Route path="agenda/nueva" element={<CitaFormPage />} />
           <Route path="dashboard/agenda" element={<Navigate to="/agenda" replace />} />
           
-          {/* Módulo 4: Configuración de Barbería (OWNER / BARBER) */}
+          {/* Módulo 4: Configuración de Barbería y Disponibilidad Personal */}
+          <Route path="mi-horario" element={<HorariosPage />} />
           <Route path="negocio" element={<Navigate to="/negocio/perfil" replace />} />
           <Route path="negocio/perfil" element={<NegocioPage />} />
           <Route path="negocio/horarios" element={<HorariosPage />} />

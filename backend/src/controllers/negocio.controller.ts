@@ -202,8 +202,16 @@ export class NegocioController {
         return;
       }
 
-      const { usuario_id, dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin } = req.body;
-      if (!usuario_id || dia_semana === undefined || !hora_inicio || !hora_fin) {
+      const userRole = (req.user?.rol || '').toUpperCase();
+      let targetUsuarioId = req.body.usuario_id;
+
+      // Si es un barbero, aislar estrictamente para que solo configure su propio horario
+      if (userRole === 'BARBER') {
+        targetUsuarioId = String(req.user?.sub);
+      }
+
+      const { dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin } = req.body;
+      if (!targetUsuarioId || dia_semana === undefined || !hora_inicio || !hora_fin) {
         res.status(400).json({
           success: false,
           message: 'Todos los campos de horario son requeridos',
@@ -212,7 +220,7 @@ export class NegocioController {
       }
 
       const horario = await NegocioModel.saveHorario(tenantId, {
-        usuario_id,
+        usuario_id: targetUsuarioId,
         dia_semana: parseInt(dia_semana, 10),
         hora_inicio,
         hora_fin,
@@ -225,11 +233,11 @@ export class NegocioController {
         message: 'Horario guardado correctamente',
         data: horario,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [NegocioController.saveHorario] Error:', error);
       res.status(500).json({
         success: false,
-        message: 'Error al guardar horario de barbero',
+        message: error.message || 'Error al guardar horario de barbero',
       });
     }
   }
@@ -238,12 +246,29 @@ export class NegocioController {
     try {
       const tenantId = await resolveTenantId(req);
       const { id } = req.params;
+      const userRole = (req.user?.rol || '').toUpperCase();
+
       if (!tenantId || !id) {
         res.status(400).json({
           success: false,
           message: 'Se requiere barbería e identificador de jornada válidos.',
         });
         return;
+      }
+
+      // Si es rol BARBER, validar que el horario le pertenezca a él antes de eliminar
+      if (userRole === 'BARBER') {
+        const { rows: hCheck } = await pool.query(
+          'SELECT id FROM horarios_barbero WHERE id = $1 AND usuario_id = $2 AND tenant_id = $3',
+          [id, req.user?.sub, tenantId]
+        );
+        if (hCheck.length === 0) {
+          res.status(403).json({
+            success: false,
+            message: 'No tienes autorización para eliminar horarios de otros profesionales.',
+          });
+          return;
+        }
       }
 
       const deleted = await NegocioModel.deleteHorario(tenantId, id);

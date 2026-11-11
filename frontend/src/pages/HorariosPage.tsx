@@ -1,25 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
-import { HorarioBarbero, Usuario } from '../types';
+import { HorarioBarbero, Usuario, Cita } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
 import {
   Clock,
-  Calendar,
   Users,
   Plus,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
   Trash2,
-  X,
-  ExternalLink,
+  PauseCircle,
+  Info,
 } from 'lucide-react';
-
-const RAW_API = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api/v1';
-const BACKEND_ORIGIN = RAW_API.replace(/\/api(\/v1)?\/?$/, '');
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
@@ -34,6 +30,8 @@ interface ScheduleBlockSummary {
 interface BarberoScheduleRow {
   usuario_id: string;
   barbero_nombre: string;
+  barbero_correo?: string;
+  google_calendar_connected?: boolean;
   totalDias: number;
   primaryBlocks: ScheduleBlockSummary[];
   exceptionBlocks: ScheduleBlockSummary[];
@@ -41,12 +39,6 @@ interface BarberoScheduleRow {
   searchText: string;
 }
 
-/**
- * Formatea una lista ordenada de números de día (1..7) en texto legible:
- * Ej: [1,2,3,4,5,6] -> "Lunes a Sábado"
- * Ej: [1,2,3,4,5] -> "Lunes a Viernes"
- * Ej: [1,3,5] -> "Lunes, Miércoles y Viernes"
- */
 function formatDaysGroup(days: number[]): string {
   const uniqueSorted = Array.from(new Set(days)).sort((a, b) => a - b);
   if (uniqueSorted.length === 0) return '';
@@ -85,14 +77,22 @@ function formatDaysGroup(days: number[]): string {
 
 export const HorariosPage: React.FC = () => {
   const { currentUser, refreshUser } = useAuth();
+  const isBarberRole =
+    (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+
+  // Pestaña activa para el rol de barbero
+  const [activeTab, setActiveTab] = useState<'jornada' | 'bloqueos'>('jornada');
+
   const [horarios, setHorarios] = useState<HorarioBarbero[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
+  const [bloqueos, setBloqueos] = useState<Cita[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [isJornadaModalOpen, setIsJornadaModalOpen] = useState(false);
+  const [isBloqueoModalOpen, setIsBloqueoModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
     usuario_id: '',
@@ -101,11 +101,25 @@ export const HorariosPage: React.FC = () => {
     hora_fin: '19:00',
   });
 
+  const [bloqueoData, setBloqueoData] = useState({
+    fecha: new Date().toISOString().split('T')[0],
+    hora_inicio: '13:00',
+    hora_fin: '14:00',
+    notas: 'Pausa personal / Almuerzo',
+  });
+
   const fetchData = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const resNegocio = await api.getNegocio();
+      const [resNegocio, resCitas] = await Promise.all([
+        api.getNegocio(),
+        isBarberRole && currentUser?.id
+          ? api
+              .getCitas({ barbero_id: String(currentUser.id) })
+              .catch(() => ({ data: [] as Cita[] }))
+          : Promise.resolve({ data: [] as Cita[] }),
+      ]);
 
       setHorarios(resNegocio.horarios || []);
       const barberosFiltrados = (resNegocio.barberos || []).filter(
@@ -113,11 +127,23 @@ export const HorariosPage: React.FC = () => {
       );
       setBarberos(barberosFiltrados);
 
+      // Bloqueos personales del barbero
+      if (isBarberRole) {
+        const bList = (resCitas.data || []).filter(
+          (c) =>
+            c.tipo_evento === 'BLOQUEO_MANUAL' &&
+            (c.estado || '').toUpperCase() !== 'CANCELADA'
+        );
+        setBloqueos(bList);
+      }
+
       if (barberosFiltrados.length > 0) {
-        const defaultBarberoId = String(barberosFiltrados[0].id);
+        const defaultBarberoId = isBarberRole
+          ? String(currentUser?.id)
+          : String(barberosFiltrados[0].id);
         setFormData((prev) => ({
           ...prev,
-          usuario_id: prev.usuario_id || defaultBarberoId,
+          usuario_id: isBarberRole ? String(currentUser?.id) : prev.usuario_id || defaultBarberoId,
         }));
       }
     } catch (err: any) {
@@ -144,27 +170,21 @@ export const HorariosPage: React.FC = () => {
     fetchData();
   }, []);
 
-  const handleConnectGoogleCalendar = (targetUserId?: string | number) => {
-    const uid = targetUserId || currentUser?.id || '';
-    const returnTo = '/negocio/horarios';
-    window.location.href = `${BACKEND_ORIGIN}/auth/google?userId=${encodeURIComponent(
-      String(uid)
-    )}&returnTo=${encodeURIComponent(returnTo)}`;
-  };
-
   const handleSaveHorario = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSubmitting(true);
     try {
+      const targetUserId = isBarberRole ? String(currentUser?.id) : formData.usuario_id;
       await api.saveHorario({
         ...formData,
+        usuario_id: targetUserId,
         dia_semana: Number(formData.dia_semana),
         hora_inicio:
           formData.hora_inicio.length === 5 ? `${formData.hora_inicio}:00` : formData.hora_inicio,
         hora_fin: formData.hora_fin.length === 5 ? `${formData.hora_fin}:00` : formData.hora_fin,
       });
-      setSuccessMsg('Jornada semanal guardada exitosamente.');
+      setSuccessMsg('Jornada guardada exitosamente.');
       setIsJornadaModalOpen(false);
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
@@ -179,7 +199,7 @@ export const HorariosPage: React.FC = () => {
     const diaNombre = DIAS[(h.dia_semana - 1) % 7] || `Día ${h.dia_semana}`;
     if (
       !window.confirm(
-        `¿Deseas eliminar la jornada del día ${diaNombre} (${h.hora_inicio?.slice(0, 5)} - ${h.hora_fin?.slice(0, 5)}) para ${h.barbero_nombre || 'este barbero'}?`
+        `¿Deseas eliminar la jornada del día ${diaNombre} (${h.hora_inicio?.slice(0, 5)} - ${h.hora_fin?.slice(0, 5)})?`
       )
     )
       return;
@@ -193,24 +213,53 @@ export const HorariosPage: React.FC = () => {
     }
   };
 
-  const handleDeleteAllBarberoHorarios = async (row: BarberoScheduleRow) => {
-    if (
-      !window.confirm(
-        `¿Deseas eliminar las ${row.allItems.length} jornadas semanales configuradas para ${row.barbero_nombre}?`
-      )
-    )
-      return;
+  const handleSaveBloqueo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSubmitting(true);
     try {
-      await Promise.all(row.allItems.map((item) => api.deleteHorario(String(item.id))));
-      setSuccessMsg(`Se eliminaron todas las jornadas de ${row.barbero_nombre}.`);
+      const barberoId = String(currentUser?.id);
+      await api.createBloqueoManual(barberoId, {
+        fecha: bloqueoData.fecha,
+        hora_inicio: bloqueoData.hora_inicio,
+        hora_fin: bloqueoData.hora_fin,
+        notas: bloqueoData.notas || 'Pausa / Bloqueo puntual',
+      });
+      setSuccessMsg('Pausa o bloqueo puntual registrado exitosamente.');
+      setIsBloqueoModalOpen(false);
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al eliminar las jornadas del barbero');
+      setErrorMsg(err.message || 'Error al registrar la excepción');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  // Consolidación de horarios agrupados por profesional (incluyendo todos los barberos activos de la sucursal)
+  const handleDeleteBloqueo = async (id: string, fecha: string) => {
+    if (!window.confirm(`¿Deseas desbloquear la pausa o excepción del día ${fecha}?`)) return;
+    try {
+      await api.deleteCita(id);
+      setSuccessMsg(`Excepción del ${fecha} eliminada correctamente.`);
+      setTimeout(() => setSuccessMsg(null), 3500);
+      fetchData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al eliminar la excepción');
+    }
+  };
+
+  // Horarios propios del barbero agrupados por día de la semana (1 a 7)
+  const misHorariosPorDia = useMemo(() => {
+    const map = new Map<number, HorarioBarbero>();
+    for (const h of horarios) {
+      if (!isBarberRole || String(h.usuario_id) === String(currentUser?.id)) {
+        map.set(Number(h.dia_semana), h);
+      }
+    }
+    return map;
+  }, [horarios, isBarberRole, currentUser?.id]);
+
+  // Consolidación de horarios para administradores
   const consolidatedHorarios = useMemo<BarberoScheduleRow[]>(() => {
     const byBarber = new Map<
       string,
@@ -324,13 +373,13 @@ export const HorariosPage: React.FC = () => {
     return rows.sort((a, b) => a.barbero_nombre.localeCompare(b.barbero_nombre));
   }, [horarios, barberos]);
 
-  // Columnas de la tabla consolidada por profesional (con botón individual de Google Calendar por barbero)
+  // Columnas para vista de Administrador
   const jornadasColumns = useMemo<DataTableColumn<BarberoScheduleRow>[]>(
     () => [
       {
         key: 'barbero',
         header: 'Profesional',
-        width: '20%',
+        width: '24%',
         render: (row) => (
           <div>
             <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.94rem' }}>
@@ -350,7 +399,7 @@ export const HorariosPage: React.FC = () => {
       {
         key: 'jornada_consolidada',
         header: 'Jornada Semanal Consolidada & Excepciones',
-        width: '34%',
+        width: '38%',
         render: (row) => (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
             {row.primaryBlocks.length === 0 ? (
@@ -358,59 +407,23 @@ export const HorariosPage: React.FC = () => {
                 Sin jornada asignada aún
               </span>
             ) : (
-              row.primaryBlocks.map((block, i) => (
-                <div key={i} style={styles.consolidatedPrimaryPill}>
-                  <Calendar size={14} color="#1d4ed8" />
-                  <span style={{ fontWeight: 700, color: '#1e3a8a' }}>{block.daysLabel}:</span>
-                  <span style={{ fontWeight: 700, color: '#2563eb' }}>{block.timeRange}</span>
+              row.primaryBlocks.map((b, idx) => (
+                <div key={`p-${idx}`} style={styles.badgePrimarySchedule}>
+                  <div style={styles.badgeDaysText}>{b.daysLabel}:</div>
+                  <div style={styles.badgeTimeText}>{b.timeRange}</div>
                 </div>
               ))
             )}
-
             {row.exceptionBlocks.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                {row.exceptionBlocks.map((ex, i) => (
-                  <div key={i} style={styles.consolidatedExceptionPill}>
-                    <Clock size={13} color="#d97706" />
-                    <span style={{ fontWeight: 700 }}>Excepción &bull; {ex.daysLabel}:</span>
-                    <span>{ex.timeRange}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.1rem' }}>
+                {row.exceptionBlocks.map((b, idx) => (
+                  <div key={`ex-${idx}`} style={styles.badgeExceptionSchedule}>
+                    <span style={styles.exceptionPill}>Excepción</span>
+                    <span style={styles.badgeDaysText}>{b.daysLabel}:</span>
+                    <span style={styles.badgeTimeText}>{b.timeRange}</span>
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-        ),
-      },
-      {
-        key: 'desglose_dias',
-        header: 'Días Configurados',
-        width: '18%',
-        render: (row) => (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-            {row.allItems.length === 0 ? (
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>—</span>
-            ) : (
-              row.allItems.map((h) => {
-                const diaCorto = (DIAS[(h.dia_semana - 1) % 7] || '').slice(0, 3);
-                const diaCompleto = DIAS[(h.dia_semana - 1) % 7] || `Día ${h.dia_semana}`;
-                return (
-                  <span
-                    key={h.id}
-                    style={styles.dayMiniChip}
-                    title={`${diaCompleto}: ${h.hora_inicio?.slice(0, 5)} - ${h.hora_fin?.slice(0, 5)}`}
-                  >
-                    <span>{diaCorto}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteHorario(h)}
-                      style={styles.dayMiniRemoveBtn}
-                      title={`Eliminar turno del ${diaCompleto}`}
-                    >
-                      <X size={11} />
-                    </button>
-                  </span>
-                );
-              })
             )}
           </div>
         ),
@@ -420,50 +433,27 @@ export const HorariosPage: React.FC = () => {
         header: 'Google Calendar',
         width: '18%',
         render: (row) => (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.35rem' }}>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                padding: '0.18rem 0.55rem',
-                borderRadius: '9999px',
-                backgroundColor: row.google_calendar_connected ? '#dcfce7' : '#f1f5f9',
-                color: row.google_calendar_connected ? '#15803d' : '#64748b',
-              }}
-            >
-              <span
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  backgroundColor: row.google_calendar_connected ? '#16a34a' : '#94a3b8',
-                }}
-              />
-              {row.google_calendar_connected ? 'Conectado' : 'Sin vincular'}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleConnectGoogleCalendar(row.usuario_id)}
-              style={styles.googleBarberBtn}
-              title={`Vincular cuenta de Google Calendar para ${row.barbero_nombre}`}
-            >
-              <Calendar size={13} />
-              <span>Conectar con Google Calendar</span>
-              <ExternalLink size={12} />
-            </button>
+          <div>
+            {row.google_calendar_connected ? (
+              <span style={styles.calendarBadgeConnected}>
+                <CheckCircle2 size={13} />
+                <span>Conectado</span>
+              </span>
+            ) : (
+              <span style={styles.calendarBadgeNotConnected}>
+                <span>Sin vincular</span>
+              </span>
+            )}
           </div>
         ),
       },
       {
         key: 'acciones',
         header: 'Acciones',
+        width: '20%',
         align: 'right',
-        width: '10%',
         render: (row) => (
-          <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
             <button
               type="button"
               onClick={() => {
@@ -476,16 +466,6 @@ export const HorariosPage: React.FC = () => {
               <Plus size={13} />
               <span>Día</span>
             </button>
-            {row.allItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => handleDeleteAllBarberoHorarios(row)}
-                title="Limpiar toda la semana de este barbero"
-                style={styles.unblockBtn}
-              >
-                <Trash2 size={14} />
-              </button>
-            )}
           </div>
         ),
       },
@@ -495,27 +475,53 @@ export const HorariosPage: React.FC = () => {
 
   return (
     <div style={styles.container}>
-      {/* Header Superior (Únicamente gestión de Jornadas Semanales Recurrentes) */}
+      {/* ===================================================================== */}
+      {/* HEADER DE LA PÁGINA                                                   */}
+      {/* ===================================================================== */}
       <div style={styles.header}>
         <div>
-          <h2 style={styles.title}>Horarios y Turnos de Barberos</h2>
+          <h2 style={styles.title}>
+            {isBarberRole ? 'Mi Horario y Disponibilidad ✂️' : 'Horarios y Turnos de Barberos'}
+          </h2>
           <p style={styles.subtitle}>
-            Módulo Configuración &bull; Jornadas semanales recurrentes por profesional y sincronización individual con Google Calendar
+            {isBarberRole
+              ? 'Configura tu jornada de trabajo semanal y registra pausas o bloqueos personales de forma autónoma'
+              : 'Módulo Configuración • Jornadas semanales recurrentes por profesional y sincronización individual'}
           </p>
         </div>
+
         <div style={styles.headerActions}>
           <button onClick={fetchData} style={styles.refreshBtn} type="button">
-            <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+            <RefreshCw size={15} className={loading ? 'spinning' : ''} />
             Refrescar
           </button>
-          <button
-            onClick={() => setIsJornadaModalOpen(true)}
-            style={styles.primaryActionBtn}
-            type="button"
-          >
-            <Plus size={17} />
-            + Asignar Jornada
-          </button>
+
+          {isBarberRole ? (
+            <button
+              onClick={() => {
+                if (activeTab === 'jornada') {
+                  setFormData((prev) => ({ ...prev, usuario_id: String(currentUser?.id) }));
+                  setIsJornadaModalOpen(true);
+                } else {
+                  setIsBloqueoModalOpen(true);
+                }
+              }}
+              style={styles.primaryActionBtn}
+              type="button"
+            >
+              <Plus size={16} />
+              {activeTab === 'jornada' ? '+ Configurar Día' : '+ Nueva Pausa'}
+            </button>
+          ) : (
+            <button
+              onClick={() => setIsJornadaModalOpen(true)}
+              style={styles.primaryActionBtn}
+              type="button"
+            >
+              <Plus size={16} />
+              + Asignar Jornada
+            </button>
+          )}
         </div>
       </div>
 
@@ -533,102 +539,331 @@ export const HorariosPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tabla Consolidada de Jornadas Semanales por Profesional */}
-      <DataTable<BarberoScheduleRow>
-        title="Jornadas Semanales por Profesional"
-        subtitle={`${consolidatedHorarios.length} profesionales con horarios semanales consolidados (${horarios.length} turnos diarios en total)`}
-        icon={<Clock size={20} color="#d97706" />}
-        iconBgColor="#fef3c7"
-        subHeaderBanner={
-          <div style={styles.barberosBar}>
-            <Users size={16} color="#64748b" />
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155' }}>
-              Barberos Activos en Turno:{' '}
-              {barberos.map((b) => b.nombre_completo || b.nombre).join(', ') || 'Sin barberos'}
-            </span>
-          </div>
-        }
-        data={consolidatedHorarios}
-        columns={jornadasColumns}
-        rowKey={(row) => row.usuario_id}
-        searchPlaceholder="Buscar por barbero, día o rango horario..."
-        searchMatcher={(row, q) => row.searchText.includes(q)}
-        loading={loading}
-        emptyIcon={<Clock size={40} color="#94a3b8" />}
-        emptyMessage='No hay turnos semanales registrados aún. Haz clic en "+ Asignar Jornada" para configurar uno.'
-      />
+      {/* ===================================================================== */}
+      {/* 1. VISTA EXCLUSIVA PARA EL ROL BARBERO (AUTÓNOMO)                     */}
+      {/* ===================================================================== */}
+      {isBarberRole ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Selector de Pestañas de Disponibilidad */}
+          <div style={styles.tabsContainer}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('jornada')}
+              style={{
+                ...styles.tabBtn,
+                ...(activeTab === 'jornada' ? styles.tabBtnActive : {}),
+              }}
+            >
+              <Clock size={16} />
+              <span>Mi Jornada Semanal</span>
+              <span
+                style={{
+                  ...styles.tabBadge,
+                  backgroundColor: activeTab === 'jornada' ? 'rgba(255,255,255,0.25)' : '#e2e8f0',
+                  color: activeTab === 'jornada' ? '#ffffff' : '#475569',
+                }}
+              >
+                {misHorariosPorDia.size} / 7 días
+              </span>
+            </button>
 
-      {/* Modal: + Asignar Jornada Semanal */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('bloqueos')}
+              style={{
+                ...styles.tabBtn,
+                ...(activeTab === 'bloqueos' ? styles.tabBtnActive : {}),
+              }}
+            >
+              <PauseCircle size={16} />
+              <span>Pausas y Excepciones Puntuales</span>
+              <span
+                style={{
+                  ...styles.tabBadge,
+                  backgroundColor: activeTab === 'bloqueos' ? 'rgba(255,255,255,0.25)' : '#e2e8f0',
+                  color: activeTab === 'bloqueos' ? '#ffffff' : '#475569',
+                }}
+              >
+                {bloqueos.length} activas
+              </span>
+            </button>
+          </div>
+
+          {/* CONTENIDO PESTAÑA 1: MI JORNADA SEMANAL (7 DÍAS) */}
+          {activeTab === 'jornada' && (
+            <div style={styles.daysGrid}>
+              {[1, 2, 3, 4, 5, 6, 7].map((numDia) => {
+                const nombreDia = DIAS[numDia - 1];
+                const horarioDia = misHorariosPorDia.get(numDia);
+                const isActivo = Boolean(horarioDia);
+
+                return (
+                  <div
+                    key={`dia-${numDia}`}
+                    style={{
+                      ...styles.dayCard,
+                      border: isActivo ? '1px solid #bfdbfe' : '1px dashed #cbd5e1',
+                      backgroundColor: isActivo ? '#ffffff' : '#f8fafc',
+                    }}
+                  >
+                    <div style={styles.dayCardHeader}>
+                      <div>
+                        <span style={styles.dayName}>{nombreDia}</span>
+                        <div style={{ marginTop: 2 }}>
+                          {isActivo ? (
+                            <span style={styles.dayStatusActive}>Laborable</span>
+                          ) : (
+                            <span style={styles.dayStatusInactive}>Día Libre</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {isActivo ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteHorario(horarioDia!)}
+                          title="Eliminar turno de este día"
+                          style={styles.deleteDayBtn}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData({
+                              usuario_id: String(currentUser?.id),
+                              dia_semana: numDia,
+                              hora_inicio: '09:00',
+                              hora_fin: '19:00',
+                            });
+                            setIsJornadaModalOpen(true);
+                          }}
+                          style={styles.activateDayBtn}
+                          title="Activar horario en este día"
+                        >
+                          <Plus size={14} /> Activar
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={styles.dayCardBody}>
+                      {isActivo ? (
+                        <div style={styles.activeHoursBox}>
+                          <Clock size={16} color="#2563eb" />
+                          <span style={styles.hoursRangeText}>
+                            {horarioDia!.hora_inicio?.slice(0, 5)} - {horarioDia!.hora_fin?.slice(0, 5)}
+                          </span>
+                        </div>
+                      ) : (
+                        <p style={styles.inactiveNoticeText}>
+                          No estás disponible para reservas este día.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* CONTENIDO PESTAÑA 2: EXCEPCIONES Y PAUSAS PUNTUALES */}
+          {activeTab === 'bloqueos' && (
+            <div style={styles.bloqueosSection}>
+              <div style={styles.bloqueosHeaderRow}>
+                <div>
+                  <h3 style={styles.sectionTitle}>Mis Pausas y Bloqueos de Horario</h3>
+                  <p style={styles.sectionSubtitle}>
+                    Bloquea rangos de horas para almuerzo, citas médicas o trámites sin que te reserven citas
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsBloqueoModalOpen(true)}
+                  style={styles.addBloqueoBtn}
+                >
+                  <Plus size={15} /> Nueva Pausa / Bloqueo
+                </button>
+              </div>
+
+              {bloqueos.length > 0 ? (
+                <div style={styles.bloqueosTableWrapper}>
+                  <table style={styles.table}>
+                    <thead>
+                      <tr style={styles.trHead}>
+                        <th style={styles.th}>Fecha</th>
+                        <th style={styles.th}>Horario de Pausa</th>
+                        <th style={styles.th}>Motivo / Notas</th>
+                        <th style={styles.th}>Estado</th>
+                        <th style={{ ...styles.th, textAlign: 'right' }}>Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bloqueos.map((b) => (
+                        <tr key={b.id} style={styles.tr}>
+                          <td style={styles.td}>
+                            <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                              {b.fecha}
+                            </div>
+                          </td>
+                          <td style={styles.td}>
+                            <div style={styles.timeBadge}>
+                              <Clock size={13} />
+                              {b.hora_inicio?.slice(0, 5)} - {b.hora_fin?.slice(0, 5)}
+                            </div>
+                          </td>
+                          <td style={styles.td}>
+                            <span style={{ color: '#475569' }}>
+                              {b.notas || 'Pausa / Descanso puntual'}
+                            </span>
+                          </td>
+                          <td style={styles.td}>
+                            <span style={styles.bloqueoTag}>BLOQUEO ACTIVO</span>
+                          </td>
+                          <td style={{ ...styles.td, textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBloqueo(String(b.id), b.fecha)}
+                              style={styles.deleteBloqueoBtn}
+                              title="Desbloquear horario"
+                            >
+                              <Trash2 size={14} /> Desbloquear
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div style={styles.emptyState}>
+                  <PauseCircle size={40} color="#94a3b8" />
+                  <p style={{ marginTop: 12, fontWeight: 600, color: '#475569' }}>
+                    No tienes pausas o bloqueos puntuales registrados
+                  </p>
+                  <p style={{ margin: '4px 0 16px', color: '#64748b', fontSize: 13 }}>
+                    Si necesitas salir antes o tomar un descanso especial, agrégalo aquí.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsBloqueoModalOpen(true)}
+                    style={styles.primaryActionBtn}
+                  >
+                    + Registrar Primera Pausa
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* =================================================================== */
+        /* 2. VISTA GLOBAL PARA ADMIN / OWNER (TABLA DE TODOS LOS BARBEROS)   */
+        /* =================================================================== */
+        <DataTable<BarberoScheduleRow>
+          title="Jornadas Semanales por Profesional"
+          subtitle={`${consolidatedHorarios.length} profesionales registrados (${horarios.length} turnos diarios en total)`}
+          icon={<Clock size={20} color="#2563eb" />}
+          iconBgColor="#eff6ff"
+          subHeaderBanner={
+            <div style={styles.barberosBar}>
+              <Users size={16} color="#64748b" />
+              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155' }}>
+                Barberos Activos en Turno:{' '}
+                {barberos.map((b) => b.nombre_completo || b.nombre).join(', ') || 'Sin barberos'}
+              </span>
+            </div>
+          }
+          data={consolidatedHorarios}
+          columns={jornadasColumns}
+          rowKey={(row) => row.usuario_id}
+          searchPlaceholder="Buscar por barbero, día o rango horario..."
+          searchMatcher={(row, q) => row.searchText.includes(q)}
+          loading={loading}
+          emptyIcon={<Clock size={40} color="#94a3b8" />}
+          emptyMessage='No hay turnos semanales registrados aún. Haz clic en "+ Asignar Jornada" para configurar uno.'
+        />
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL 1: ASIGNAR / MODIFICAR JORNADA SEMANAL                          */}
+      {/* ===================================================================== */}
       <Modal
         isOpen={isJornadaModalOpen}
         onClose={() => setIsJornadaModalOpen(false)}
-        title="Asignar Jornada Semanal"
-        subtitle="Configura el horario continuo recurrente según el día de la semana"
+        title={isBarberRole ? 'Configurar Mi Horario de Jornada' : 'Asignar Jornada Semanal'}
+        subtitle="Define las horas de atención continua para el día seleccionado"
         icon={<Clock size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
-        maxWidth="520px"
+        maxWidth="500px"
       >
         <form onSubmit={handleSaveHorario} style={styles.form}>
-          <div>
-            <label style={styles.label}>Barbero *</label>
-            <SearchableSelect
-              required
-              value={formData.usuario_id}
-              onChange={(val) => setFormData({ ...formData, usuario_id: val })}
-              placeholder="Buscar o seleccionar barbero..."
-              options={barberos.map((b) => ({
-                id: String(b.id),
-                label: b.nombre_completo || b.nombre || 'Barbero',
-                subLabel: b.rol === 'OWNER' ? 'Administrador / Barbero' : 'Barbero',
-              }))}
-            />
-          </div>
+          {/* Selección de Barbero (Visible solo para administradores) */}
+          {!isBarberRole ? (
+            <div style={styles.formGroup}>
+              <label style={styles.label}>Profesional / Barbero *</label>
+              <SearchableSelect
+                options={barberos.map((b) => ({
+                  value: String(b.id),
+                  label: `${b.nombre_completo || b.nombre} (${b.correo || b.email || 'Sin correo'})`,
+                }))}
+                value={formData.usuario_id}
+                onChange={(val) => setFormData({ ...formData, usuario_id: val })}
+                placeholder="Seleccionar barbero..."
+                required
+              />
+            </div>
+          ) : (
+            <div style={styles.barberoAutonomoBanner}>
+              <Info size={16} color="#2563eb" />
+              <span>
+                Configurando tu propia disponibilidad personal: <strong>{currentUser?.nombre}</strong>
+              </span>
+            </div>
+          )}
 
-          <div>
+          {/* Día de la semana */}
+          <div style={styles.formGroup}>
             <label style={styles.label}>Día de la Semana *</label>
-            <SearchableSelect
+            <select
+              value={formData.dia_semana}
+              onChange={(e) => setFormData({ ...formData, dia_semana: Number(e.target.value) })}
+              style={styles.select}
               required
-              value={String(formData.dia_semana)}
-              onChange={(val) =>
-                setFormData({ ...formData, dia_semana: parseInt(val || '1', 10) })
-              }
-              placeholder="Seleccionar día de la semana..."
-              options={[
-                { id: '1', label: 'Lunes' },
-                { id: '2', label: 'Martes' },
-                { id: '3', label: 'Miércoles' },
-                { id: '4', label: 'Jueves' },
-                { id: '5', label: 'Viernes' },
-                { id: '6', label: 'Sábado' },
-                { id: '7', label: 'Domingo' },
-              ]}
-            />
+            >
+              {DIAS.map((dia, idx) => (
+                <option key={dia} value={idx + 1}>
+                  {dia}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div style={styles.formRow}>
-            <div style={{ flex: 1 }}>
-              <label style={styles.label}>Hora Apertura *</label>
+          {/* Horario de inicio y fin */}
+          <div style={styles.row}>
+            <div style={{ ...styles.formGroup, flex: 1 }}>
+              <label style={styles.label}>Hora de Inicio *</label>
               <input
                 type="time"
-                required
                 value={formData.hora_inicio}
                 onChange={(e) => setFormData({ ...formData, hora_inicio: e.target.value })}
                 style={styles.input}
+                required
               />
             </div>
-            <div style={{ flex: 1 }}>
-              <label style={styles.label}>Hora Cierre *</label>
+            <div style={{ ...styles.formGroup, flex: 1 }}>
+              <label style={styles.label}>Hora de Fin *</label>
               <input
                 type="time"
-                required
                 value={formData.hora_fin}
                 onChange={(e) => setFormData({ ...formData, hora_fin: e.target.value })}
                 style={styles.input}
+                required
               />
             </div>
           </div>
 
-          <div style={styles.modalFooter}>
+          <div style={styles.modalActions}>
             <button
               type="button"
               onClick={() => setIsJornadaModalOpen(false)}
@@ -636,9 +871,82 @@ export const HorariosPage: React.FC = () => {
             >
               Cancelar
             </button>
-            <button type="submit" disabled={submitting} style={styles.saveBtn}>
-              <Clock size={16} />
-              {submitting ? 'Guardando...' : 'Guardar Jornada Semanal'}
+            <button type="submit" disabled={submitting} style={styles.submitBtn}>
+              {submitting ? 'Guardando...' : 'Guardar Jornada'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ===================================================================== */}
+      {/* MODAL 2: REGISTRAR EXCEPCIÓN / PAUSA PUNTUAL (BARBERO)                */}
+      {/* ===================================================================== */}
+      <Modal
+        isOpen={isBloqueoModalOpen}
+        onClose={() => setIsBloqueoModalOpen(false)}
+        title="Registrar Pausa o Excepción Puntual"
+        subtitle="Bloquea temporalmente tu disponibilidad en una fecha específica"
+        icon={<PauseCircle size={20} color="#2563eb" />}
+        iconBgColor="#eff6ff"
+        maxWidth="500px"
+      >
+        <form onSubmit={handleSaveBloqueo} style={styles.form}>
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Fecha de la Pausa *</label>
+            <input
+              type="date"
+              value={bloqueoData.fecha}
+              min={new Date().toISOString().split('T')[0]}
+              onChange={(e) => setBloqueoData({ ...bloqueoData, fecha: e.target.value })}
+              style={styles.input}
+              required
+            />
+          </div>
+
+          <div style={styles.row}>
+            <div style={{ ...styles.formGroup, flex: 1 }}>
+              <label style={styles.label}>Hora Inicio *</label>
+              <input
+                type="time"
+                value={bloqueoData.hora_inicio}
+                onChange={(e) => setBloqueoData({ ...bloqueoData, hora_inicio: e.target.value })}
+                style={styles.input}
+                required
+              />
+            </div>
+            <div style={{ ...styles.formGroup, flex: 1 }}>
+              <label style={styles.label}>Hora Fin *</label>
+              <input
+                type="time"
+                value={bloqueoData.hora_fin}
+                onChange={(e) => setBloqueoData({ ...bloqueoData, hora_fin: e.target.value })}
+                style={styles.input}
+                required
+              />
+            </div>
+          </div>
+
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Motivo o Razón (Opcional)</label>
+            <input
+              type="text"
+              placeholder="Ej. Cita médica, almuerzo puntual, trámite personal"
+              value={bloqueoData.notas}
+              onChange={(e) => setBloqueoData({ ...bloqueoData, notas: e.target.value })}
+              style={styles.input}
+            />
+          </div>
+
+          <div style={styles.modalActions}>
+            <button
+              type="button"
+              onClick={() => setIsBloqueoModalOpen(false)}
+              style={styles.cancelBtn}
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={submitting} style={styles.submitBtn}>
+              {submitting ? 'Registrando...' : 'Registrar Pausa'}
             </button>
           </div>
         </form>
@@ -649,322 +957,468 @@ export const HorariosPage: React.FC = () => {
 
 const styles: Record<string, React.CSSProperties> = {
   container: {
+    padding: '24px',
+    maxWidth: '1360px',
+    margin: '0 auto',
     display: 'flex',
     flexDirection: 'column',
-    gap: '1.5rem',
-    width: '100%',
+    gap: '20px',
+    backgroundColor: '#f8fafc',
+    minHeight: '100%',
+    fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
   },
   header: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: '1rem',
-    backgroundColor: '#ffffff',
-    padding: '1.25rem 1.5rem',
-    borderRadius: '12px',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+    gap: '16px',
+    paddingBottom: '16px',
+    borderBottom: '1px solid #e2e8f0',
+  },
+  title: {
+    fontSize: '1.55rem',
+    fontWeight: 800,
+    color: '#0f172a',
+    margin: 0,
+    letterSpacing: '-0.02em',
+  },
+  subtitle: {
+    fontSize: '0.88rem',
+    color: '#64748b',
+    marginTop: '4px',
   },
   headerActions: {
     display: 'flex',
-    gap: '0.75rem',
     alignItems: 'center',
-    flexWrap: 'wrap',
-  },
-  title: {
-    fontSize: '1.4rem',
-    fontWeight: 700,
-    color: '#0f172a',
-    margin: 0,
-  },
-  subtitle: {
-    fontSize: '0.9rem',
-    color: '#64748b',
-    margin: '0.25rem 0 0 0',
+    gap: '10px',
   },
   refreshBtn: {
-    display: 'inline-flex',
+    display: 'flex',
     alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#f8fafc',
-    border: '1px solid #e2e8f0',
-    color: '#334155',
-    padding: '0.55rem 1rem',
+    gap: '6px',
+    padding: '7px 14px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
     borderRadius: '8px',
+    color: '#334155',
+    fontWeight: 600,
     fontSize: '0.85rem',
-    fontWeight: 500,
     cursor: 'pointer',
+    boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
   },
   primaryActionBtn: {
-    display: 'inline-flex',
+    display: 'flex',
     alignItems: 'center',
-    gap: '0.45rem',
+    gap: '6px',
+    padding: '8px 16px',
     backgroundColor: '#2563eb',
     border: 'none',
-    color: '#ffffff',
-    padding: '0.55rem 1.1rem',
     borderRadius: '8px',
+    color: '#ffffff',
+    fontWeight: 700,
     fontSize: '0.85rem',
-    fontWeight: 600,
     cursor: 'pointer',
-    boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)',
+    boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)',
   },
   successBox: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.75rem',
+    gap: '10px',
     backgroundColor: '#f0fdf4',
     border: '1px solid #bbf7d0',
-    color: '#16a34a',
-    padding: '0.75rem 1rem',
+    padding: '12px 16px',
     borderRadius: '8px',
-    fontSize: '0.9rem',
+    color: '#15803d',
+    fontSize: '0.88rem',
+    fontWeight: 500,
   },
   errorBox: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.75rem',
+    gap: '10px',
     backgroundColor: '#fef2f2',
     border: '1px solid #fecaca',
-    color: '#dc2626',
-    padding: '0.75rem 1rem',
+    padding: '12px 16px',
     borderRadius: '8px',
-    fontSize: '0.9rem',
+    color: '#991b1b',
+    fontSize: '0.88rem',
   },
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: '12px',
-    padding: '1.5rem',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    border: '1px solid #f1f5f9',
-  },
-  cardHeader: {
+  tabsContainer: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.85rem',
-    marginBottom: '1.15rem',
-    paddingBottom: '0.9rem',
-    borderBottom: '1px solid #f1f5f9',
-    flexWrap: 'wrap',
+    gap: '10px',
+    borderBottom: '1px solid #e2e8f0',
+    paddingBottom: '8px',
   },
-  iconCircle: {
-    width: '42px',
-    height: '42px',
-    borderRadius: '10px',
-    backgroundColor: '#eff6ff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  cardTitle: {
-    margin: 0,
-    fontSize: '1.15rem',
-    fontWeight: 700,
-    color: '#0f172a',
-  },
-  cardSubtitle: {
-    margin: '0.2rem 0 0 0',
-    fontSize: '0.82rem',
-    color: '#64748b',
-  },
-  accountBadge: {
-    marginLeft: 'auto',
+  tabBtn: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.35rem',
-    padding: '0.3rem 0.75rem',
-    borderRadius: '9999px',
-    fontSize: '0.75rem',
-    fontWeight: 700,
-  },
-  googleAccountBox: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: '1rem',
-    padding: '1rem 1.25rem',
-    borderRadius: '10px',
-    backgroundColor: '#f8fafc',
-    border: '1px solid #e2e8f0',
-  },
-  googleConnectBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#2563eb',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '8px',
-    padding: '0.65rem 1.2rem',
-    fontSize: '0.85rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  googleBarberRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: '0.75rem',
-    padding: '0.65rem 1rem',
-    borderRadius: '8px',
-    backgroundColor: '#ffffff',
-    border: '1px solid #e2e8f0',
-  },
-  googleBarberBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    backgroundColor: '#f8fafc',
-    color: '#1d4ed8',
-    border: '1px solid #bfdbfe',
-    borderRadius: '6px',
-    padding: '0.35rem 0.75rem',
-    fontSize: '0.78rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  barberosBar: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    backgroundColor: '#f8fafc',
-    padding: '0.65rem 1rem',
-    borderRadius: '8px',
-    border: '1px solid #e2e8f0',
-  },
-  consolidatedPrimaryPill: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.45rem',
-    backgroundColor: '#eff6ff',
-    border: '1px solid #bfdbfe',
-    padding: '0.38rem 0.75rem',
-    borderRadius: '8px',
-    fontSize: '0.84rem',
-    width: 'fit-content',
-  },
-  consolidatedExceptionPill: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    backgroundColor: '#fffbeb',
-    border: '1px solid #fde68a',
-    color: '#b45309',
-    padding: '0.28rem 0.65rem',
-    borderRadius: '6px',
-    fontSize: '0.78rem',
-    fontWeight: 600,
-  },
-  dayMiniChip: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.25rem',
-    backgroundColor: '#f8fafc',
-    border: '1px solid #cbd5e1',
-    color: '#334155',
-    fontSize: '0.74rem',
-    fontWeight: 600,
-    padding: '0.2rem 0.45rem',
-    borderRadius: '6px',
-  },
-  dayMiniRemoveBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: 'transparent',
-    border: 'none',
-    color: '#dc2626',
-    cursor: 'pointer',
-    padding: '1px',
-    lineHeight: 1,
-  },
-  addDayBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.25rem',
-    backgroundColor: '#eff6ff',
-    border: '1px solid #bfdbfe',
-    color: '#1d4ed8',
-    padding: '0.38rem 0.65rem',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '0.78rem',
-    fontWeight: 600,
-  },
-  unblockBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    backgroundColor: '#fee2e2',
-    border: '1px solid #fecaca',
-    color: '#dc2626',
-    padding: '0.38rem 0.65rem',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '0.78rem',
-    fontWeight: 600,
-  },
-  form: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1.1rem',
-  },
-  formRow: {
-    display: 'flex',
-    gap: '0.85rem',
-  },
-  label: {
-    display: 'block',
-    fontSize: '0.85rem',
-    fontWeight: 600,
-    color: '#334155',
-    marginBottom: '0.35rem',
-  },
-  input: {
-    width: '100%',
-    padding: '0.65rem 0.85rem',
-    borderRadius: '8px',
-    border: '1px solid #cbd5e1',
-    fontSize: '0.9rem',
-    color: '#0f172a',
-    boxSizing: 'border-box',
-    backgroundColor: '#ffffff',
-  },
-  modalFooter: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    gap: '0.75rem',
-    marginTop: '0.5rem',
-    paddingTop: '1rem',
-    borderTop: '1px solid #f1f5f9',
-  },
-  cancelBtn: {
-    padding: '0.65rem 1.15rem',
+    gap: '8px',
+    padding: '8px 16px',
     borderRadius: '8px',
     border: '1px solid #cbd5e1',
     backgroundColor: '#ffffff',
     color: '#475569',
-    fontSize: '0.88rem',
+    fontSize: '0.85rem',
     fontWeight: 600,
     cursor: 'pointer',
+    transition: 'all 0.15s ease',
   },
-  saveBtn: {
+  tabBtnActive: {
+    backgroundColor: '#2563eb',
+    borderColor: '#2563eb',
+    color: '#ffffff',
+  },
+  tabBadge: {
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    padding: '2px 7px',
+    borderRadius: '9999px',
+  },
+  daysGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+    gap: '16px',
+  },
+  dayCard: {
+    borderRadius: '12px',
+    padding: '18px 20px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+  },
+  dayCardHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  dayName: {
+    fontSize: '1.05rem',
+    fontWeight: 800,
+    color: '#0f172a',
+  },
+  dayStatusActive: {
+    display: 'inline-block',
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    color: '#15803d',
+    backgroundColor: '#dcfce7',
+    padding: '2px 6px',
+    borderRadius: '4px',
+  },
+  dayStatusInactive: {
+    display: 'inline-block',
+    fontSize: '0.72rem',
+    fontWeight: 600,
+    color: '#64748b',
+    backgroundColor: '#f1f5f9',
+    padding: '2px 6px',
+    borderRadius: '4px',
+  },
+  deleteDayBtn: {
+    backgroundColor: '#fee2e2',
+    border: '1px solid #fca5a5',
+    color: '#b91c1c',
+    borderRadius: '6px',
+    padding: '5px 8px',
+    cursor: 'pointer',
+  },
+  activateDayBtn: {
     display: 'inline-flex',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.5rem',
+    gap: '4px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
+    borderRadius: '6px',
+    padding: '5px 10px',
+    fontSize: '0.78rem',
+    fontWeight: 600,
+    color: '#2563eb',
+    cursor: 'pointer',
+  },
+  dayCardBody: {
+    marginTop: 'auto',
+  },
+  activeHoursBox: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    padding: '8px 12px',
+    borderRadius: '8px',
+    width: '100%',
+    boxSizing: 'border-box',
+  },
+  hoursRangeText: {
+    fontSize: '0.9rem',
+    fontWeight: 800,
+    color: '#1e40af',
+  },
+  inactiveNoticeText: {
+    margin: 0,
+    fontSize: '0.8rem',
+    color: '#94a3b8',
+    fontStyle: 'italic',
+  },
+  bloqueosSection: {
+    backgroundColor: '#ffffff',
+    borderRadius: '12px',
+    padding: '20px',
+    border: '1px solid #e2e8f0',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+  },
+  bloqueosHeaderRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '16px',
+    flexWrap: 'wrap',
+    gap: '12px',
+  },
+  sectionTitle: {
+    fontSize: '1.1rem',
+    fontWeight: 700,
+    color: '#0f172a',
+    margin: 0,
+  },
+  sectionSubtitle: {
+    fontSize: '0.82rem',
+    color: '#64748b',
+    marginTop: '3px',
+  },
+  addBloqueoBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
     backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
-    padding: '0.65rem 1.25rem',
     borderRadius: '8px',
-    fontSize: '0.88rem',
+    padding: '8px 14px',
+    fontSize: '0.82rem',
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
+  bloqueosTableWrapper: {
+    overflowX: 'auto',
+  },
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+    textAlign: 'left',
+  },
+  trHead: {
+    borderBottom: '1px solid #e2e8f0',
+    backgroundColor: '#f8fafc',
+  },
+  th: {
+    padding: '10px 12px',
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  tr: {
+    borderBottom: '1px solid #f1f5f9',
+  },
+  td: {
+    padding: '12px',
+    fontSize: '0.84rem',
+    color: '#334155',
+  },
+  timeBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    backgroundColor: '#f1f5f9',
+    color: '#1e293b',
+    padding: '3px 8px',
+    borderRadius: '5px',
+    fontSize: '0.8rem',
+    fontWeight: 600,
+  },
+  bloqueoTag: {
+    display: 'inline-block',
+    backgroundColor: '#fef3c7',
+    color: '#b45309',
+    border: '1px solid #fde68a',
+    padding: '2px 8px',
+    borderRadius: '9999px',
+    fontSize: '0.72rem',
+    fontWeight: 700,
+  },
+  deleteBloqueoBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    backgroundColor: '#fee2e2',
+    border: '1px solid #fca5a5',
+    color: '#b91c1c',
+    borderRadius: '6px',
+    padding: '4px 8px',
+    fontSize: '0.78rem',
     fontWeight: 600,
     cursor: 'pointer',
   },
+  emptyState: {
+    textAlign: 'center',
+    padding: '36px 16px',
+  },
+  barberosBar: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '8px 12px',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: '8px',
+    marginBottom: '12px',
+  },
+  badgePrimarySchedule: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '0.85rem',
+  },
+  badgeDaysText: {
+    fontWeight: 700,
+    color: '#0f172a',
+  },
+  badgeTimeText: {
+    color: '#2563eb',
+    fontWeight: 600,
+  },
+  badgeExceptionSchedule: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '0.8rem',
+    color: '#64748b',
+  },
+  exceptionPill: {
+    backgroundColor: '#fef3c7',
+    color: '#b45309',
+    fontSize: '0.68rem',
+    fontWeight: 700,
+    padding: '1px 5px',
+    borderRadius: '4px',
+  },
+  calendarBadgeConnected: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    backgroundColor: '#dcfce7',
+    color: '#15803d',
+    border: '1px solid #bbf7d0',
+    padding: '3px 8px',
+    borderRadius: '6px',
+    fontSize: '0.75rem',
+    fontWeight: 700,
+  },
+  calendarBadgeNotConnected: {
+    display: 'inline-block',
+    backgroundColor: '#f1f5f9',
+    color: '#94a3b8',
+    padding: '3px 8px',
+    borderRadius: '6px',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+  },
+  addDayBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    color: '#2563eb',
+    borderRadius: '6px',
+    padding: '4px 8px',
+    fontSize: '0.78rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  form: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+  },
+  formGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  label: {
+    fontSize: '0.82rem',
+    fontWeight: 700,
+    color: '#334155',
+  },
+  input: {
+    padding: '9px 12px',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    fontSize: '0.88rem',
+    color: '#0f172a',
+    backgroundColor: '#ffffff',
+    outline: 'none',
+    boxSizing: 'border-box',
+    width: '100%',
+  },
+  select: {
+    padding: '9px 12px',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    fontSize: '0.88rem',
+    color: '#0f172a',
+    backgroundColor: '#ffffff',
+    outline: 'none',
+    width: '100%',
+  },
+  row: {
+    display: 'flex',
+    gap: '12px',
+  },
+  barberoAutonomoBanner: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    fontSize: '0.85rem',
+    color: '#1e40af',
+  },
+  modalActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '10px',
+    marginTop: '12px',
+    paddingTop: '12px',
+    borderTop: '1px solid #f1f5f9',
+  },
+  cancelBtn: {
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
+    borderRadius: '8px',
+    padding: '8px 16px',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+    color: '#475569',
+    cursor: 'pointer',
+  },
+  submitBtn: {
+    backgroundColor: '#2563eb',
+    border: 'none',
+    borderRadius: '8px',
+    padding: '8px 18px',
+    fontSize: '0.85rem',
+    fontWeight: 700,
+    color: '#ffffff',
+    cursor: 'pointer',
+    boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)',
+  },
 };
-
-export default HorariosPage;

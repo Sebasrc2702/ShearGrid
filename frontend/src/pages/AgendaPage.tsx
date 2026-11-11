@@ -17,12 +17,16 @@ import {
   CheckCircle2,
   AlertCircle,
   PauseCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+const RAW_API = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api/v1';
+const BACKEND_ORIGIN = RAW_API.replace(/\/api(\/v1)?\/?$/, '');
+
 export const AgendaPage: React.FC = () => {
-  const { currentUser } = useAuth();
+  const { currentUser, refreshUser } = useAuth();
   const isBarberRole =
     (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
 
@@ -39,6 +43,30 @@ export const AgendaPage: React.FC = () => {
     isBarberRole && currentUser?.id ? String(currentUser.id) : 'TODOS'
   );
   const [selectedEstado, setSelectedEstado] = useState<string>('TODOS');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('google_connected') === 'true') {
+      setSuccessMsg(
+        '¡Tu cuenta de Google Calendar se vinculó exitosamente! Las citas confirmadas se sincronizarán automáticamente.'
+      );
+      refreshUser();
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('google_error')) {
+      setErrorMsg(
+        `No se pudo vincular la cuenta con Google Calendar: ${params.get('google_error')}`
+      );
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
+  const handleConnectGoogleCalendar = () => {
+    const uid = currentUser?.id || '';
+    const returnTo = '/agenda';
+    window.location.href = `${BACKEND_ORIGIN}/auth/google?userId=${encodeURIComponent(
+      String(uid)
+    )}&returnTo=${encodeURIComponent(returnTo)}`;
+  };
 
   useEffect(() => {
     if (isBarberRole && currentUser?.id) {
@@ -162,6 +190,31 @@ export const AgendaPage: React.FC = () => {
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {!isBarberRole && (
+            <button
+              type="button"
+              onClick={handleConnectGoogleCalendar}
+              style={{
+                ...styles.googleSyncBtn,
+                backgroundColor: currentUser?.google_calendar_connected ? '#f0fdf4' : '#eff6ff',
+                borderColor: currentUser?.google_calendar_connected ? '#bbf7d0' : '#bfdbfe',
+                color: currentUser?.google_calendar_connected ? '#15803d' : '#1d4ed8',
+              }}
+              title={
+                currentUser?.google_calendar_connected
+                  ? 'Cuenta de Google Calendar vinculada. Haz clic si deseas reconectar.'
+                  : 'Conectar tu calendario de Google para sincronizar tus turnos'
+              }
+            >
+              <CalendarIcon size={16} />
+              <span>
+                {currentUser?.google_calendar_connected
+                  ? 'Google Calendar Conectado'
+                  : 'Conectar cuenta de Google Calendar'}
+              </span>
+              <ExternalLink size={13} />
+            </button>
+          )}
           <button onClick={fetchData} style={styles.refreshBtn}>
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             Recargar
@@ -187,76 +240,78 @@ export const AgendaPage: React.FC = () => {
         </div>
       )}
 
-      {/* Cabecera de Filtros: 1. Pestañas Superiores por Barbero + 2. Selector de Fecha y Estado */}
+      {/* Cabecera de Filtros: 1. Pestañas Superiores por Barbero (Solo para ADMIN y OWNER) + 2. Selector de Fecha y Estado */}
       <div style={styles.filtersContainer}>
-        {/* Fila 1: Pestañas Horizontales Dinámicas por Barbero (Pills) */}
-        <div style={styles.barberosTabsSection}>
-          <span style={styles.tabsSectionLabel}>
-            <Users size={15} color="#2563eb" /> Profesional:
-          </span>
-          <div style={styles.barberosTabsRow}>
-            {!isBarberRole && (
-              <button
-                type="button"
-                onClick={() => setSelectedBarberoId('TODOS')}
-                style={{
-                  ...styles.barberoTabPill,
-                  backgroundColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#f1f5f9',
-                  color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#334155',
-                  borderColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#e2e8f0',
-                  boxShadow:
-                    selectedBarberoId === 'TODOS'
-                      ? '0 2px 6px rgba(37, 99, 235, 0.25)'
-                      : 'none',
-                }}
-              >
-                <span>Todos los Barberos</span>
-                <span
-                  style={{
-                    ...styles.tabCountBadge,
-                    backgroundColor:
-                      selectedBarberoId === 'TODOS' ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
-                    color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#475569',
-                  }}
-                >
-                  {citas.length}
-                </span>
-              </button>
-            )}
-
-            {barberosTabs.map((b) => {
-              const isActive = String(selectedBarberoId) === String(b.id);
-              return (
+        {/* Fila 1: Pestañas Horizontales Dinámicas por Barbero (Ocultas si el rol es BARBER) */}
+        {!isBarberRole && (
+          <>
+            <div style={styles.barberosTabsSection}>
+              <span style={styles.tabsSectionLabel}>
+                <Users size={15} color="#2563eb" /> Profesional:
+              </span>
+              <div style={styles.barberosTabsRow}>
                 <button
-                  key={b.id}
                   type="button"
-                  onClick={() => setSelectedBarberoId(String(b.id))}
+                  onClick={() => setSelectedBarberoId('TODOS')}
                   style={{
                     ...styles.barberoTabPill,
-                    backgroundColor: isActive ? '#2563eb' : '#f8fafc',
-                    color: isActive ? '#ffffff' : '#334155',
-                    borderColor: isActive ? '#2563eb' : '#cbd5e1',
-                    boxShadow: isActive ? '0 2px 6px rgba(37, 99, 235, 0.25)' : 'none',
+                    backgroundColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#f1f5f9',
+                    color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#334155',
+                    borderColor: selectedBarberoId === 'TODOS' ? '#2563eb' : '#e2e8f0',
+                    boxShadow:
+                      selectedBarberoId === 'TODOS'
+                        ? '0 2px 6px rgba(37, 99, 235, 0.25)'
+                        : 'none',
                   }}
                 >
-                  <User size={14} />
-                  <span>{b.nombre}</span>
+                  <span>Todos los Barberos</span>
                   <span
                     style={{
                       ...styles.tabCountBadge,
-                      backgroundColor: isActive ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
-                      color: isActive ? '#ffffff' : '#475569',
+                      backgroundColor:
+                        selectedBarberoId === 'TODOS' ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
+                      color: selectedBarberoId === 'TODOS' ? '#ffffff' : '#475569',
                     }}
                   >
-                    {b.count}
+                    {citas.length}
                   </span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
 
-        <div style={styles.divider} />
+                {barberosTabs.map((b) => {
+                  const isActive = String(selectedBarberoId) === String(b.id);
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setSelectedBarberoId(String(b.id))}
+                      style={{
+                        ...styles.barberoTabPill,
+                        backgroundColor: isActive ? '#2563eb' : '#f8fafc',
+                        color: isActive ? '#ffffff' : '#334155',
+                        borderColor: isActive ? '#2563eb' : '#cbd5e1',
+                        boxShadow: isActive ? '0 2px 6px rgba(37, 99, 235, 0.25)' : 'none',
+                      }}
+                    >
+                      <User size={14} />
+                      <span>{b.nombre}</span>
+                      <span
+                        style={{
+                          ...styles.tabCountBadge,
+                          backgroundColor: isActive ? 'rgba(255,255,255,0.22)' : '#e2e8f0',
+                          color: isActive ? '#ffffff' : '#475569',
+                        }}
+                      >
+                        {b.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={styles.divider} />
+          </>
+        )}
 
         {/* Fila 2: Filtros Combinados de Fecha y Estado */}
         <div style={styles.toolbar}>
@@ -534,6 +589,18 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.85rem',
     fontWeight: 500,
     cursor: 'pointer',
+  },
+  googleSyncBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.45rem',
+    border: '1px solid',
+    padding: '0.5rem 0.95rem',
+    borderRadius: '8px',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
   },
   createBtn: {
     display: 'inline-flex',

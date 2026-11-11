@@ -338,7 +338,7 @@ export const BookingFlowPage: React.FC = () => {
 
             <p style={styles.successDesc}>
               Hemos enviado un correo a{' '}
-              <strong style={{ color: '#60a5fa' }}>{bookingSuccess.cliente_correo}</strong> con el
+              <strong style={{ color: '#2563eb' }}>{bookingSuccess.cliente_correo}</strong> con el
               enlace único para confirmar tu asistencia.
             </p>
 
@@ -354,13 +354,13 @@ export const BookingFlowPage: React.FC = () => {
               </div>
               <div style={styles.resumenItem}>
                 <span style={styles.resumenLabel}>Fecha:</span>
-                <span style={{ ...styles.resumenVal, color: '#38bdf8' }}>
+                <span style={{ ...styles.resumenVal, color: '#2563eb' }}>
                   {bookingSuccess.fecha}
                 </span>
               </div>
               <div style={styles.resumenItem}>
                 <span style={styles.resumenLabel}>Hora:</span>
-                <span style={{ ...styles.resumenVal, color: '#38bdf8' }}>
+                <span style={{ ...styles.resumenVal, color: '#2563eb' }}>
                   {bookingSuccess.hora_inicio} hrs
                 </span>
               </div>
@@ -371,8 +371,8 @@ export const BookingFlowPage: React.FC = () => {
             </div>
 
             <div style={styles.noticeBox}>
-              <Mail size={20} color="#60a5fa" style={{ flexShrink: 0, marginTop: 2 }} />
-              <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.5 }}>
+              <Mail size={20} color="#2563eb" style={{ flexShrink: 0, marginTop: 2 }} />
+              <div style={{ fontSize: 13, color: '#1e3a8a', lineHeight: 1.5 }}>
                 <strong>Paso final obligatorio:</strong> Revisa tu correo electrónico y haz clic en{' '}
                 <em>"Confirmar Mi Cita Ahora"</em> para asegurar tu turno en la agenda del barbero.
               </div>
@@ -414,7 +414,7 @@ export const BookingFlowPage: React.FC = () => {
                 {currentStep === 1 ? (
                   <>
                     Confirma el servicio y elige a tu barbero de preferencia en{' '}
-                    <strong style={{ color: '#e2e8f0' }}>{tenant?.nombre_comercial}</strong>
+                    <strong style={{ color: '#0f172a' }}>{tenant?.nombre_comercial}</strong>
                   </>
                 ) : (
                   <>
@@ -426,7 +426,7 @@ export const BookingFlowPage: React.FC = () => {
 
             {errorMsg && (
               <div style={styles.alertError}>
-                <AlertCircle size={20} color="#ef4444" style={{ flexShrink: 0 }} />
+                <AlertCircle size={20} color="#dc2626" style={{ flexShrink: 0 }} />
                 <span>{errorMsg}</span>
               </div>
             )}
@@ -467,7 +467,7 @@ export const BookingFlowPage: React.FC = () => {
                             style={styles.serviceThumbImg}
                           />
                         ) : (
-                          <ImageIcon size={22} color="#60a5fa" />
+                          <ImageIcon size={22} color="#2563eb" />
                         )}
                       </div>
 
@@ -497,16 +497,17 @@ export const BookingFlowPage: React.FC = () => {
                           <div
                             key={srv.id}
                             onClick={() => handleChangeService(srv)}
+                            className="booking-item-card"
                             style={{
                               ...styles.serviceOptionItem,
                               ...(isCurrent ? styles.serviceOptionItemActive : {}),
                             }}
                           >
                             <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 700, color: '#ffffff', fontSize: 14.5 }}>
+                              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 14.5 }}>
                                 {srv.nombre}
                               </div>
-                              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+                              <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>
                                 {srv.duracion_minutos} min &bull; {formatPrecioCOP(precio)}
                               </div>
                             </div>
@@ -554,7 +555,7 @@ export const BookingFlowPage: React.FC = () => {
                                 style={styles.avatarImg}
                               />
                             ) : (
-                              <User size={20} color="#94a3b8" />
+                              <User size={20} color="#2563eb" />
                             )}
                           </div>
 
@@ -616,7 +617,7 @@ export const BookingFlowPage: React.FC = () => {
                     <div style={styles.step2MiniContext}>
                       <span>{selectedServicio.nombre}</span>
                       <span>&bull;</span>
-                      <strong style={{ color: '#f8fafc' }}>{selectedBarbero.nombre_completo}</strong>
+                      <strong style={{ color: '#2563eb' }}>{selectedBarbero.nombre_completo}</strong>
                     </div>
                   )}
                 </div>
@@ -637,7 +638,7 @@ export const BookingFlowPage: React.FC = () => {
 
                   <div style={styles.fieldGroup}>
                     <label style={styles.inputLabel}>
-                      <Calendar size={14} color="#60a5fa" />
+                      <Calendar size={14} color="#2563eb" />
                       <span>Fecha de la Cita *</span>
                     </label>
                     <input
@@ -653,13 +654,13 @@ export const BookingFlowPage: React.FC = () => {
 
                   <div style={{ ...styles.fieldGroup, marginTop: 16 }}>
                     <label style={styles.inputLabel}>
-                      <Clock size={14} color="#60a5fa" />
+                      <Clock size={14} color="#2563eb" />
                       <span>Bloques de Hora Libres *</span>
                     </label>
 
                     {loadingHoras ? (
                       <div style={styles.loadingSlotsBox}>
-                        <Loader2 size={18} className="spinning" color="#38bdf8" />
+                        <Loader2 size={18} className="spinning" color="#2563eb" />
                         <span style={{ fontSize: 13.5, color: '#94a3b8' }}>
                           Verificando horarios libres del barbero...
                         </span>
@@ -827,12 +828,12 @@ export const BookingFlowPage: React.FC = () => {
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
     minHeight: '100vh',
     display: 'flex',
     flexDirection: 'column',
-    color: '#f8fafc',
-    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    color: '#0f172a',
+    fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   },
   loadingContainer: {
     minHeight: '100vh',
@@ -840,7 +841,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
     padding: 24,
   },
   errorFullContainer: {
@@ -848,24 +849,25 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
     padding: 24,
   },
   errorCard: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 14,
     padding: '40px 32px',
     maxWidth: 420,
     textAlign: 'center',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
   },
   topHeader: {
-    backgroundColor: 'rgba(15, 23, 42, 0.9)',
-    borderBottom: '1px solid #1e293b',
+    backgroundColor: '#ffffff',
+    borderBottom: '1px solid #e2e8f0',
     position: 'sticky',
     top: 0,
     zIndex: 40,
-    backdropFilter: 'blur(12px)',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.03)',
   },
   topHeaderInner: {
     maxWidth: 680,
@@ -880,14 +882,15 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 8,
-    color: '#cbd5e1',
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 10,
+    color: '#334155',
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
+    borderRadius: 8,
     padding: '8px 14px',
     fontSize: 13.5,
     fontWeight: 600,
     textDecoration: 'none',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
   },
   tenantMiniBrand: {
     display: 'flex',
@@ -897,9 +900,9 @@ const styles: Record<string, React.CSSProperties> = {
   miniLogoBox: {
     width: 34,
     height: 34,
-    borderRadius: 9,
-    backgroundColor: '#1e293b',
-    border: '1px solid rgba(59, 130, 246, 0.45)',
+    borderRadius: 8,
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -914,22 +917,22 @@ const styles: Record<string, React.CSSProperties> = {
   miniLogoInitials: {
     fontSize: 13,
     fontWeight: 800,
-    color: '#60a5fa',
+    color: '#2563eb',
   },
   miniBrandName: {
     fontSize: 14,
     fontWeight: 700,
-    color: '#f8fafc',
+    color: '#0f172a',
   },
   flowContainer: {
     maxWidth: 680,
     width: '100%',
     margin: '0 auto',
-    padding: '28px 18px 64px',
+    padding: '32px 18px 64px',
     flex: 1,
   },
   pageHeadingBox: {
-    marginBottom: 4,
+    marginBottom: 6,
   },
   stepperIndicatorRow: {
     display: 'flex',
@@ -939,33 +942,35 @@ const styles: Record<string, React.CSSProperties> = {
     marginBottom: 12,
   },
   stepBadgePill: {
-    fontSize: 11.5,
-    fontWeight: 700,
-    padding: '5px 12px',
+    fontSize: 12,
+    fontWeight: 600,
+    padding: '6px 14px',
     borderRadius: 999,
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
     color: '#64748b',
   },
   stepBadgePillActive: {
-    backgroundColor: 'rgba(37, 99, 235, 0.16)',
-    borderColor: '#3b82f6',
-    color: '#60a5fa',
+    backgroundColor: '#eff6ff',
+    borderColor: '#bfdbfe',
+    color: '#2563eb',
+    fontWeight: 700,
   },
   stepBadgePillDone: {
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
-    borderColor: 'rgba(16, 185, 129, 0.4)',
-    color: '#34d399',
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
+    color: '#16a34a',
   },
   flowTitle: {
-    fontSize: 'clamp(1.45rem, 3.5vw, 1.85rem)',
+    fontSize: 'clamp(1.5rem, 3.5vw, 1.85rem)',
     fontWeight: 800,
-    color: '#ffffff',
+    color: '#0f172a',
     margin: 0,
+    letterSpacing: '-0.02em',
   },
   flowSubtitle: {
     fontSize: 14,
-    color: '#94a3b8',
+    color: '#64748b',
     margin: '6px 0 0',
     lineHeight: 1.5,
   },
@@ -980,10 +985,10 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'transparent',
-    color: '#93c5fd',
-    border: '1px solid #1e293b',
-    borderRadius: 10,
+    backgroundColor: '#ffffff',
+    color: '#2563eb',
+    border: '1px solid #bfdbfe',
+    borderRadius: 8,
     padding: '8px 14px',
     fontSize: 13,
     fontWeight: 600,
@@ -994,11 +999,11 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 6,
     fontSize: 12.5,
-    color: '#94a3b8',
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
+    color: '#334155',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
     borderRadius: 999,
-    padding: '6px 12px',
+    padding: '6px 14px',
   },
   stepsStack: {
     display: 'flex',
@@ -1006,11 +1011,11 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 20,
   },
   stepCard: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 18,
-    padding: '22px 20px',
-    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 14,
+    padding: '24px 22px',
+    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.04)',
   },
   stepHeaderRow: {
     display: 'flex',
@@ -1025,37 +1030,37 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 12,
   },
   stepNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     backgroundColor: '#2563eb',
     color: '#ffffff',
     fontWeight: 800,
-    fontSize: 14,
+    fontSize: 13.5,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)',
+    boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)',
   },
   stepTitle: {
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: 700,
-    color: '#ffffff',
+    color: '#0f172a',
     margin: 0,
   },
   stepDesc: {
-    fontSize: 12.5,
-    color: '#94a3b8',
+    fontSize: 13,
+    color: '#64748b',
     margin: '2px 0 0',
   },
   btnChangeService: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#1e293b',
-    color: '#60a5fa',
-    border: '1px solid #334155',
+    backgroundColor: '#eff6ff',
+    color: '#2563eb',
+    border: '1px solid #bfdbfe',
     borderRadius: 8,
     padding: '7px 12px',
     fontSize: 12.5,
@@ -1066,17 +1071,17 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: '#132247',
-    border: '1px solid #2563eb',
-    borderRadius: 14,
+    backgroundColor: '#f8faff',
+    border: '1.5px solid #2563eb',
+    borderRadius: 10,
     padding: '14px 16px',
   },
   serviceThumbBox: {
     width: 52,
     height: 52,
-    borderRadius: 12,
-    backgroundColor: '#0f172a',
-    border: '1px solid rgba(59, 130, 246, 0.4)',
+    borderRadius: 8,
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1091,20 +1096,20 @@ const styles: Record<string, React.CSSProperties> = {
   summaryServiceName: {
     fontSize: 15.5,
     fontWeight: 700,
-    color: '#ffffff',
+    color: '#0f172a',
   },
   summaryServiceMeta: {
     display: 'flex',
     alignItems: 'center',
     gap: 6,
     fontSize: 12.5,
-    color: '#93c5fd',
+    color: '#64748b',
     marginTop: 3,
   },
   summaryServicePrice: {
-    fontSize: 15.5,
+    fontSize: 16,
     fontWeight: 800,
-    color: '#34d399',
+    color: '#2563eb',
     whiteSpace: 'nowrap',
   },
   serviceSelectorList: {
@@ -1118,14 +1123,15 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: 'space-between',
     gap: 12,
     padding: '12px 14px',
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 10,
     cursor: 'pointer',
+    transition: 'all 0.15s ease',
   },
   serviceOptionItemActive: {
-    backgroundColor: '#1e3a8a',
-    borderColor: '#3b82f6',
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
   },
   checkBadge: {
     width: 22,
@@ -1146,23 +1152,23 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 12,
     padding: '12px 14px',
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 10,
     cursor: 'pointer',
     transition: 'all 0.15s ease',
   },
   barberoCardActive: {
-    backgroundColor: '#172554',
-    borderColor: '#3b82f6',
-    boxShadow: '0 0 0 1px rgba(59, 130, 246, 0.45)',
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
+    boxShadow: '0 0 0 1px #2563eb',
   },
   barberoAvatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#0f172a',
-    border: '1px solid #334155',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1177,26 +1183,26 @@ const styles: Record<string, React.CSSProperties> = {
   barberoName: {
     fontSize: 14.5,
     fontWeight: 700,
-    color: '#ffffff',
+    color: '#0f172a',
   },
   barberoRole: {
     fontSize: 12,
-    color: '#94a3b8',
+    color: '#64748b',
     marginTop: 2,
   },
   radioDot: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    border: '2px solid #475569',
-    backgroundColor: '#0f172a',
+    border: '2px solid #cbd5e1',
+    backgroundColor: '#ffffff',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   radioDotActive: {
-    borderColor: '#60a5fa',
+    borderColor: '#2563eb',
     backgroundColor: '#2563eb',
   },
   fieldGroup: {
@@ -1211,14 +1217,14 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 6,
     fontSize: 13,
     fontWeight: 600,
-    color: '#cbd5e1',
+    color: '#334155',
   },
   darkInput: {
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 10,
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
+    borderRadius: 8,
     padding: '12px 14px',
-    color: '#ffffff',
+    color: '#0f172a',
     fontSize: 14.5,
     width: '100%',
     boxSizing: 'border-box',
@@ -1229,19 +1235,20 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     gap: 10,
     padding: '14px 16px',
-    backgroundColor: '#1e293b',
-    borderRadius: 10,
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: 8,
   },
   noSlotsBox: {
     display: 'flex',
     alignItems: 'center',
     gap: 10,
     padding: '14px 16px',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    border: '1px solid rgba(245, 158, 11, 0.35)',
-    borderRadius: 10,
+    backgroundColor: '#fffbeb',
+    border: '1px solid #fde68a',
+    borderRadius: 8,
     fontSize: 13,
-    color: '#fbbf24',
+    color: '#b45309',
   },
   slotsGrid: {
     display: 'grid',
@@ -1250,20 +1257,21 @@ const styles: Record<string, React.CSSProperties> = {
   },
   slotButton: {
     padding: '11px 8px',
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 10,
-    color: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
+    borderRadius: 8,
+    color: '#1e293b',
     fontSize: 13.5,
-    fontWeight: 700,
+    fontWeight: 600,
     cursor: 'pointer',
     textAlign: 'center',
   },
   slotButtonActive: {
     backgroundColor: '#2563eb',
-    borderColor: '#60a5fa',
+    borderColor: '#2563eb',
     color: '#ffffff',
-    boxShadow: '0 4px 12px rgba(37, 99, 235, 0.4)',
+    fontWeight: 700,
+    boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)',
   },
   contactFieldsStack: {
     display: 'flex',
@@ -1279,23 +1287,24 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: 12,
-    marginTop: 4,
+    marginTop: 6,
   },
   btnSubmitFinal: {
     width: '100%',
     backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
-    borderRadius: 12,
-    padding: '16px 22px',
-    fontSize: 16,
-    fontWeight: 800,
+    borderRadius: 8,
+    padding: '15px 22px',
+    fontSize: 15.5,
+    fontWeight: 700,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    boxShadow: '0 6px 20px rgba(37, 99, 235, 0.45)',
+    boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
+    transition: 'background-color 0.15s ease',
   },
   btnDisabled: {
     opacity: 0.5,
@@ -1303,18 +1312,18 @@ const styles: Record<string, React.CSSProperties> = {
     boxShadow: 'none',
   },
   disclaimerText: {
-    fontSize: 12,
-    color: '#94a3b8',
+    fontSize: 12.5,
+    color: '#64748b',
     textAlign: 'center',
     margin: 0,
     lineHeight: 1.5,
   },
   alertError: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    border: '1px solid rgba(239, 68, 68, 0.35)',
-    color: '#fca5a5',
+    backgroundColor: '#fef2f2',
+    border: '1px solid #fecaca',
+    color: '#b91c1c',
     padding: '12px 16px',
-    borderRadius: 12,
+    borderRadius: 8,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1322,58 +1331,58 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 13.5,
   },
   successCard: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 20,
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 14,
     padding: '40px 28px',
     textAlign: 'center',
-    boxShadow: '0 12px 36px rgba(0, 0, 0, 0.45)',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
   },
   successIconBox: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
-    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#dcfce7',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 18px',
+    margin: '0 auto 16px',
   },
   successTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 800,
-    color: '#ffffff',
+    color: '#0f172a',
     margin: '0 0 10px',
   },
   statusPill: {
     display: 'inline-block',
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    border: '1px solid rgba(245, 158, 11, 0.3)',
-    color: '#fbbf24',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    color: '#1d4ed8',
     padding: '6px 14px',
-    borderRadius: 20,
+    borderRadius: 999,
     fontSize: 12,
     fontWeight: 600,
     marginBottom: 16,
   },
   successDesc: {
     fontSize: 14.5,
-    color: '#cbd5e1',
+    color: '#475569',
     lineHeight: 1.6,
     margin: '0 auto 22px',
   },
   resumenBox: {
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: 10,
     padding: '18px 20px',
     textAlign: 'left',
     marginBottom: 22,
   },
   resumenTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: 700,
-    color: '#94a3b8',
+    color: '#64748b',
     textTransform: 'uppercase',
     letterSpacing: '0.05em',
     margin: '0 0 12px',
@@ -1382,22 +1391,22 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     justifyContent: 'space-between',
     padding: '8px 0',
-    borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+    borderBottom: '1px solid #e2e8f0',
     fontSize: 14,
   },
   resumenLabel: {
-    color: '#94a3b8',
+    color: '#64748b',
   },
   resumenVal: {
-    color: '#f8fafc',
+    color: '#0f172a',
     fontWeight: 600,
   },
   noticeBox: {
     display: 'flex',
     gap: 12,
-    backgroundColor: '#172554',
-    border: '1px solid #1e40af',
-    borderRadius: 10,
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    borderRadius: 8,
     padding: '14px 16px',
     textAlign: 'left',
     marginBottom: 24,
@@ -1406,25 +1415,27 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
-    borderRadius: 10,
+    borderRadius: 8,
     padding: '13px 24px',
     fontSize: 14.5,
     fontWeight: 700,
     cursor: 'pointer',
+    width: '100%',
+    boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)',
   },
   btnSecondary: {
     display: 'inline-block',
-    backgroundColor: '#1e293b',
-    color: '#ffffff',
-    border: '1px solid #334155',
+    backgroundColor: '#ffffff',
+    color: '#334155',
+    border: '1px solid #cbd5e1',
     borderRadius: 8,
     padding: '10px 20px',
     fontSize: 14,
     textDecoration: 'none',
   },
   footer: {
-    borderTop: '1px solid #1e293b',
-    backgroundColor: '#0b1120',
+    borderTop: '1px solid #e2e8f0',
+    backgroundColor: '#ffffff',
     padding: '24px 20px',
   },
   footerInner: {
@@ -1444,9 +1455,9 @@ const styles: Record<string, React.CSSProperties> = {
   footerLogoBox: {
     width: 36,
     height: 36,
-    borderRadius: 9,
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
+    borderRadius: 8,
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1461,7 +1472,7 @@ const styles: Record<string, React.CSSProperties> = {
   footerLogoInitials: {
     fontSize: 13,
     fontWeight: 800,
-    color: '#60a5fa',
+    color: '#2563eb',
   },
   footerCopy: {
     fontSize: 12.5,

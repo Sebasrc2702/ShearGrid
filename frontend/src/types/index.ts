@@ -96,12 +96,21 @@ export interface DashboardKPIs {
   ingresosEstimadosHoy: number;
   estadoCuentaTenant?: string;
   nombreTenant?: string;
+  googleCalendarConnected?: boolean;
+  estadoBarbero?: string;
+  totalTenants?: number;
+  tenantsActivos?: number;
+  totalUsuarios?: number;
+  usuariosActivos?: number;
 }
 
 export interface DashboardResumen {
   kpis: DashboardKPIs;
-  citasProximas: Cita[];
+  citasProximas?: Cita[];
   serviciosPopulares?: Servicio[];
+  barberosList?: Usuario[];
+  ultimosTenants?: any[];
+  ultimosUsuarios?: any[];
 }
 
 export interface OpcionSistema {
