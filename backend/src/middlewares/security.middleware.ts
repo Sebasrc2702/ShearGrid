@@ -43,10 +43,22 @@ const getAllowedOrigins = (): string[] => {
     'http://localhost:3000',
   ];
 
-  const envOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '')
+  const envOrigins = (
+    process.env.CORS_ORIGINS ||
+    process.env.FRONTEND_URL ||
+    process.env.APP_URL ||
+    ''
+  )
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
+
+  if (process.env.VERCEL_URL) {
+    envOrigins.push(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    envOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
 
   return Array.from(new Set([...defaultOrigins, ...envOrigins]));
 };
@@ -62,7 +74,10 @@ export const corsOptions: CorsOptions = {
     }
 
     const normalizedOrigin = origin.trim().replace(/\/+$/, '');
-    if (allowedOrigins.includes(normalizedOrigin)) {
+    if (
+      allowedOrigins.includes(normalizedOrigin) ||
+      normalizedOrigin.endsWith('.vercel.app')
+    ) {
       callback(null, true);
     } else {
       callback(new Error(`Origen bloqueado por política CORS restrictiva: ${origin}`));

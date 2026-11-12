@@ -1,33 +1,34 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "services": {
-    "backend": {
-      "root": "backend",
-      "entrypoint": "src/app.ts"
-    },
-    "frontend": {
-      "root": "frontend",
-      "framework": "vite"
+  "version": 2,
+  "buildCommand": "npm run build:frontend",
+  "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 30,
+      "memory": 1024
     }
   },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": {
-        "service": "backend"
-      }
+      "source": "/api/:match*",
+      "destination": "/api"
+    },
+    {
+      "source": "/auth/:match*",
+      "destination": "/api"
     },
     {
       "source": "/health",
-      "destination": {
-        "service": "backend"
-      }
+      "destination": "/api"
     },
     {
-      "source": "/(.*)",
-      "destination": {
-        "service": "frontend"
-      }
+      "source": "/uploads/:match*",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/|auth/|health|uploads/).*)",
+      "destination": "/index.html"
     }
   ]
 }
