@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { hoyEnBogota } from '../utils/fecha';
 import { Tenant, Servicio, Usuario } from '../types';
 import {
   ArrowLeft,
@@ -54,7 +55,7 @@ export const BookingFlowPage: React.FC = () => {
   const [selectedBarbero, setSelectedBarbero] = useState<Usuario | null>(null);
 
   // Bloque 3: Fecha y bloque horario
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = hoyEnBogota();
   const [fecha, setFecha] = useState<string>(todayStr);
   const [horasDisponibles, setHorasDisponibles] = useState<string[]>([]);
   const [loadingHoras, setLoadingHoras] = useState(false);

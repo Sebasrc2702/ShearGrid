@@ -81,20 +81,15 @@ export class NegocioModel {
     pausa_inicio?: string | null;
     pausa_fin?: string | null;
   }) {
-    // Validar usuario y sincronizar tenant si es necesario
+    // El profesional debe pertenecer a esta misma barbería. Nunca se le reasigna la barbería aquí.
     const { rows: uRows } = await pool.query(
-      "SELECT id, tenant_id FROM usuarios WHERE id = $1",
-      [data.usuario_id]
+      'SELECT id FROM usuarios WHERE id::text = $1 AND tenant_id = $2',
+      [String(data.usuario_id), tenantId]
     );
     if (!uRows[0]) {
-      throw new Error('El barbero seleccionado no existe en el sistema');
+      return null;
     }
-
-    let targetTenantId = uRows[0].tenant_id;
-    if (!targetTenantId) {
-      await pool.query("UPDATE usuarios SET tenant_id = $1 WHERE id = $2", [tenantId, data.usuario_id]);
-      targetTenantId = tenantId;
-    }
+    const targetTenantId = tenantId;
 
     const { rows } = await pool.query(`
       INSERT INTO horarios_barbero (tenant_id, usuario_id, dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin)

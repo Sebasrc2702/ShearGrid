@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { hoyEnBogota } from '../utils/fecha';
 import { Servicio, Usuario } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Calendar, ArrowLeft, Save, AlertCircle, CheckCircle2, User } from 'lucide-react';
@@ -19,7 +20,7 @@ export const CitaFormPage: React.FC = () => {
   const [formData, setFormData] = useState({
     barbero_id: '',
     servicio_id: '',
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: hoyEnBogota(),
     hora_inicio: '10:00',
     hora_fin: '10:35',
     cliente_nombre: '',

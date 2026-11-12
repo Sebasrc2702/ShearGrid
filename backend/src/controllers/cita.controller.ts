@@ -2,6 +2,23 @@ import { Request, Response } from 'express';
 import { CitaModel } from '../models/cita.model';
 import { pool } from '../config/db';
 import { googleCalendarService } from '../services/googleCalendar.service';
+import {
+  AgendaError,
+  ESTADOS_QUE_LIBERAN,
+  MENSAJE_SOLAPE,
+  conAgendaBloqueada,
+  conSegundos,
+  esErrorDeSolape,
+  esFechaValida,
+  esHoraValida,
+  fromMinutes,
+  haySolape,
+  toMinutes,
+} from '../services/agenda.service';
+
+const ESTADOS_CITA = ['PENDIENTE', 'CONFIRMADA', 'COMPLETADA', 'CANCELADA'];
+const TIPOS_EVENTO = ['CITA_CLIENTE', 'BLOQUEO_MANUAL'] as const;
+type TipoEvento = (typeof TIPOS_EVENTO)[number];
 
 async function resolveTenantId(req: Request): Promise<string | null> {
   if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
@@ -23,15 +40,35 @@ async function resolveTenantId(req: Request): Promise<string | null> {
   return tenantId;
 }
 
+function esRolBarbero(req: Request): boolean {
+  return (req.user?.rol || '').toUpperCase() === 'BARBER';
+}
+
+function tenantDeConsulta(req: Request): string | null {
+  return (req.user?.rol || '').toUpperCase() === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId || null);
+}
+
+function responderErrorDeAgenda(res: Response, error: unknown, contexto: string, mensaje500: string): void {
+  if (error instanceof AgendaError) {
+    res.status(error.status).json({ success: false, message: error.message });
+    return;
+  }
+  if (esErrorDeSolape(error)) {
+    res.status(409).json({ success: false, message: MENSAJE_SOLAPE });
+    return;
+  }
+  console.error(`❌ [${contexto}] Error:`, error);
+  res.status(500).json({ success: false, message: mensaje500 });
+}
+
 export class CitaController {
   static async getAll(req: Request, res: Response): Promise<void> {
     try {
-      const userRole = (req.user?.rol || '').toUpperCase();
-      const tenantId = userRole === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId);
+      const tenantId = tenantDeConsulta(req);
       const { fecha, barbero_id, estado } = req.query as { fecha?: string; barbero_id?: string; estado?: string };
 
       // Si el rol es BARBER, aislar estrictamente por su propio ID
-      const filtroBarbero = userRole === 'BARBER' ? String(req.user?.sub) : barbero_id;
+      const filtroBarbero = esRolBarbero(req) ? String(req.user?.sub) : barbero_id;
 
       const citas = await CitaModel.findByTenant(tenantId, {
         fecha,
@@ -68,8 +105,7 @@ export class CitaController {
         tipo_evento
       } = req.body;
 
-      const userRole = (req.user?.rol || '').toUpperCase();
-      const barbero_id = userRole === 'BARBER' ? String(req.user?.sub) : rawBarberoId;
+      const barbero_id = esRolBarbero(req) ? String(req.user?.sub) : rawBarberoId;
 
       if (!barbero_id || !fecha || !hora_inicio) {
         res.status(400).json({
@@ -79,42 +115,93 @@ export class CitaController {
         return;
       }
 
-      let finalHoraFin = hora_fin;
-      if (!finalHoraFin) {
-        let duracion = 30;
-        if (servicio_id) {
-          const { rows: srvRows } = await pool.query(
-            'SELECT duracion_minutos FROM servicios WHERE id = $1',
-            [servicio_id]
-          );
-          if (srvRows[0]?.duracion_minutos) {
-            duracion = Number(srvRows[0].duracion_minutos);
-          }
-        }
-        const [h, m] = String(hora_inicio).split(':').map(Number);
-        const totalMin = h * 60 + m + duracion;
-        const finH = Math.floor(totalMin / 60).toString().padStart(2, '0');
-        const finM = (totalMin % 60).toString().padStart(2, '0');
-        finalHoraFin = `${finH}:${finM}`;
+      if (!esFechaValida(fecha) || !esHoraValida(hora_inicio) || (hora_fin && !esHoraValida(hora_fin))) {
+        res.status(400).json({ success: false, message: 'La fecha u hora de la cita no tiene un formato válido.' });
+        return;
       }
 
-      const nuevaCita = await CitaModel.create({
-        tenant_id: tenantId,
-        barbero_id,
-        servicio_id,
-        fecha,
-        hora_inicio,
-        hora_fin: finalHoraFin,
-        cliente_nombre,
-        cliente_telefono,
-        cliente_correo,
-        notas,
-        estado: estado || 'CONFIRMADA',
-        tipo_evento: tipo_evento || 'CITA_CLIENTE'
+      const estadoFinal = String(estado || 'CONFIRMADA').toUpperCase();
+      if (!ESTADOS_CITA.includes(estadoFinal)) {
+        res.status(400).json({ success: false, message: `Estado de cita inválido. Use: ${ESTADOS_CITA.join(', ')}.` });
+        return;
+      }
+      const tipoFinal = String(tipo_evento || 'CITA_CLIENTE').toUpperCase() as TipoEvento;
+      if (!TIPOS_EVENTO.includes(tipoFinal)) {
+        res.status(400).json({ success: false, message: 'Tipo de evento inválido.' });
+        return;
+      }
+
+      // El barbero debe ser un usuario activo de esta misma barbería
+      const { rows: barberoRows } = await pool.query(
+        "SELECT id FROM usuarios WHERE id::text = $1 AND tenant_id = $2 AND UPPER(estado) = 'ACTIVO'",
+        [String(barbero_id), tenantId]
+      );
+      if (barberoRows.length === 0) {
+        res.status(400).json({ success: false, message: 'El barbero indicado no pertenece a tu barbería o está inactivo.' });
+        return;
+      }
+
+      // El servicio (si se indica) también debe ser de esta barbería
+      let duracion = 30;
+      if (servicio_id) {
+        const { rows: srvRows } = await pool.query(
+          'SELECT duracion_minutos FROM servicios WHERE id::text = $1 AND tenant_id = $2',
+          [String(servicio_id), tenantId]
+        );
+        if (srvRows.length === 0) {
+          res.status(400).json({ success: false, message: 'El servicio indicado no pertenece a tu barbería.' });
+          return;
+        }
+        duracion = Number(srvRows[0].duracion_minutos) || 30;
+      }
+
+      const inicioMin = toMinutes(hora_inicio);
+      const finMin = hora_fin ? toMinutes(hora_fin) : inicioMin + duracion;
+      if (finMin <= inicioMin) {
+        res.status(400).json({ success: false, message: 'La hora de fin debe ser posterior a la hora de inicio.' });
+        return;
+      }
+      if (finMin >= 24 * 60) {
+        res.status(400).json({ success: false, message: 'La cita debe terminar antes de la medianoche.' });
+        return;
+      }
+      const finalHoraFin = fromMinutes(finMin);
+      const horaInicioCorta = String(hora_inicio).substring(0, 5);
+
+      // Bloquea la agenda del barbero ese día, revisa solapes e inserta en la misma transacción
+      const nuevaCita = await conAgendaBloqueada(String(barbero_id), fecha, async (db) => {
+        const ocupaAgenda = !ESTADOS_QUE_LIBERAN.includes(estadoFinal);
+        if (
+          ocupaAgenda &&
+          (await haySolape(
+            { barberoId: String(barbero_id), fecha, horaInicio: horaInicioCorta, horaFin: finalHoraFin },
+            db
+          ))
+        ) {
+          throw new AgendaError(409, MENSAJE_SOLAPE);
+        }
+
+        return CitaModel.create(
+          {
+            tenant_id: tenantId,
+            barbero_id: String(barbero_id),
+            servicio_id,
+            fecha,
+            hora_inicio: conSegundos(horaInicioCorta),
+            hora_fin: conSegundos(finalHoraFin),
+            cliente_nombre,
+            cliente_telefono,
+            cliente_correo,
+            notas,
+            estado: estadoFinal,
+            tipo_evento: tipoFinal
+          },
+          db
+        );
       });
 
-      // Si es una cita de cliente, sincronizar automáticamente en el Google Calendar del barbero asignado
-      if ((tipo_evento || 'CITA_CLIENTE') === 'CITA_CLIENTE') {
+      // Si es una cita de cliente, sincronizar en el Google Calendar del barbero (después de guardar)
+      if (tipoFinal === 'CITA_CLIENTE' && estadoFinal === 'CONFIRMADA') {
         try {
           const { rows: metaRows } = await pool.query(
             `SELECT
@@ -136,7 +223,7 @@ export class CitaController {
           if (meta) {
             const syncResult = await googleCalendarService.syncCita({
               citaId: nuevaCita.id,
-              barberoId: barbero_id,
+              barberoId: String(barbero_id),
               barberoRefreshToken: meta.barbero_google_refresh_token,
               negocioNombre: meta.negocio_nombre || 'BarberFlow',
               negocioDireccion: meta.negocio_direccion,
@@ -147,7 +234,7 @@ export class CitaController {
               clienteTelefono: cliente_telefono,
               clienteCorreo: cliente_correo || '',
               fecha,
-              horaInicio: hora_inicio,
+              horaInicio: horaInicioCorta,
               horaFin: finalHoraFin,
               notas: notas || null,
             });
@@ -164,32 +251,56 @@ export class CitaController {
         data: nuevaCita
       });
     } catch (error) {
-      console.error('❌ [CitaController.create] Error:', error);
-      res.status(500).json({ success: false, message: 'Error al registrar la cita' });
+      responderErrorDeAgenda(res, error, 'CitaController.create', 'Error al registrar la cita');
     }
   }
 
   static async updateEstado(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id;
-      const { estado } = req.body;
-      const tenantId = req.user?.rol === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId);
+      const estado = String(req.body?.estado || '').toUpperCase();
+      const tenantId = tenantDeConsulta(req);
 
-      if (!estado) {
-        res.status(400).json({ success: false, message: 'Debe proporcionar el nuevo estado' });
+      if (!ESTADOS_CITA.includes(estado)) {
+        res.status(400).json({ success: false, message: `Debe proporcionar un estado válido: ${ESTADOS_CITA.join(', ')}.` });
         return;
       }
 
-      const actualizada = await CitaModel.updateEstado(id, estado.toUpperCase(), tenantId);
+      const existente = await CitaModel.findById(id, tenantId);
+      if (!existente || (esRolBarbero(req) && String(existente.barbero_id) !== String(req.user?.sub))) {
+        res.status(404).json({ success: false, message: 'Cita no encontrada o sin permiso' });
+        return;
+      }
+
+      // Reactivar una cita cancelada solo si su horario sigue libre
+      const estabaLibre = ESTADOS_QUE_LIBERAN.includes(String(existente.estado).toUpperCase());
+      if (estabaLibre && !ESTADOS_QUE_LIBERAN.includes(estado) && !/^\d+$/.test(String(id))) {
+        const ocupado = await haySolape({
+          barberoId: String(existente.barbero_id),
+          fecha: existente.fecha,
+          horaInicio: existente.hora_inicio.substring(0, 5),
+          horaFin: existente.hora_fin.substring(0, 5),
+          excluirCitaId: String(existente.id),
+        });
+        if (ocupado) {
+          res.status(409).json({
+            success: false,
+            message: 'No se puede reactivar la cita: su horario ya está ocupado por otra cita o un bloqueo.',
+          });
+          return;
+        }
+      }
+
+      const actualizada = await CitaModel.updateEstado(id, estado, tenantId);
       if (!actualizada) {
         res.status(404).json({ success: false, message: 'Cita no encontrada o sin permiso' });
         return;
       }
 
-      if (estado.toUpperCase() === 'CONFIRMADA' && !actualizada.google_event_id) {
+      if (estado === 'CONFIRMADA' && !actualizada.google_event_id) {
         try {
           const { rows: citaRows } = await pool.query(
-            `SELECT 
+            `SELECT
                c.id, c.fecha::text, c.hora_inicio::text, c.hora_fin::text,
                c.cliente_nombre, c.cliente_correo, c.cliente_telefono, c.notas,
                s.nombre AS servicio_nombre,
@@ -232,19 +343,26 @@ export class CitaController {
 
       res.status(200).json({
         success: true,
-        message: `Estado de cita actualizado a ${estado.toUpperCase()}`,
+        message: `Estado de cita actualizado a ${estado}`,
         data: actualizada
       });
     } catch (error) {
-      console.error('❌ [CitaController.updateEstado] Error:', error);
-      res.status(500).json({ success: false, message: 'Error al actualizar el estado de la cita' });
+      responderErrorDeAgenda(res, error, 'CitaController.updateEstado', 'Error al actualizar el estado de la cita');
     }
   }
 
   static async delete(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id;
-      const tenantId = req.user?.rol === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId);
+      const tenantId = tenantDeConsulta(req);
+
+      if (esRolBarbero(req)) {
+        const existente = await CitaModel.findById(id, tenantId);
+        if (!existente || String(existente.barbero_id) !== String(req.user?.sub)) {
+          res.status(404).json({ success: false, message: 'Cita no encontrada o no autorizada' });
+          return;
+        }
+      }
 
       const eliminada = await CitaModel.delete(id, tenantId);
       if (!eliminada) {

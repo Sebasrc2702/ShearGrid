@@ -28,11 +28,33 @@ export const queries: QueryCall[] = [];
 let handler: QueryHandler = () => ({ rows: [] });
 
 // Ninguna prueba toca la base de datos real: todas las consultas pasan por este simulador.
-(pool as unknown as { query: unknown }).query = async (sql: string, params: unknown[] = []) => {
+async function consultaSimulada(sql: string, params: unknown[] = []) {
   queries.push({ sql, params });
   const result = handler(sql, params);
   return { rows: result.rows, rowCount: result.rowCount ?? result.rows.length };
-};
+}
+(pool as unknown as { query: unknown }).query = consultaSimulada;
+// Las transacciones (pool.connect) usan el mismo simulador; BEGIN/COMMIT quedan registrados en `queries`.
+(pool as unknown as { connect: unknown }).connect = async () => ({
+  query: consultaSimulada,
+  release: () => undefined,
+});
+
+/** Fecha (YYYY-MM-DD) de dentro de `dias` días en Bogotá. */
+export function fechaFutura(dias: number): string {
+  const base = new Date(Date.now() + dias * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(base);
+}
+
+/** Reconoce la consulta de jornadas que hace calcularDisponibilidad. */
+export function isJornadaLookup(sql: string): boolean {
+  return /FROM horarios_barbero/.test(sql) && /dia_semana = ANY/.test(sql);
+}
 
 /** Define qué responde la base simulada y reinicia el registro de consultas y la caché de sesión. */
 export function mockDb(fn: QueryHandler): void {

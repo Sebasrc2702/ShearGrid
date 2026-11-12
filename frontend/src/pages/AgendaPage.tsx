@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { api } from '../services/api';
+import { hoyEnBogota } from '../utils/fecha';
 import { Cita, Usuario } from '../types';
 import {
   Calendar as CalendarIcon,
@@ -34,7 +35,7 @@ export const AgendaPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [selectedFecha, setSelectedFecha] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0];
+    return hoyEnBogota();
   });
   const [selectedBarberoId, setSelectedBarberoId] = useState<string>(() =>
     isBarberRole && currentUser?.id ? String(currentUser.id) : 'TODOS'

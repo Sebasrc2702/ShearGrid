@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { NegocioModel } from '../models/negocio.model';
 import { pool } from '../config/db';
+import { esHoraValida, toMinutes } from '../services/agenda.service';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
   if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
@@ -219,25 +220,62 @@ export class NegocioController {
         return;
       }
 
+      // dia_semana: 1 = lunes … 6 = sábado; el domingo se guarda como 7 (o 0 en datos antiguos)
+      const dia = Number(dia_semana);
+      if (!Number.isInteger(dia) || dia < 0 || dia > 7) {
+        res.status(400).json({ success: false, message: 'El día de la semana no es válido.' });
+        return;
+      }
+      if (!esHoraValida(hora_inicio) || !esHoraValida(hora_fin) || toMinutes(hora_inicio) >= toMinutes(hora_fin)) {
+        res.status(400).json({
+          success: false,
+          message: 'Las horas de la jornada no son válidas: el inicio debe ser anterior al fin.',
+        });
+        return;
+      }
+      if (pausa_inicio || pausa_fin) {
+        const pausaValida =
+          esHoraValida(pausa_inicio) &&
+          esHoraValida(pausa_fin) &&
+          toMinutes(pausa_inicio) < toMinutes(pausa_fin) &&
+          toMinutes(pausa_inicio) >= toMinutes(hora_inicio) &&
+          toMinutes(pausa_fin) <= toMinutes(hora_fin);
+        if (!pausaValida) {
+          res.status(400).json({
+            success: false,
+            message: 'La pausa debe tener inicio y fin, y estar dentro de la jornada.',
+          });
+          return;
+        }
+      }
+
       const horario = await NegocioModel.saveHorario(tenantId, {
         usuario_id: targetUsuarioId,
-        dia_semana: parseInt(dia_semana, 10),
+        dia_semana: dia,
         hora_inicio,
         hora_fin,
         pausa_inicio: pausa_inicio || null,
         pausa_fin: pausa_fin || null,
       });
 
+      if (!horario) {
+        res.status(404).json({
+          success: false,
+          message: 'El profesional indicado no pertenece a tu barbería.',
+        });
+        return;
+      }
+
       res.status(201).json({
         success: true,
         message: 'Horario guardado correctamente',
         data: horario,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error('❌ [NegocioController.saveHorario] Error:', error);
       res.status(500).json({
         success: false,
-        message: error.message || 'Error al guardar horario de barbero',
+        message: 'Error al guardar horario de barbero',
       });
     }
   }

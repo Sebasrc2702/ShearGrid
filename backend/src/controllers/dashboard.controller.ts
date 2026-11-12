@@ -102,11 +102,11 @@ export class DashboardController {
             SELECT 
               COUNT(*)::int AS total_hoy,
               COUNT(*) FILTER (WHERE LOWER(c.estado) = 'confirmada')::int AS confirmadas,
-              COALESCE(SUM(CASE WHEN LOWER(c.estado) = 'confirmada' THEN s.precio_referencial ELSE 0 END), 0)::numeric AS ingresos_estimados
+              COALESCE(SUM(CASE WHEN UPPER(c.estado) IN ('CONFIRMADA', 'COMPLETADA') THEN s.precio_referencial ELSE 0 END), 0)::numeric AS ingresos_estimados
             FROM citas c
             LEFT JOIN servicios s ON c.servicio_id = s.id
             WHERE c.barbero_id = $1::uuid
-              AND c.fecha = CURRENT_DATE
+              AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
               AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
           `,
           [barberoId]
@@ -126,7 +126,7 @@ export class DashboardController {
             FROM citas c
             LEFT JOIN servicios s ON c.servicio_id = s.id
             WHERE c.barbero_id = $1::uuid
-              AND c.fecha = CURRENT_DATE
+              AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
               AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
             ORDER BY c.hora_inicio ASC
           `,
@@ -197,11 +197,11 @@ export class DashboardController {
           SELECT 
             COUNT(*)::int AS total_hoy,
             COUNT(*) FILTER (WHERE LOWER(c.estado) = 'confirmada')::int AS confirmadas,
-            COALESCE(SUM(s.precio_referencial), 0)::numeric AS ingresos_estimados
+            COALESCE(SUM(CASE WHEN UPPER(c.estado) IN ('CONFIRMADA', 'COMPLETADA') THEN s.precio_referencial ELSE 0 END), 0)::numeric AS ingresos_estimados
           FROM citas c
           LEFT JOIN servicios s ON c.servicio_id = s.id
           WHERE ($1::uuid IS NULL OR c.tenant_id = $1::uuid)
-            AND c.fecha = CURRENT_DATE
+            AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
             AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
         `,
         [tenantId || null]
@@ -223,7 +223,7 @@ export class DashboardController {
           LEFT JOIN usuarios u ON c.barbero_id = u.id
           LEFT JOIN servicios s ON c.servicio_id = s.id
           WHERE ($1::uuid IS NULL OR c.tenant_id = $1::uuid)
-            AND c.fecha = CURRENT_DATE
+            AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
             AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
           ORDER BY c.hora_inicio ASC
           LIMIT 12
