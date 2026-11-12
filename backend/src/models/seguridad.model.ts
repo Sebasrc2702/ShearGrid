@@ -126,7 +126,8 @@ export class SeguridadModel {
     tenant_id?: string | null;
     estado?: string;
   }): Promise<Usuario> {
-    const hashedPassword = hashPassword(data.password);
+    // Se guarda sin espacios al inicio o al final, igual que la compara el inicio de sesión
+    const hashedPassword = hashPassword(data.password.trim());
     const rolId = data.id_rol || (data.rol === 'SUPERADMIN' ? 1 : (data.rol === 'OWNER' ? 2 : 3));
     const estado = (data.estado || 'ACTIVO').toUpperCase();
 
@@ -135,11 +136,11 @@ export class SeguridadModel {
     else if (rolId === 2) rolCodigo = 'OWNER';
     else if (rolId === 3) rolCodigo = 'BARBER';
 
-    // Para SUPERADMIN, tenant_id siempre es NULL. Para otros, asociar a tenant válido
-    let tenantId = rolCodigo === 'SUPERADMIN' ? null : (data.tenant_id || null);
+    // SUPERADMIN no pertenece a ninguna barbería; cualquier otro rol debe pertenecer a una concreta.
+    // Nunca se asigna una barbería "por defecto": quien llama debe indicarla.
+    const tenantId = rolCodigo === 'SUPERADMIN' ? null : (data.tenant_id || null);
     if (rolCodigo !== 'SUPERADMIN' && !tenantId) {
-      const { rows: tRows } = await pool.query("SELECT id FROM tenants WHERE estado_cuenta = 'ACTIVO' ORDER BY created_at ASC LIMIT 1");
-      tenantId = tRows[0]?.id || null;
+      throw new Error('No se puede crear un usuario sin una barbería asignada');
     }
 
     const query = `
@@ -215,7 +216,10 @@ export class SeguridadModel {
           estado = COALESCE($6, estado),
           updated_at = clock_timestamp()
       WHERE id::text = $7::text
-        AND ($8::uuid IS NULL OR tenant_id = $8::uuid)
+        AND (
+          $8::uuid IS NULL
+          OR (tenant_id = $8::uuid AND UPPER(COALESCE(rol::text, '')) <> 'SUPERADMIN')
+        )
       RETURNING id;
     `;
 
@@ -231,7 +235,10 @@ export class SeguridadModel {
     const result = await pool.query(
       `DELETE FROM usuarios
        WHERE id::text = $1::text
-         AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
+         AND (
+           $2::uuid IS NULL
+           OR (tenant_id = $2::uuid AND UPPER(COALESCE(rol::text, '')) <> 'SUPERADMIN')
+         )
        RETURNING id;`,
       [String(id), tenantId || null]
     );

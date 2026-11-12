@@ -46,65 +46,43 @@ function getAuthHeaders(tokenOverride?: string | null): HeadersInit {
   };
 }
 
-let refreshPromise: Promise<string | null> | null = null;
+/** Se emite cuando el servidor rechaza la sesión (token vencido, usuario desactivado o eliminado). */
+export const SESSION_EXPIRED_EVENT = 'sg:session-expired';
 
-async function refreshTokenFromActiveUser(): Promise<string | null> {
-  if (typeof window === 'undefined') return null;
-  if (refreshPromise) return refreshPromise;
+/** Error de la API que conserva el código HTTP de la respuesta. */
+export class ApiError extends Error {
+  status: number;
 
-  refreshPromise = (async () => {
-    try {
-      const saved = localStorage.getItem('sg_active_user');
-      if (!saved) return null;
-      const parsed = JSON.parse(saved);
-      if (!parsed?.id) return null;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
 
-      const res = await fetch(`${API_BASE_URL}/auth/verify/${parsed.id}`);
-      if (!res.ok) return null;
-      const json = await res.json();
-      const newToken = json?.token || json?.data?.token || null;
-      if (newToken) {
-        localStorage.setItem('sg_auth_token', newToken);
-        const updatedUser = { ...parsed, ...(json.data || {}), token: newToken };
-        localStorage.setItem('sg_active_user', JSON.stringify(updatedUser));
-      }
-      return newToken;
-    } catch {
-      return null;
-    } finally {
-      refreshPromise = null;
-    }
-  })();
-
-  return refreshPromise;
+function clearStoredSession(): void {
+  localStorage.removeItem('sg_auth_token');
+  localStorage.removeItem('sg_active_user');
 }
 
 async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
-  let token = getStoredToken();
-  if (!token) {
-    token = await refreshTokenFromActiveUser();
-  }
-
+  const token = getStoredToken();
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
-  const buildHeaders = (tk: string | null): HeadersInit => ({
-    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-    ...(options.headers || {}),
-    ...(tk ? { Authorization: `Bearer ${tk}` } : {}),
-  });
 
-  let res = await fetch(url, {
+  const res = await fetch(url, {
     ...options,
-    headers: buildHeaders(token),
+    headers: {
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(options.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
   });
 
-  if (res.status === 401) {
-    const refreshed = await refreshTokenFromActiveUser();
-    if (refreshed) {
-      res = await fetch(url, {
-        ...options,
-        headers: buildHeaders(refreshed),
-      });
-    }
+  // 401 = la sesión ya no es válida. Solo se recupera iniciando sesión de nuevo:
+  // se limpia lo guardado y se avisa a la aplicación para que vuelva al login.
+  if (res.status === 401 && typeof window !== 'undefined') {
+    clearStoredSession();
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
   }
 
   return res;
@@ -177,49 +155,10 @@ export const api = {
     };
   },
 
-  async register(datos: { nombre: string; email: string; password: string }): Promise<{ data: Usuario; message: string }> {
-    const res = await fetch(`${API_BASE_URL}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        nombre: datos.nombre,
-        nombre_completo: datos.nombre,
-        correo: datos.email,
-        email: datos.email,
-        contrasena: datos.password,
-        password: datos.password,
-      }),
-    });
-    let json: any = null;
-    try {
-      json = await res.json();
-    } catch {
-      throw new Error(`El servidor respondió con código ${res.status}. Error al procesar registro.`);
-    }
-    if (!res.ok || json.success === false) {
-      throw new Error(json?.message || 'Error al registrar el usuario');
-    }
-    const rawUser = json.data || json.usuario || {};
-    const normalizedUser: Usuario = {
-      id: rawUser.id,
-      nombre: rawUser.nombre_completo || rawUser.nombre || datos.nombre,
-      nombre_completo: rawUser.nombre_completo || rawUser.nombre || datos.nombre,
-      email: rawUser.correo || rawUser.email || datos.email,
-      correo: rawUser.correo || rawUser.email || datos.email,
-      id_rol: rawUser.id_rol,
-      rol: rawUser.rol || rawUser.rol_nombre,
-      rol_nombre: rawUser.rol || rawUser.rol_nombre,
-      foto_url: rawUser.foto_url || null,
-      tenant_id: rawUser.tenant_id || null,
-      estado: (rawUser.estado || 'activo').toLowerCase(),
-      token: json.token,
-    };
-    if (json.token) {
-      localStorage.setItem('sg_auth_token', json.token);
-    }
-    return { data: normalizedUser, message: json.message };
-  },
-
+  /**
+   * Consulta el estado del usuario de la sesión y renueva su token.
+   * Requiere una sesión válida: si el servidor la rechaza lanza ApiError con status 401/403.
+   */
   async verifyUser(id: string | number): Promise<{ data: Usuario }> {
     const res = await fetch(`${API_BASE_URL}/auth/verify/${id}`, {
       headers: getAuthHeaders(),
@@ -228,10 +167,10 @@ export const api = {
     try {
       json = await res.json();
     } catch {
-      throw new Error(`El servidor respondió con código ${res.status}. No se pudo verificar el usuario.`);
+      throw new ApiError(res.status, `El servidor respondió con código ${res.status}. No se pudo verificar el usuario.`);
     }
     if (!res.ok) {
-      throw new Error(json?.message || 'No se pudo verificar el estado del usuario');
+      throw new ApiError(res.status, json?.message || 'No se pudo verificar el estado del usuario');
     }
     const rawUser = json.data || json.usuario || {};
     const refreshedToken = json.token || rawUser.token;
@@ -247,6 +186,26 @@ export const api = {
       ...(refreshedToken ? { token: refreshedToken } : {}),
     };
     return { data: normalizedUser };
+  },
+
+  /**
+   * Pide al backend la URL de consentimiento de Google Calendar para el usuario de la sesión.
+   * `returnTo` es la ruta del panel a la que se vuelve al terminar (por ejemplo "/agenda").
+   */
+  async getGoogleAuthUrl(returnTo: string): Promise<string> {
+    const res = await fetchWithAuth(
+      `${API_BASE_URL}/auth/google/url?returnTo=${encodeURIComponent(returnTo)}`
+    );
+    let json: any = null;
+    try {
+      json = await res.json();
+    } catch {
+      throw new Error(`El servidor respondió con código ${res.status}. No se pudo iniciar la vinculación con Google.`);
+    }
+    if (!res.ok || !json?.url) {
+      throw new Error(json?.message || 'No se pudo iniciar la vinculación con Google Calendar');
+    }
+    return json.url;
   },
 
   // ==========================================
@@ -616,7 +575,10 @@ export const api = {
   async createUsuario(usuario: Partial<Usuario> & { contrasena?: string }): Promise<{ data: Usuario; message: string }> {
     const nombre = usuario.nombre || usuario.nombre_completo;
     const correo = usuario.email || usuario.correo;
-    const contrasena = usuario.contrasena || 'Barber123*';
+    const contrasena = usuario.contrasena;
+    if (!contrasena) {
+      throw new Error('Debes indicar una contraseña para el usuario.');
+    }
     const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/usuarios`, {
       method: 'POST',
       body: JSON.stringify({

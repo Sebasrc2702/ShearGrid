@@ -22,9 +22,6 @@ import {
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const RAW_API = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api/v1';
-const BACKEND_ORIGIN = RAW_API.replace(/\/api(\/v1)?\/?$/, '');
-
 export const AgendaPage: React.FC = () => {
   const { currentUser, refreshUser } = useAuth();
   const isBarberRole =
@@ -60,12 +57,13 @@ export const AgendaPage: React.FC = () => {
     }
   }, []);
 
-  const handleConnectGoogleCalendar = () => {
-    const uid = currentUser?.id || '';
-    const returnTo = '/agenda';
-    window.location.href = `${BACKEND_ORIGIN}/auth/google?userId=${encodeURIComponent(
-      String(uid)
-    )}&returnTo=${encodeURIComponent(returnTo)}`;
+  // El backend arma la URL de Google para el usuario de la sesión; aquí solo se redirige a ella
+  const handleConnectGoogleCalendar = async () => {
+    try {
+      window.location.href = await api.getGoogleAuthUrl('/agenda');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo iniciar la vinculación con Google Calendar');
+    }
   };
 
   useEffect(() => {

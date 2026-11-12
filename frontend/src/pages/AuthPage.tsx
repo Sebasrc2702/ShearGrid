@@ -1,37 +1,26 @@
 import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { 
-  Lock, 
-  Mail, 
-  User, 
-  Eye, 
-  EyeOff, 
-  CheckCircle2, 
-  AlertCircle, 
-  Scissors, 
+import {
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  Scissors,
   ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const AuthPage: React.FC = () => {
-  const { currentUser, login, register } = useAuth();
+  const { currentUser, login } = useAuth();
   const navigate = useNavigate();
 
   const [isRedirecting, setIsRedirecting] = useState(false);
 
-  // Si ya está autenticado con estado activo y no está en proceso de redirección con animación de éxito, ir directamente a su tablero
-  if (currentUser && (currentUser.estado || '').toLowerCase() === 'activo' && !isRedirecting) {
-    const target = currentUser.redirectTo || '/dashboard';
-    return <Navigate to={target} replace />;
-  }
-
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  
-  // Campos del formulario (únicamente correo y contraseña para login)
-  const [nombre, setNombre] = useState('');
+  // Campos del formulario
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   // Estados de carga y feedback
@@ -39,57 +28,32 @@ export const AuthPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // Si ya está autenticado con estado activo y no está en proceso de redirección con animación de éxito, ir directamente a su tablero
+  if (currentUser && (currentUser.estado || '').toLowerCase() === 'activo' && !isRedirecting) {
+    const target = currentUser.redirectTo || '/dashboard';
+    return <Navigate to={target} replace />;
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (mode === 'register') {
-      if (!nombre.trim()) {
-        setErrorMsg('El nombre completo es obligatorio');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setErrorMsg('Las contraseñas no coinciden');
-        return;
-      }
-      if (password.length < 4) {
-        setErrorMsg('La contraseña debe tener al menos 4 caracteres');
-        return;
-      }
-    }
-
     setLoading(true);
     try {
-      if (mode === 'login') {
-        const res = await login(email, password);
-        if (res.success) {
-          setIsRedirecting(true);
-          const userName = res.usuario?.nombre || 'Usuario';
-          const userRole = res.usuario?.rol_nombre || 'Usuario';
-          setSuccessMsg(`¡Bienvenido al sistema, ${userName}! Has iniciado sesión exitosamente.`);
-          sessionStorage.setItem('sg_welcome_toast', `Sesión activa como ${userRole}. Espacio de trabajo cargado.`);
-          const target = res.usuario?.redirectTo || '/dashboard';
-          setTimeout(() => {
-            navigate(target);
-          }, 1000);
-        } else {
-          setErrorMsg(res.message);
-        }
+      const res = await login(email, password);
+      if (res.success) {
+        setIsRedirecting(true);
+        const userName = res.usuario?.nombre || 'Usuario';
+        const userRole = res.usuario?.rol_nombre || 'Usuario';
+        setSuccessMsg(`¡Bienvenido al sistema, ${userName}! Has iniciado sesión exitosamente.`);
+        sessionStorage.setItem('sg_welcome_toast', `Sesión activa como ${userRole}. Espacio de trabajo cargado.`);
+        const target = res.usuario?.redirectTo || '/dashboard';
+        setTimeout(() => {
+          navigate(target);
+        }, 1000);
       } else {
-        const res = await register(nombre, email, password);
-        if (res.success) {
-          setIsRedirecting(true);
-          const userName = res.usuario?.nombre || nombre;
-          setSuccessMsg(`¡Cuenta registrada exitosamente! Bienvenido, ${userName}.`);
-          sessionStorage.setItem('sg_welcome_toast', `¡Cuenta activada! Bienvenido al sistema.`);
-          const target = res.usuario?.redirectTo || '/dashboard';
-          setTimeout(() => {
-            navigate(target);
-          }, 1000);
-        } else {
-          setErrorMsg(res.message);
-        }
+        setErrorMsg(res.message);
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error en la autenticación');
@@ -116,30 +80,6 @@ export const AuthPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Selector de Modo: Iniciar Sesión / Registrarse */}
-        <div style={styles.tabsContainer}>
-          <button
-            type="button"
-            onClick={() => { setMode('login'); setErrorMsg(null); }}
-            style={{
-              ...styles.tabBtn,
-              ...(mode === 'login' ? styles.tabBtnActive : {}),
-            }}
-          >
-            Iniciar Sesión
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode('register'); setErrorMsg(null); }}
-            style={{
-              ...styles.tabBtn,
-              ...(mode === 'register' ? styles.tabBtnActive : {}),
-            }}
-          >
-            Crear Cuenta
-          </button>
-        </div>
-
         {/* Mensajes de Alerta */}
         {errorMsg && (
           <div style={styles.alertError}>
@@ -156,23 +96,6 @@ export const AuthPage: React.FC = () => {
 
         {/* Formulario */}
         <form onSubmit={handleSubmit} style={styles.form}>
-          {mode === 'register' && (
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Nombre Completo</label>
-              <div style={styles.inputWrapper}>
-                <User size={18} color="#94a3b8" style={styles.inputIcon} />
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej. Juan Pérez"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  style={styles.input}
-                />
-              </div>
-            </div>
-          )}
-
           <div style={styles.formGroup}>
             <label style={styles.label}>Correo Electrónico</label>
             <div style={styles.inputWrapper}>
@@ -211,23 +134,6 @@ export const AuthPage: React.FC = () => {
             </div>
           </div>
 
-          {mode === 'register' && (
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Confirmar Contraseña</label>
-              <div style={styles.inputWrapper}>
-                <Lock size={18} color="#94a3b8" style={styles.inputIcon} />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  placeholder="••••••••"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  style={styles.input}
-                />
-              </div>
-            </div>
-          )}
-
           <button
             type="submit"
             disabled={loading || isRedirecting}
@@ -243,12 +149,16 @@ export const AuthPage: React.FC = () => {
               <span>Verificando credenciales...</span>
             ) : (
               <>
-                <span>{mode === 'login' ? 'Ingresar al Sistema' : 'Registrar Cuenta'}</span>
+                <span>Ingresar al Sistema</span>
                 <ArrowRight size={18} />
               </>
             )}
           </button>
         </form>
+
+        <p style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.85rem', color: '#64748b' }}>
+          ¿No tienes cuenta? Pídele al administrador de tu barbería que la cree.
+        </p>
       </div>
     </div>
   );

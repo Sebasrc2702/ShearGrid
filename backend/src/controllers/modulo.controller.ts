@@ -5,12 +5,24 @@ export class ModuloController {
   /**
    * GET /api/v1/modulos
    * Devuelve la lista estructurada de módulos del sistema con sus opciones correspondientes.
+   * Un usuario normal solo ve las opciones de su propio rol; el SUPERADMIN puede consultar cualquiera.
    */
   static async getAll(req: Request, res: Response): Promise<void> {
     try {
-      const includeInactive = req.query.all === 'true';
-      const idRolParam = req.query.id_rol ? parseInt(req.query.id_rol as string, 10) : undefined;
-      const idRol = (idRolParam && !isNaN(idRolParam)) ? idRolParam : undefined;
+      const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
+
+      let includeInactive = false;
+      let idRol: number | undefined = req.user?.idRol;
+
+      if (esSuperAdmin) {
+        includeInactive = req.query.all === 'true';
+        const idRolParam = req.query.id_rol ? parseInt(req.query.id_rol as string, 10) : undefined;
+        idRol = idRolParam && !isNaN(idRolParam) ? idRolParam : undefined;
+      } else if (!idRol) {
+        // Sin rol asignado no hay opciones que mostrar
+        res.status(200).json({ success: true, data: [] });
+        return;
+      }
 
       const modulos = await ModuloModel.findAllWithOpciones(includeInactive, idRol);
       res.status(200).json({

@@ -1,36 +1,46 @@
 import { Router } from 'express';
 import { SeguridadController } from '../controllers/seguridad.controller';
-import { authenticateToken, tenantContext } from '../middlewares/auth.middleware';
+import { authenticateToken, tenantContext, requireRole } from '../middlewares/auth.middleware';
 
 const router = Router();
 
-// Proteger todas las rutas de seguridad con autenticación y contexto de tenant
+// Todas las rutas de seguridad exigen sesión y contexto de barbería
 router.use(authenticateToken);
 router.use(tenantContext);
 
+// Gestión de usuarios: dueños/administradores (solo dentro de su barbería) y SUPERADMIN
+const gestionUsuarios = requireRole(['SUPERADMIN', 'OWNER', 'ADMIN']);
+// Roles, permisos, opciones y módulos son globales (compartidos por todas las barberías)
+const soloSuperAdmin = requireRole(['SUPERADMIN']);
+
 // Usuarios CRUD (con aislamiento multi-tenant)
-router.get('/usuarios', SeguridadController.getUsuarios);
-router.post('/usuarios', SeguridadController.createUsuario);
-router.put('/usuarios/:id', SeguridadController.updateUsuario);
-router.delete('/usuarios/:id', SeguridadController.deleteUsuario);
+router.get('/usuarios', gestionUsuarios, SeguridadController.getUsuarios);
+router.post('/usuarios', gestionUsuarios, SeguridadController.createUsuario);
+router.put('/usuarios/:id', gestionUsuarios, SeguridadController.updateUsuario);
+router.patch('/usuarios/:id/estado', gestionUsuarios, SeguridadController.updateUsuarioEstado);
+router.delete('/usuarios/:id', gestionUsuarios, SeguridadController.deleteUsuario);
 
 // Roles
-router.get('/roles', SeguridadController.getRoles);
-router.post('/roles', SeguridadController.createRol);
+router.get('/roles', gestionUsuarios, SeguridadController.getRoles);
+router.post('/roles', soloSuperAdmin, SeguridadController.createRol);
 
 // Matriz de permisos (rutas directas y anidadas para evitar 404)
-router.get('/permisos', SeguridadController.getPermisos);
-router.get('/roles/permisos', SeguridadController.getPermisos);
-router.put('/permisos', SeguridadController.updatePermiso);
-router.put('/roles/:id_rol/opciones/:id_opcion/permisos', SeguridadController.updatePermisoPorParams);
+router.get('/permisos', gestionUsuarios, SeguridadController.getPermisos);
+router.get('/roles/permisos', gestionUsuarios, SeguridadController.getPermisos);
+router.put('/permisos', soloSuperAdmin, SeguridadController.updatePermiso);
+router.put(
+  '/roles/:id_rol/opciones/:id_opcion/permisos',
+  soloSuperAdmin,
+  SeguridadController.updatePermisoPorParams
+);
 
 // Opciones del sistema (Control de Opciones)
-router.get('/opciones', SeguridadController.getOpciones);
-router.post('/opciones', SeguridadController.createOpcion);
-router.put('/opciones/:id/toggle', SeguridadController.toggleOpcion);
+router.get('/opciones', soloSuperAdmin, SeguridadController.getOpciones);
+router.post('/opciones', soloSuperAdmin, SeguridadController.createOpcion);
+router.put('/opciones/:id/toggle', soloSuperAdmin, SeguridadController.toggleOpcion);
 
 // Módulos del sistema
-router.get('/modulos', SeguridadController.getModulos);
-router.post('/modulos', SeguridadController.createModulo);
+router.get('/modulos', soloSuperAdmin, SeguridadController.getModulos);
+router.post('/modulos', soloSuperAdmin, SeguridadController.createModulo);
 
 export default router;

@@ -1,7 +1,11 @@
 import { pool } from '../config/db';
-import { verifyPassword } from '../utils/hash';
+import { hashPassword, needsRehash, verifyPassword } from '../utils/hash';
 import { signToken } from '../utils/jwt';
 import { JwtUserPayload, LoginResponseDTO, PermisoModulo } from '../types/auth';
+
+// Hash de una contraseña aleatoria descartada. Se compara contra él cuando el correo no existe,
+// para que la respuesta tarde lo mismo y no revele qué correos están registrados.
+const HASH_SENUELO = '$2b$10$bdqc8bo9yz8Cp5OCygZK1u.hgpWYV2aw9rZDzRtefdtTpcWkOkQMO';
 
 export class AuthError extends Error {
   statusCode: number;
@@ -49,6 +53,7 @@ export class AuthService {
 
     const userRes = await pool.query(queryUsuario, [correoNormalizado]);
     if (userRes.rows.length === 0) {
+      verifyPassword(contrasena, HASH_SENUELO);
       throw new AuthError(401, 'Credenciales inválidas. Correo o contraseña incorrectos.');
     }
 
@@ -58,6 +63,18 @@ export class AuthService {
     const passwordValido = verifyPassword(contrasena, user.contrasena_hash);
     if (!passwordValido) {
       throw new AuthError(401, 'Credenciales inválidas. Correo o contraseña incorrectos.');
+    }
+
+    // Las cuentas con el formato de hash heredado migran a bcrypt al entrar correctamente
+    if (needsRehash(user.contrasena_hash)) {
+      try {
+        await pool.query('UPDATE usuarios SET contrasena_hash = $1 WHERE id::text = $2', [
+          hashPassword(contrasena),
+          user.id,
+        ]);
+      } catch (rehashError) {
+        console.warn('⚠️ [AuthService.login] No se pudo migrar el hash de la contraseña:', rehashError);
+      }
     }
 
     // 3. Verificar estado del usuario
