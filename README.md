@@ -241,7 +241,4 @@ Desde la raíz del proyecto:
 
 ## 👨‍💻 Autor y Contribuciones
 
-Desarrollado con dedicación por **Sebastian Ruiz Chavarro** y el equipo de ingeniería de **BarberFlow**.
-
-¿Encontraste un error o quieres sugerir una mejora? Abre un *Issue* o envía un *Pull Request*.
-
+Desarrollado con dedicación por **Sebastian Ruiz Chavarro** y **Sergio Munevar**.
