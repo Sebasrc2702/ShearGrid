@@ -32,8 +32,8 @@ export class AuthController {
    */
   static async login(req: Request, res: Response): Promise<void> {
     try {
-      const correo = req.body.correo || req.body.email;
-      const contrasena = req.body.contrasena || req.body.password;
+      const correo = req.body?.correo || req.body?.email;
+      const contrasena = req.body?.contrasena || req.body?.password;
 
       if (!correo || !contrasena) {
         res.status(400).json({
