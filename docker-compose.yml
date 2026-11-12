@@ -10,7 +10,8 @@ services:
     container_name: barberflow-backend
     restart: always
     ports:
-      - "3000:3000"
+      - "3001:3001"
+      - "3000:3001"
     volumes:
       # Sincronización en tiempo real del código fuente entre el host y el contenedor
       - ./backend:/app
@@ -18,9 +19,10 @@ services:
       # Evita colisiones de dependencias entre Windows/macOS y el contenedor Docker
       - /app/node_modules
     env_file:
-      - ./backend/.env
+      - path: ./backend/.env
+        required: false
     environment:
-      - PORT=3000
+      - PORT=3001
       - NODE_ENV=development
     command: npm run dev
     networks:

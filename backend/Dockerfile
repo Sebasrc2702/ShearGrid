@@ -19,11 +19,11 @@ RUN npm install
 # Copiar el resto del código fuente del backend
 COPY . .
 
-# Exponer el puerto del servidor Express
-EXPOSE 3000
+# Exponer los puertos del servidor Express (3001 predeterminado del proyecto y 3000 alternativo)
+EXPOSE 3001 3000
 
 # Variables de entorno por defecto dentro del contenedor
-ENV PORT=3000
+ENV PORT=3001
 ENV NODE_ENV=development
 
 # Comando predeterminado: desarrollo en caliente con tsx watch
