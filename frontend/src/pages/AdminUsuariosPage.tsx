@@ -17,7 +17,7 @@ export const AdminUsuariosPage: React.FC = () => {
   const [form, setForm] = useState({
     nombre: '',
     email: '',
-    contrasena: 'Barber123*',
+    contrasena: '',
     rol: 'BARBER',
     id_rol: 3,
   });
@@ -58,7 +58,7 @@ export const AdminUsuariosPage: React.FC = () => {
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    setForm({ nombre: '', email: '', contrasena: 'Barber123*', rol: 'BARBER', id_rol: 3 });
+    setForm({ nombre: '', email: '', contrasena: '', rol: 'BARBER', id_rol: 3 });
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -252,6 +252,9 @@ export const AdminUsuariosPage: React.FC = () => {
               <input
                 type="text"
                 required
+                minLength={8}
+                placeholder="Mínimo 8 caracteres"
+                autoComplete="off"
                 value={form.contrasena}
                 onChange={(e) => setForm({ ...form, contrasena: e.target.value })}
                 style={styles.input}

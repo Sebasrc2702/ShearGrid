@@ -25,10 +25,6 @@ import {
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const BACKEND_ORIGIN =
-  import.meta.env.VITE_BACKEND_URL ||
-  (window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin);
-
 export const DashboardPage: React.FC = () => {
   const { currentUser } = useAuth();
   const [resumen, setResumen] = useState<DashboardResumen | null>(null);
@@ -88,12 +84,13 @@ export const DashboardPage: React.FC = () => {
     }).format(amount);
   };
 
-  const handleConnectGoogleCalendar = () => {
-    const uid = currentUser?.id || '';
-    const returnTo = '/dashboard';
-    window.location.href = `${BACKEND_ORIGIN}/auth/google?userId=${encodeURIComponent(
-      String(uid)
-    )}&returnTo=${encodeURIComponent(returnTo)}`;
+  // El backend arma la URL de Google para el usuario de la sesión; aquí solo se redirige a ella
+  const handleConnectGoogleCalendar = async () => {
+    try {
+      window.location.href = await api.getGoogleAuthUrl('/dashboard');
+    } catch (err: any) {
+      alert(err.message || 'No se pudo iniciar la vinculación con Google Calendar');
+    }
   };
 
   const kpis = resumen?.kpis || {

@@ -1,12 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Usuario } from '../types';
-import { api } from '../services/api';
+import { api, ApiError, SESSION_EXPIRED_EVENT } from '../services/api';
 
 interface AuthContextType {
   currentUser: Usuario | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; message: string; usuario?: Usuario }>;
-  register: (nombre: string, email: string, password: string) => Promise<{ success: boolean; message: string; usuario?: Usuario }>;
   logout: () => void;
   refreshUser: () => Promise<void>;
   updateCurrentUserState: (updated: Partial<Usuario>) => void;
@@ -60,7 +59,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     } catch (err: any) {
-      if (err.message && err.message.toLowerCase().includes('inactivo')) {
+      // El servidor rechazó la sesión (token vencido o inválido, usuario desactivado): se cierra
+      const sesionRechazada = err instanceof ApiError && (err.status === 401 || err.status === 403);
+      if (sesionRechazada || (err.message && err.message.toLowerCase().includes('inactivo'))) {
         logout();
       }
     }
@@ -88,6 +89,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       refreshUser();
     }
   }, []);
+
+  // Cualquier petición que reciba 401 avisa con este evento: se cierra la sesión y el
+  // enrutador devuelve al usuario a la pantalla de inicio de sesión.
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED_EVENT, logout);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, logout);
+    };
+  }, [logout]);
 
   // Escuchar eventos globales de cambio de usuario o desactivación
   useEffect(() => {
@@ -128,31 +138,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (nombre: string, email: string, password: string): Promise<{ success: boolean; message: string; usuario?: Usuario }> => {
-    try {
-      const res = await api.register({ nombre, email, password });
-      if ((res.data.estado || '').toLowerCase() !== 'activo') {
-        return {
-          success: false,
-          message: 'Cuenta creada pero se encuentra pendiente de activación.',
-        };
-      }
-      setCurrentUser(res.data);
-      localStorage.setItem('sg_active_user', JSON.stringify(res.data));
-      window.dispatchEvent(new CustomEvent('sg:modulos-updated'));
-      return { success: true, message: res.message, usuario: res.data };
-    } catch (err: any) {
-      return { success: false, message: err.message || 'Error al registrar usuario' };
-    }
-  };
-
   return (
     <AuthContext.Provider
       value={{
         currentUser,
         isAuthenticated: !!currentUser && (currentUser.estado || '').toLowerCase() === 'activo',
         login,
-        register,
         logout,
         refreshUser,
         updateCurrentUserState,

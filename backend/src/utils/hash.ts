@@ -1,44 +1,51 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 
-const SALT = 'barberflow_salt_2026';
+const BCRYPT_RONDAS = 10;
+const FORMATO_BCRYPT = /^\$2[abxy]\$\d{2}\$/;
+
+// Formato heredado: PBKDF2-SHA512 con sal fija (128 caracteres hexadecimales).
+// Solo se acepta para que esas cuentas puedan entrar y migrar a bcrypt en ese mismo inicio de sesión.
+const SAL_PBKDF2_HEREDADA = 'barberflow_salt_2026';
+const FORMATO_PBKDF2_HEREDADO = /^[0-9a-f]{128}$/i;
 
 export function hashPassword(password: string): string {
-  // Genera hash bcrypt estándar con 10 rondas de salt
-  return bcrypt.hashSync(password, 10);
+  return bcrypt.hashSync(password, BCRYPT_RONDAS);
 }
 
-export function verifyPassword(password: string, hash: string): boolean {
-  if (!hash || !password) return false;
+function igualesEnTiempoConstante(a: string, b: string): boolean {
+  const bufferA = Buffer.from(a);
+  const bufferB = Buffer.from(b);
+  return bufferA.length === bufferB.length && crypto.timingSafeEqual(bufferA, bufferB);
+}
 
-  // 1. Verificación nativa con Bcrypt ($2a$, $2b$, $2y$, etc.)
-  if (
-    hash.startsWith('$2a$') ||
-    hash.startsWith('$2b$') ||
-    hash.startsWith('$2y$') ||
-    hash.startsWith('$2x$')
-  ) {
+/**
+ * Compara la contraseña escrita contra el hash guardado.
+ * Un valor guardado que no sea un hash reconocido (texto plano, marcadores "demo", vacío) nunca
+ * valida: esa cuenta necesita que se le asigne una contraseña nueva.
+ */
+export function verifyPassword(password: string, storedHash: string | null | undefined): boolean {
+  if (!password || !storedHash) return false;
+
+  if (FORMATO_BCRYPT.test(storedHash)) {
     try {
-      if (bcrypt.compareSync(password, hash)) {
-        return true;
-      }
-    } catch (e) {
-      console.error('Error al verificar hash bcrypt:', e);
+      return bcrypt.compareSync(password, storedHash);
+    } catch {
+      return false;
     }
   }
 
-  // 2. Compatibilidad con hashes PBKDF2 sha512 heredados
-  try {
-    const computedPbkdf2 = crypto.pbkdf2Sync(password, SALT, 1000, 64, 'sha512').toString('hex');
-    if (computedPbkdf2 === hash) {
-      return true;
-    }
-  } catch (e) {}
-
-  // 3. Compatibilidad con texto plano o demo_hash
-  if (hash.includes('demo_hash')) {
-    return password === 'admin123' || password === 'sebas123';
+  if (FORMATO_PBKDF2_HEREDADO.test(storedHash)) {
+    const calculado = crypto
+      .pbkdf2Sync(password, SAL_PBKDF2_HEREDADA, 1000, 64, 'sha512')
+      .toString('hex');
+    return igualesEnTiempoConstante(calculado, storedHash.toLowerCase());
   }
 
-  return password === hash;
+  return false;
+}
+
+/** Indica si el hash guardado debe regenerarse con bcrypt tras un inicio de sesión correcto. */
+export function needsRehash(storedHash: string): boolean {
+  return !FORMATO_BCRYPT.test(storedHash);
 }

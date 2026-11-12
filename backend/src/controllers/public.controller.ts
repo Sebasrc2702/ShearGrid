@@ -51,9 +51,9 @@ export class PublicController {
         ORDER BY popular DESC, nombre ASC
       `, [tenant.id]);
 
-      // 4. Consultar barberos activos de la barbería
+      // 4. Consultar barberos activos de la barbería (sin correo: es una respuesta pública)
       const { rows: barberos } = await pool.query(`
-        SELECT id, nombre_completo, correo, foto_url, rol
+        SELECT id, nombre_completo, foto_url, rol
         FROM usuarios
         WHERE tenant_id = $1 AND estado = 'ACTIVO' AND rol IN ('BARBER', 'OWNER')
         ORDER BY nombre_completo ASC
@@ -436,19 +436,19 @@ export class PublicController {
         console.error('❌ [PublicController.reservarCita] Error al despachar correo SMTP al cliente:', emailErr?.message || emailErr);
       }
 
+      // El token de confirmación solo viaja en el correo: devolverlo aquí permitiría confirmar
+      // la cita sin tener acceso al buzón indicado.
       res.status(201).json({
         success: true,
         message: '¡Reserva solicitada exitosamente! Se ha enviado un correo con tu enlace de confirmación.',
         data: {
           id: cita.id,
           estado: 'PENDIENTE',
-          token_confirmacion: cita.token_confirmacion,
           fecha: cita.fecha,
           hora_inicio: cita.hora_inicio.substring(0, 5),
           hora_fin: cita.hora_fin.substring(0, 5),
           servicio_nombre: servicio.nombre,
           barbero_nombre: barbero.nombre_completo,
-          barbero_correo: barbero.correo,
           cliente_nombre: cita.cliente_nombre,
           cliente_correo: cita.cliente_correo
         }
@@ -536,13 +536,25 @@ export class PublicController {
         }
       }
 
+      // Respuesta pública: solo los campos que muestra la página de confirmación. La fila "cita"
+      // contiene datos internos (credenciales de Google del barbero, ids, correos) que no deben salir.
       res.status(200).json({
         success: true,
         message: '¡Tu cita ha sido confirmada y sincronizada exitosamente con el calendario!',
         data: {
-          ...cita,
-          google_event_id: cita.google_event_id,
-          google_sync: googleSyncResult
+          estado: cita.estado,
+          fecha: cita.fecha,
+          hora_inicio: cita.hora_inicio,
+          hora_fin: cita.hora_fin,
+          cliente_nombre: cita.cliente_nombre,
+          servicio_nombre: cita.servicio_nombre,
+          precio_servicio: cita.precio_servicio,
+          barbero_nombre: cita.barbero_nombre,
+          negocio_nombre: cita.negocio_nombre,
+          negocio_direccion: cita.negocio_direccion,
+          negocio_telefono: cita.negocio_telefono,
+          slug_url: cita.slug_url,
+          google_sync: googleSyncResult ? { htmlLink: googleSyncResult.htmlLink ?? null } : null
         }
       });
     } catch (error) {

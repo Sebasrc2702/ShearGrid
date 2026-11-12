@@ -7,6 +7,8 @@
     "build": "tsc && esbuild src/app.ts --bundle --platform=node --target=node20 --outfile=dist/app.js --format=cjs --external:pg-native",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "user:reset-password": "tsx src/scripts/resetPassword.ts",
     "db:init": "tsx src/database/initDb.ts",
     "db:migrate": "tsx src/database/migrate.ts",
     "db:reset-clean": "tsx src/database/resetAndSeedClean.ts",

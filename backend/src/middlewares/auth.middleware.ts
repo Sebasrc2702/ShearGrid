@@ -1,14 +1,18 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken } from '../utils/jwt';
-import { AccionPermiso } from '../types/auth';
+import { AccionPermiso, JwtUserPayload } from '../types/auth';
 import { pool } from '../config/db';
+import { getSessionUser } from '../services/sessionUser.service';
 
 /**
- * Middleware para validar el Bearer JWT e inyectar el usuario autenticado en req.user.
- * Extrae el tenant_id exclusivamente del JWT firmado y verificado en el servidor,
- * ignorando y neutralizando cualquier intento de inyectar un tenant_id ajeno en body, query o headers.
+ * Middleware que valida el Bearer JWT e inyecta el usuario autenticado en req.user.
+ *
+ * El token solo identifica al usuario (sub). El rol, la barbería y el estado se leen de la base
+ * de datos en cada petición: así un usuario desactivado, eliminado o con la barbería suspendida
+ * pierde el acceso aunque su token siga vigente, y un cambio de rol aplica de inmediato.
+ * Cualquier tenant_id enviado por el cliente en body, query o headers se ignora.
  */
-export function authenticateToken(req: Request, res: Response, next: NextFunction): void {
+export async function authenticateToken(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers['authorization'] || req.headers['x-access-token'];
 
   if (!authHeader || typeof authHeader !== 'string') {
@@ -22,16 +26,51 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
   const parts = authHeader.split(' ');
   const token = parts.length === 2 && /^Bearer$/i.test(parts[0]) ? parts[1] : authHeader;
 
+  let payload: JwtUserPayload;
   try {
-    const payload = verifyToken(token);
-    req.user = payload;
+    payload = verifyToken(token);
+  } catch {
+    res.status(401).json({
+      success: false,
+      message: 'Token de autenticación inválido o expirado',
+    });
+    return;
+  }
 
-    const esSuperAdmin = payload.rol?.toUpperCase() === 'SUPERADMIN';
+  try {
+    const usuario = await getSessionUser(String(payload.sub));
+
+    if (!usuario || !usuario.activo) {
+      res.status(401).json({
+        success: false,
+        message: 'La sesión ya no es válida: el usuario fue desactivado o eliminado.',
+      });
+      return;
+    }
+
+    const esSuperAdmin = usuario.rol === 'SUPERADMIN';
+
+    if (!esSuperAdmin && usuario.tenantBloqueado) {
+      res.status(401).json({
+        success: false,
+        message: 'La barbería se encuentra temporalmente inactiva o suspendida.',
+      });
+      return;
+    }
+
+    req.user = {
+      sub: usuario.id,
+      tenantId: usuario.tenantId,
+      rol: usuario.rol,
+      idRol: usuario.idRol,
+      nombre: usuario.nombre,
+      correo: usuario.correo,
+    };
+
     if (!esSuperAdmin) {
-      // Extraer el tenant_id estrictamente del JWT verificado
-      req.tenantId = payload.tenantId;
+      req.tenantId = usuario.tenantId;
 
-      // Ignorar y sobrescribir cualquier intento de inyectar un tenant_id ajeno en headers, body o query
+      // Ignorar cualquier intento de inyectar un tenant_id ajeno en headers, body o query
       delete req.headers['x-tenant-id'];
       if (req.body && typeof req.body === 'object') {
         delete req.body.tenant_id;
@@ -42,16 +81,16 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
         delete (req.query as Record<string, unknown>).tenantId;
       }
     } else {
-      req.tenantId = payload.tenantId || null;
+      req.tenantId = usuario.tenantId || null;
     }
 
     next();
-  } catch (_error: any) {
-    res.status(401).json({
+  } catch (error) {
+    console.error('❌ [authenticateToken] Error validando la sesión:', error);
+    res.status(500).json({
       success: false,
-      message: 'Token de autenticación inválido o expirado',
+      message: 'Error interno validando la sesión',
     });
-    return;
   }
 }
 

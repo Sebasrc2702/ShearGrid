@@ -1,5 +1,14 @@
 import { Request, Response } from 'express';
+import { pool } from '../config/db';
 import { SeguridadModel } from '../models/seguridad.model';
+import { invalidateSessionUser } from '../services/sessionUser.service';
+
+const LONGITUD_MINIMA_CONTRASENA = 8;
+const ESTADOS_USUARIO = ['ACTIVO', 'INACTIVO'];
+
+function esContrasenaValida(valor: unknown): valor is string {
+  return typeof valor === 'string' && valor.trim().length >= LONGITUD_MINIMA_CONTRASENA;
+}
 
 export class SeguridadController {
   /**
@@ -55,6 +64,14 @@ export class SeguridadController {
         return;
       }
 
+      if (!esContrasenaValida(password)) {
+        res.status(400).json({
+          success: false,
+          message: `La contraseña debe tener al menos ${LONGITUD_MINIMA_CONTRASENA} caracteres.`,
+        });
+        return;
+      }
+
       // Bloquear asignación del rol SUPERADMIN desde interfaces de usuario
       if (id_rol === 1 || String(rol || '').toUpperCase() === 'SUPERADMIN') {
         id_rol = 3;
@@ -72,6 +89,21 @@ export class SeguridadController {
           return;
         }
         tenant_id = creatorTenant;
+      } else if (!tenant_id) {
+        // El panel del SUPERADMIN todavía no permite elegir la barbería del usuario nuevo:
+        // se conserva la asignación a la primera barbería activa solo para este rol.
+        const { rows } = await pool.query(
+          "SELECT id FROM tenants WHERE estado_cuenta = 'ACTIVO' ORDER BY created_at ASC LIMIT 1"
+        );
+        tenant_id = rows[0]?.id || null;
+      }
+
+      if (!tenant_id) {
+        res.status(400).json({
+          success: false,
+          message: 'Debe indicar la barbería a la que pertenecerá el usuario.',
+        });
+        return;
       }
 
       const existing = await SeguridadModel.getUsuarioByEmail(email);
@@ -95,9 +127,9 @@ export class SeguridadController {
         message: 'Usuario registrado exitosamente en la plataforma',
         data: nuevo,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error('❌ [SeguridadController.createUsuario] Error:', error);
-      res.status(500).json({ success: false, message: error.message || 'Error al crear el usuario' });
+      res.status(500).json({ success: false, message: 'Error al crear el usuario' });
     }
   }
 
@@ -128,6 +160,25 @@ export class SeguridadController {
         return;
       }
 
+      const cambiaContrasena = typeof password === 'string' && password.trim().length > 0;
+      if (cambiaContrasena && !esContrasenaValida(password)) {
+        res.status(400).json({
+          success: false,
+          message: `La contraseña debe tener al menos ${LONGITUD_MINIMA_CONTRASENA} caracteres.`,
+        });
+        return;
+      }
+
+      const estadoNuevo = typeof estado === 'string' ? estado.trim().toUpperCase() : undefined;
+      if (estadoNuevo !== undefined && !ESTADOS_USUARIO.includes(estadoNuevo)) {
+        res.status(400).json({ success: false, message: 'El estado debe ser ACTIVO o INACTIVO.' });
+        return;
+      }
+      if (estadoNuevo && estadoNuevo !== 'ACTIVO' && id === String(req.user?.sub)) {
+        res.status(400).json({ success: false, message: 'No puedes desactivar tu propia cuenta.' });
+        return;
+      }
+
       const actualizado = await SeguridadModel.updateUsuario(
         id,
         {
@@ -135,7 +186,7 @@ export class SeguridadController {
           email,
           password,
           id_rol: rolNumerico,
-          estado,
+          estado: estadoNuevo,
         },
         targetTenantId
       );
@@ -145,14 +196,61 @@ export class SeguridadController {
         return;
       }
 
+      // El cambio de rol, estado o contraseña debe aplicar de inmediato a las sesiones abiertas
+      invalidateSessionUser(id);
+
       res.status(200).json({
         success: true,
         message: 'Usuario actualizado exitosamente',
         data: actualizado,
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error('❌ [SeguridadController.updateUsuario] Error:', error);
-      res.status(500).json({ success: false, message: error.message || 'Error al actualizar el usuario' });
+      res.status(500).json({ success: false, message: 'Error al actualizar el usuario' });
+    }
+  }
+
+  /**
+   * PATCH /api/v1/seguridad/usuarios/:id/estado
+   * Activa o desactiva un usuario. Al desactivarlo pierde el acceso aunque tenga la sesión abierta.
+   */
+  static async updateUsuarioEstado(req: Request, res: Response): Promise<void> {
+    try {
+      const id = String(req.params.id || '').trim();
+      const estado = String(req.body?.estado || '').trim().toUpperCase();
+
+      if (!id) {
+        res.status(400).json({ success: false, message: 'ID de usuario inválido' });
+        return;
+      }
+      if (!ESTADOS_USUARIO.includes(estado)) {
+        res.status(400).json({ success: false, message: 'El estado debe ser ACTIVO o INACTIVO.' });
+        return;
+      }
+      if (estado !== 'ACTIVO' && id === String(req.user?.sub)) {
+        res.status(400).json({ success: false, message: 'No puedes desactivar tu propia cuenta.' });
+        return;
+      }
+
+      const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
+      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
+
+      const actualizado = await SeguridadModel.updateUsuario(id, { estado }, targetTenantId);
+      if (!actualizado) {
+        res.status(404).json({ success: false, message: 'Usuario no encontrado o no pertenece a su barbería' });
+        return;
+      }
+
+      invalidateSessionUser(id);
+
+      res.status(200).json({
+        success: true,
+        message: `Usuario ${estado === 'ACTIVO' ? 'activado' : 'desactivado'} exitosamente`,
+        data: actualizado,
+      });
+    } catch (error) {
+      console.error('❌ [SeguridadController.updateUsuarioEstado] Error:', error);
+      res.status(500).json({ success: false, message: 'Error al cambiar el estado del usuario' });
     }
   }
 
@@ -168,6 +266,11 @@ export class SeguridadController {
         return;
       }
 
+      if (id === String(req.user?.sub)) {
+        res.status(400).json({ success: false, message: 'No puedes eliminar tu propia cuenta.' });
+        return;
+      }
+
       const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
       const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
 
@@ -177,13 +280,15 @@ export class SeguridadController {
         return;
       }
 
+      invalidateSessionUser(id);
+
       res.status(200).json({
         success: true,
         message: 'Usuario eliminado exitosamente',
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error('❌ [SeguridadController.deleteUsuario] Error:', error);
-      res.status(500).json({ success: false, message: error.message || 'Error al eliminar el usuario' });
+      res.status(500).json({ success: false, message: 'Error al eliminar el usuario' });
     }
   }
 

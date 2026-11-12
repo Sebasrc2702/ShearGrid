@@ -243,8 +243,7 @@ export class BarberoController {
         data: {
           barbero: {
             id: barbero.id,
-            nombre: barbero.nombre_completo,
-            correo: barbero.correo
+            nombre: barbero.nombre_completo
           },
           fecha: fechaStr,
           dia_semana: diaSemana,
