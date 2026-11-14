@@ -21,7 +21,17 @@ function rutaDeRetornoSegura(valor: unknown): string {
 }
 
 function redirigirAlPanel(res: Response, ruta: string, params: Record<string, string>): void {
-  const frontendBase = (process.env.APP_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  const frontendBase = (
+    process.env.FRONTEND_URL ||
+    process.env.APP_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '') ||
+    'http://localhost:3000'
+  )
+    .trim()
+    .replace(/localhost:5173\b/gi, 'localhost:3000')
+    .replace(/\/+$/, '');
   res.redirect(`${frontendBase}${ruta}?${new URLSearchParams(params).toString()}`);
 }
 
@@ -32,8 +42,8 @@ export class AuthController {
    */
   static async login(req: Request, res: Response): Promise<void> {
     try {
-      const correo = req.body.correo || req.body.email;
-      const contrasena = req.body.contrasena || req.body.password;
+      const correo = req.body?.correo || req.body?.email;
+      const contrasena = req.body?.contrasena || req.body?.password;
 
       if (!correo || !contrasena) {
         res.status(400).json({

@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
-import { Usuario } from '../types';
+import { Usuario, Tenant } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
-import { Users, Plus, RefreshCw, CheckCircle2, AlertCircle, UserCheck } from 'lucide-react';
+import { Users, Plus, RefreshCw, CheckCircle2, AlertCircle, UserCheck, Edit3, Building2 } from 'lucide-react';
 
 export const AdminUsuariosPage: React.FC = () => {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<string | number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -20,19 +22,24 @@ export const AdminUsuariosPage: React.FC = () => {
     contrasena: '',
     rol: 'BARBER',
     id_rol: 3,
+    tenant_id: '',
   });
 
   const fetchData = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await api.getUsuarios();
-      const visibles = (res.data || []).filter(
+      const [resUsers, resTenants] = await Promise.all([
+        api.getUsuarios(),
+        api.getAdminTenants().catch(() => ({ data: [] as Tenant[] })),
+      ]);
+      const visibles = (resUsers.data || []).filter(
         (u) =>
           (u.rol || u.rol_nombre || '').toUpperCase() !== 'SUPERADMIN' &&
           Number(u.id_rol) !== 1
       );
       setUsuarios(visibles);
+      setTenants(resTenants.data || []);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al consultar usuarios');
     } finally {
@@ -56,35 +63,86 @@ export const AdminUsuariosPage: React.FC = () => {
     }
   };
 
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setForm({ nombre: '', email: '', contrasena: '', rol: 'BARBER', id_rol: 3 });
+  const handleOpenCreateModal = () => {
+    setEditingUserId(null);
+    setForm({
+      nombre: '',
+      email: '',
+      contrasena: '',
+      rol: 'BARBER',
+      id_rol: 3,
+      tenant_id: tenants[0]?.id || '',
+    });
+    setIsModalOpen(true);
   };
 
-  const handleCreateUser = async (e: React.FormEvent) => {
+  const handleOpenEditModal = (u: Usuario) => {
+    setEditingUserId(u.id);
+    const currentRol = (u.rol || u.rol_nombre || 'BARBER').toUpperCase() === 'OWNER' ? 'OWNER' : 'BARBER';
+    setForm({
+      nombre: u.nombre_completo || u.nombre || '',
+      email: u.correo || u.email || '',
+      contrasena: '',
+      rol: currentRol,
+      id_rol: currentRol === 'OWNER' ? 2 : 3,
+      tenant_id: u.tenant_id || '',
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingUserId(null);
+    setForm({ nombre: '', email: '', contrasena: '', rol: 'BARBER', id_rol: 3, tenant_id: '' });
+  };
+
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSubmitting(true);
     try {
       const safeRol = form.rol === 'OWNER' ? 'OWNER' : 'BARBER';
       const idRolMap: Record<string, number> = { OWNER: 2, BARBER: 3 };
-      await api.createUsuario({
-        nombre: form.nombre,
-        email: form.email,
-        contrasena: form.contrasena,
-        rol: safeRol,
-        id_rol: idRolMap[safeRol] || 3,
-      });
-      setSuccessMsg('Usuario registrado con éxito en la barbería.');
+
+      if (editingUserId !== null) {
+        await api.updateUsuario(editingUserId, {
+          nombre: form.nombre,
+          email: form.email,
+          ...(form.contrasena.trim() ? { contrasena: form.contrasena.trim() } : {}),
+          rol: safeRol,
+          id_rol: idRolMap[safeRol] || 3,
+          ...(form.tenant_id ? { tenant_id: form.tenant_id } : {}),
+        });
+        setSuccessMsg('Datos del usuario actualizados correctamente.');
+      } else {
+        await api.createUsuario({
+          nombre: form.nombre,
+          email: form.email,
+          contrasena: form.contrasena,
+          rol: safeRol,
+          id_rol: idRolMap[safeRol] || 3,
+          ...(form.tenant_id ? { tenant_id: form.tenant_id } : {}),
+        });
+        setSuccessMsg('Usuario registrado con éxito en la barbería.');
+      }
+
       handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al crear el usuario');
+      setErrorMsg(err.message || 'Error al guardar el usuario');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const tenantMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    tenants.forEach((t) => {
+      map[t.id] = t.nombre_comercial;
+    });
+    return map;
+  }, [tenants]);
 
   const columns = useMemo<DataTableColumn<Usuario>[]>(
     () => [
@@ -102,6 +160,29 @@ export const AdminUsuariosPage: React.FC = () => {
         header: 'Correo Electrónico',
         render: (u) => <span>{u.correo || u.email}</span>,
       },
+      ...(tenants.length > 0
+        ? [
+            {
+              key: 'barberia',
+              header: 'Barbería Asignada',
+              render: (u: Usuario) => (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    fontSize: '0.82rem',
+                    color: '#334155',
+                    fontWeight: 600,
+                  }}
+                >
+                  <Building2 size={13} color="#2563eb" />
+                  {(u.tenant_id && tenantMap[u.tenant_id]) || 'Asignación local'}
+                </span>
+              ),
+            },
+          ]
+        : []),
       {
         key: 'rol',
         header: 'Rol de Sistema',
@@ -126,19 +207,33 @@ export const AdminUsuariosPage: React.FC = () => {
       },
       {
         key: 'accion',
-        header: 'Acción',
+        header: 'Acciones',
         align: 'right',
         render: (u) => (
-          <button
-            onClick={() => handleToggleStatus(u.id, u.estado)}
-            style={styles.toggleBtn}
-          >
-            {(u.estado || '').toLowerCase() === 'activo' ? 'Desactivar' : 'Activar'}
-          </button>
+          <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+            <button
+              onClick={() => handleOpenEditModal(u)}
+              style={{
+                ...styles.toggleBtn,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                color: '#1e293b',
+              }}
+            >
+              <Edit3 size={13} /> Editar
+            </button>
+            <button
+              onClick={() => handleToggleStatus(u.id, u.estado)}
+              style={styles.toggleBtn}
+            >
+              {(u.estado || '').toLowerCase() === 'activo' ? 'Desactivar' : 'Activar'}
+            </button>
+          </div>
         ),
       },
     ],
-    [usuarios]
+    [usuarios, tenants, tenantMap]
   );
 
   return (
@@ -148,7 +243,7 @@ export const AdminUsuariosPage: React.FC = () => {
         <div>
           <h2 style={styles.title}>Usuarios Globales</h2>
           <p style={styles.subtitle}>
-            Módulo Administración &bull; Gestión centralizada de credenciales, roles y activación
+            Módulo Administración &bull; Gestión centralizada de credenciales, barberías asignadas, roles y activación
           </p>
         </div>
         <div style={styles.headerActions}>
@@ -156,7 +251,7 @@ export const AdminUsuariosPage: React.FC = () => {
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             Refrescar
           </button>
-          <button onClick={() => setIsModalOpen(true)} style={styles.primaryActionBtn}>
+          <button onClick={handleOpenCreateModal} style={styles.primaryActionBtn}>
             <Plus size={17} />
             + Nuevo Usuario
           </button>
@@ -187,7 +282,16 @@ export const AdminUsuariosPage: React.FC = () => {
         rowKey={(u) => u.id}
         searchPlaceholder="Buscar por nombre, correo, rol o estado..."
         searchMatcher={(u, q) =>
-          [u.nombre_completo, u.nombre, u.correo, u.email, u.rol, u.rol_nombre, u.estado]
+          [
+            u.nombre_completo,
+            u.nombre,
+            u.correo,
+            u.email,
+            u.rol,
+            u.rol_nombre,
+            u.estado,
+            u.tenant_id ? tenantMap[u.tenant_id] : '',
+          ]
             .filter(Boolean)
             .join(' ')
             .toLowerCase()
@@ -198,17 +302,17 @@ export const AdminUsuariosPage: React.FC = () => {
         emptyMessage="No hay usuarios registrados en la barbería."
       />
 
-      {/* Modal Emergente Centrado con Desenfoque (backdrop-blur-sm) */}
+      {/* Modal Reutilizable para Crear y Editar Usuario */}
       <Modal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
-        title="Crear Nuevo Usuario"
-        subtitle="Asigna rol y credenciales iniciales en la plataforma"
+        title={editingUserId !== null ? 'Editar Usuario' : 'Crear Nuevo Usuario'}
+        subtitle="Asigna barbería, rol y credenciales en la plataforma"
         icon={<UserCheck size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
         maxWidth="540px"
       >
-        <form onSubmit={handleCreateUser} style={styles.form}>
+        <form onSubmit={handleSaveUser} style={styles.form}>
           <div>
             <label style={styles.label}>Nombre Completo *</label>
             <input
@@ -233,6 +337,25 @@ export const AdminUsuariosPage: React.FC = () => {
             />
           </div>
 
+          {tenants.length > 0 && (
+            <div>
+              <label style={styles.label}>Barbería Asignada (Tenant) *</label>
+              <select
+                required
+                value={form.tenant_id}
+                onChange={(e) => setForm({ ...form, tenant_id: e.target.value })}
+                style={styles.input}
+              >
+                <option value="">-- Seleccionar barbería --</option>
+                {tenants.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.nombre_comercial} (/{t.slug_url})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div style={styles.formRow}>
             <div style={{ flex: 1.2 }}>
               <label style={styles.label}>Rol *</label>
@@ -248,13 +371,15 @@ export const AdminUsuariosPage: React.FC = () => {
               />
             </div>
             <div style={{ flex: 1 }}>
-              <label style={styles.label}>Contraseña *</label>
+              <label style={styles.label}>
+                Contraseña {editingUserId !== null ? '(Opcional)' : '*'}
+              </label>
               <input
-                type="text"
-                required
+                type="password"
+                required={editingUserId === null}
                 minLength={8}
-                placeholder="Mínimo 8 caracteres"
-                autoComplete="off"
+                placeholder={editingUserId !== null ? 'Dejar vacío para mantener' : 'Mínimo 8 caracteres'}
+                autoComplete="new-password"
                 value={form.contrasena}
                 onChange={(e) => setForm({ ...form, contrasena: e.target.value })}
                 style={styles.input}
@@ -268,7 +393,11 @@ export const AdminUsuariosPage: React.FC = () => {
             </button>
             <button type="submit" disabled={submitting} style={styles.submitBtn}>
               <UserCheck size={16} />
-              {submitting ? 'Registrando...' : 'Registrar Usuario'}
+              {submitting
+                ? 'Guardando...'
+                : editingUserId !== null
+                ? 'Guardar Cambios'
+                : 'Registrar Usuario'}
             </button>
           </div>
         </form>

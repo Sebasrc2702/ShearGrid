@@ -11,6 +11,7 @@ export interface EmailClienteOptions {
   fecha: string;
   horaInicio: string;
   tokenConfirmacion: string;
+  frontendBaseUrl?: string;
 }
 
 export interface EmailBarberoOptions {
@@ -42,9 +43,9 @@ export interface EmailConfirmadaGoogleOptions {
 }
 
 function reloadEnvVars() {
-  dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: true });
-  dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env'), override: true });
-  dotenv.config({ path: path.resolve(__dirname, '../../.env'), override: true });
+  dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+  dotenv.config({ path: path.resolve(process.cwd(), 'backend/.env') });
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 }
 
 reloadEnvVars();
@@ -87,9 +88,24 @@ if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
 }
 
 class EmailService {
-  private getAppUrl(): string {
+  private getAppUrl(overrideOrigin?: string): string {
     reloadEnvVars();
-    return (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
+
+    const candidate =
+      (overrideOrigin && /^https?:\/\//i.test(overrideOrigin.trim()) ? overrideOrigin.trim() : '') ||
+      process.env.FRONTEND_URL ||
+      process.env.APP_URL ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : '') ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '') ||
+      'http://localhost:3000';
+
+    return candidate
+      .trim()
+      .replace(/localhost:5173\b/gi, 'localhost:3000')
+      .replace(/127\.0\.0\.1:5173\b/g, '127.0.0.1:3000')
+      .replace(/\/+$/, '');
   }
 
   /**
@@ -125,7 +141,7 @@ class EmailService {
    * Estilo visual unificado: Paleta limpia clásica Azul y Blanco (#F8FAFC, #FFFFFF, #2563EB, #0F172A).
    */
   async sendClienteConfirmacion(options: EmailClienteOptions): Promise<void> {
-    const appUrl = this.getAppUrl();
+    const appUrl = this.getAppUrl(options.frontendBaseUrl);
     const confirmationUrl = `${appUrl}/confirmar/${options.tokenConfirmacion}`;
     const subject = `Confirma tu reserva en ${options.negocioNombre}`;
 

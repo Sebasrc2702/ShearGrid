@@ -13,12 +13,19 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
 const connectionString = process.env.DATABASE_URL || process.env.DIRECT_URL;
 
+if (!connectionString && process.env.VERCEL) {
+  console.error('⚠️ [Database] ADVERTENCIA: DATABASE_URL o DIRECT_URL no están configuradas en Vercel. La conexión fallará.');
+}
+
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
 const poolConfig: PoolConfig = connectionString
   ? {
       connectionString,
       ssl: { rejectUnauthorized: false },
-      max: 10,
-      idleTimeoutMillis: 30000,
+      // En serverless limitamos a 2 conexiones por instancia para no agotar el pool de Supabase
+      max: isServerless ? 2 : 10,
+      idleTimeoutMillis: isServerless ? 5000 : 30000,
       connectionTimeoutMillis: 10000,
     }
   : {

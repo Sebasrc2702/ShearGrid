@@ -1,6 +1,6 @@
 # ==============================================================================
-# Docker Compose - BarberFlow Local Development Environment
-# Sincronización en tiempo real (Hot-Reload) y aislamiento multiplataforma
+# Docker Compose - BarberFlow Local Development Environment (Full-Stack)
+# Levanta Backend (puerto 3001) y Frontend (puerto 3000) con Hot-Reload
 # ==============================================================================
 services:
   backend:
@@ -11,24 +11,52 @@ services:
     restart: always
     ports:
       - "3001:3001"
-      - "3000:3001"
     volumes:
       # Sincronización en tiempo real del código fuente entre el host y el contenedor
       - ./backend:/app
       # Volumen anónimo para aislar los node_modules de Linux dentro del contenedor
-      # Evita colisiones de dependencias entre Windows/macOS y el contenedor Docker
       - /app/node_modules
+      # Persistencia explícita de archivos subidos (logos, banners y servicios) en el equipo local
+      - ./backend/uploads:/app/uploads
     env_file:
+      - path: ./.env
+        required: false
       - path: ./backend/.env
         required: false
     environment:
       - PORT=3001
       - NODE_ENV=development
+      - FRONTEND_URL=http://localhost:3000
+      - APP_URL=http://localhost:3000
+      - CHOKIDAR_USEPOLLING=true
     command: npm run dev
+    networks:
+      - barberflow-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: barberflow-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    volumes:
+      # Sincronización en tiempo real del código React/Vite entre el host y el contenedor
+      - ./frontend:/app
+      # Volumen anónimo para aislar los node_modules de Linux dentro del contenedor
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:3001/api/v1
+      - VITE_PROXY_TARGET=http://backend:3001
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
+    depends_on:
+      - backend
+    command: npm run dev -- --host 0.0.0.0 --port 3000
     networks:
       - barberflow-network
 
 networks:
   barberflow-network:
     driver: bridge
-

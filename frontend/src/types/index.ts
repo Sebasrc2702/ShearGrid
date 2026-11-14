@@ -8,6 +8,12 @@ export interface Tenant {
   direccion?: string | null;
   telefono?: string | null;
   descripcion?: string | null;
+  total_barberos?: number | string;
+  total_servicios?: number | string;
+  total_citas?: number | string;
+  admin_id?: string | null;
+  admin_nombre?: string | null;
+  admin_correo?: string | null;
   created_at?: string;
   updated_at?: string;
 }

@@ -1,10 +1,12 @@
 import express, { Application, Request, Response, NextFunction } from 'express';
 import path from 'path';
+import fs from 'fs';
 import {
   helmetMiddleware,
   corsMiddleware,
   generalApiLimiter,
 } from './middlewares/security.middleware';
+import { UPLOADS_ROOT_DIR } from './middlewares/upload.middleware';
 import authRoutes from './routes/auth.routes';
 import moduloRoutes from './routes/modulo.routes';
 import servicioRoutes from './routes/servicio.routes';
@@ -34,8 +36,17 @@ app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Servir carpeta pública de archivos subidos (/uploads/logos/..., /uploads/banners/...)
-app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
-app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+try {
+  if (fs.existsSync(UPLOADS_ROOT_DIR)) {
+    app.use('/uploads', express.static(UPLOADS_ROOT_DIR));
+  }
+  const localUploads = path.resolve(process.cwd(), 'uploads');
+  if (fs.existsSync(localUploads)) {
+    app.use('/uploads', express.static(localUploads));
+  }
+} catch (staticErr) {
+  console.warn('⚠️ [Server] Advertencia al configurar express.static para /uploads:', staticErr);
+}
 
 // Ruta de comprobación de salud del sistema (Health Check sin exposición de metadatos sensibles)
 app.get('/health', (_req: Request, res: Response) => {
