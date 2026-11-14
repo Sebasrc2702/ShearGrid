@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
+import { hoyEnBogota } from '../utils/fecha';
 import { HorarioBarbero, Usuario, Cita } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
@@ -102,7 +103,7 @@ export const HorariosPage: React.FC = () => {
   });
 
   const [bloqueoData, setBloqueoData] = useState({
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: hoyEnBogota(),
     hora_inicio: '13:00',
     hora_fin: '14:00',
     notas: 'Pausa personal / Almuerzo',
@@ -896,7 +897,7 @@ export const HorariosPage: React.FC = () => {
             <input
               type="date"
               value={bloqueoData.fecha}
-              min={new Date().toISOString().split('T')[0]}
+              min={hoyEnBogota()}
               onChange={(e) => setBloqueoData({ ...bloqueoData, fecha: e.target.value })}
               style={styles.input}
               required

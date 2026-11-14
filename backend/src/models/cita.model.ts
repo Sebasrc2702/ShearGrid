@@ -1,4 +1,5 @@
 import { pool } from '../config/db';
+import type { Consultor } from '../services/agenda.service';
 
 export interface CitaDTO {
   id: string;
@@ -141,9 +142,9 @@ export class CitaModel {
     return citasRows;
   }
 
-  static async findById(id: string, tenantId?: string | null): Promise<CitaDTO | null> {
+  static async findById(id: string, tenantId?: string | null, db: Consultor = pool): Promise<CitaDTO | null> {
     if (/^\d+$/.test(String(id))) {
-      const { rows } = await pool.query(
+      const { rows } = await db.query(
         `
         SELECT
           p.id::text AS id,
@@ -193,7 +194,7 @@ export class CitaModel {
       LEFT JOIN servicios s ON c.servicio_id = s.id
       WHERE c.id = $1::uuid AND ($2::uuid IS NULL OR c.tenant_id = $2::uuid)
     `;
-    const { rows } = await pool.query(query, [id, tenantId || null]);
+    const { rows } = await db.query(query, [id, tenantId || null]);
     return rows[0] || null;
   }
 
@@ -210,8 +211,9 @@ export class CitaModel {
     notas?: string;
     estado?: string;
     tipo_evento?: 'CITA_CLIENTE' | 'BLOQUEO_MANUAL';
-  }): Promise<CitaDTO> {
-    const { rows } = await pool.query(`
+  }, db: Consultor): Promise<CitaDTO> {
+    // Se ejecuta dentro de la transacción de conAgendaBloqueada (db es el cliente de esa transacción)
+    const { rows } = await db.query(`
       INSERT INTO citas (
         tenant_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
         cliente_nombre, cliente_telefono, cliente_correo, notas, estado, tipo_evento
@@ -235,8 +237,10 @@ export class CitaModel {
     ]);
 
     if (data.tipo_evento === 'BLOQUEO_MANUAL') {
+      // Un SAVEPOINT permite reintentar sin la columna "motivo" sin abortar la transacción
+      await db.query('SAVEPOINT pausa_con_motivo');
       try {
-        await pool.query(
+        await db.query(
           `INSERT INTO public.pausas_bloqueos_horario (
              tenant_id, barber_id, fecha, hora_inicio, hora_fin, motivo
            ) VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -250,20 +254,17 @@ export class CitaModel {
           ]
         );
       } catch {
-        try {
-          await pool.query(
-            `INSERT INTO public.pausas_bloqueos_horario (
-               tenant_id, barber_id, fecha, hora_inicio, hora_fin
-             ) VALUES ($1, $2, $3, $4, $5)`,
-            [data.tenant_id, data.barbero_id, data.fecha, data.hora_inicio, data.hora_fin]
-          );
-        } catch (err2) {
-          console.warn('⚠️ [CitaModel.create] Aviso al insertar en pausas_bloqueos_horario:', err2);
-        }
+        await db.query('ROLLBACK TO SAVEPOINT pausa_con_motivo');
+        await db.query(
+          `INSERT INTO public.pausas_bloqueos_horario (
+             tenant_id, barber_id, fecha, hora_inicio, hora_fin
+           ) VALUES ($1, $2, $3, $4, $5)`,
+          [data.tenant_id, data.barbero_id, data.fecha, data.hora_inicio, data.hora_fin]
+        );
       }
     }
 
-    return this.findById(rows[0].id, data.tenant_id) as Promise<CitaDTO>;
+    return this.findById(rows[0].id, data.tenant_id, db) as Promise<CitaDTO>;
   }
 
   static async updateEstado(id: string, estado: string, tenantId?: string | null): Promise<CitaDTO | null> {

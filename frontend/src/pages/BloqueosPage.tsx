@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
+import { hoyEnBogota } from '../utils/fecha';
 import { Usuario, Cita } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
@@ -31,7 +32,7 @@ export const BloqueosPage: React.FC = () => {
 
   const [bloqueoData, setBloqueoData] = useState({
     barbero_id: '',
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: hoyEnBogota(),
     hora_inicio: '13:00',
     hora_fin: '14:00',
     notas: 'Almuerzo puntual',

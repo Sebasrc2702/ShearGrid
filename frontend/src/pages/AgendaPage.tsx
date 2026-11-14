@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { api } from '../services/api';
+import { hoyEnBogota } from '../utils/fecha';
 import { Cita, Usuario } from '../types';
 import {
   Calendar as CalendarIcon,
@@ -18,7 +19,9 @@ import {
   AlertCircle,
   PauseCircle,
   ExternalLink,
+  MessageCircle,
 } from 'lucide-react';
+import { crearEnlaceWhatsApp, mensajeCita } from '../utils/whatsapp';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -29,12 +32,13 @@ export const AgendaPage: React.FC = () => {
 
   const [citas, setCitas] = useState<Cita[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
+  const [negocioNombre, setNegocioNombre] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [selectedFecha, setSelectedFecha] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0];
+    return hoyEnBogota();
   });
   const [selectedBarberoId, setSelectedBarberoId] = useState<string>(() =>
     isBarberRole && currentUser?.id ? String(currentUser.id) : 'TODOS'
@@ -81,8 +85,9 @@ export const AgendaPage: React.FC = () => {
           fecha: selectedFecha,
           ...(isBarberRole && currentUser?.id ? { barbero_id: String(currentUser.id) } : {}),
         }),
-        api.getNegocio().catch(() => ({ barberos: [] as Usuario[] })),
+        api.getNegocio().catch(() => ({ barberos: [] as Usuario[], data: null })),
       ]);
+      setNegocioNombre(negocioRes.data?.nombre_comercial || '');
 
       const rawCitas = citasRes.data || [];
       const citasVisibles =
@@ -427,6 +432,16 @@ export const AgendaPage: React.FC = () => {
             const estadoUpper = (c.estado || '').toUpperCase();
             const isConfirmed = estadoUpper === 'CONFIRMADA' || estadoUpper === 'PENDIENTE';
             const isCompleted = estadoUpper === 'COMPLETADA';
+            const whatsappUrl = crearEnlaceWhatsApp(
+              c.cliente_telefono,
+              mensajeCita({
+                clienteNombre: c.cliente_nombre,
+                servicioNombre: c.servicio_nombre,
+                fecha: c.fecha,
+                horaInicio: c.hora_inicio,
+                negocioNombre,
+              })
+            );
 
             return (
               <div
@@ -496,8 +511,19 @@ export const AgendaPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Bloque 4: Botones de Acción (Completar, Cancelar, Eliminar) */}
+                {/* Bloque 4: Botones de Acción (Contactar, Completar, Cancelar, Eliminar) */}
                 <div style={styles.actionsBlock}>
+                  {whatsappUrl && (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={styles.btnWhatsapp}
+                      title={`Escribir por WhatsApp a ${c.cliente_nombre || 'el cliente'}`}
+                    >
+                      <MessageCircle size={15} /> Contactar
+                    </a>
+                  )}
                   {isConfirmed && (
                     <button
                       onClick={() => handleStatusChange(c.id, 'COMPLETADA')}
@@ -852,6 +878,20 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     gap: '0.5rem',
+  },
+  btnWhatsapp: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.3rem',
+    backgroundColor: '#25d366',
+    border: '1px solid #1ebe5b',
+    color: '#ffffff',
+    padding: '0.42rem 0.8rem',
+    borderRadius: '6px',
+    fontSize: '0.8rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    textDecoration: 'none',
   },
   btnComplete: {
     display: 'inline-flex',

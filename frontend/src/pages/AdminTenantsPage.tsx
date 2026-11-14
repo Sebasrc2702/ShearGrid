@@ -681,7 +681,13 @@ export const AdminTenantsPage: React.FC = () => {
                   </label>
                   <input
                     type="password"
-                    placeholder="Mínimo 6 caracteres (Por defecto: Barber123*)"
+                    placeholder={
+                      editingTenantId
+                        ? 'Mínimo 8 caracteres (opcional)'
+                        : 'Mínimo 8 caracteres (obligatoria para un administrador nuevo)'
+                    }
+                    minLength={8}
+                    autoComplete="new-password"
                     value={tenantForm.admin_contrasena}
                     onChange={(e) => setTenantForm({ ...tenantForm, admin_contrasena: e.target.value })}
                     style={styles.input}

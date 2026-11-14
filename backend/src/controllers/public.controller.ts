@@ -2,6 +2,20 @@ import { Request, Response } from 'express';
 import { pool } from '../config/db';
 import { emailService } from '../services/email.service';
 import { googleCalendarService } from '../services/googleCalendar.service';
+import {
+  AgendaError,
+  MAX_DIAS_ANTICIPACION,
+  MENSAJE_SOLAPE,
+  ahoraEnBogota,
+  calcularDisponibilidad,
+  conAgendaBloqueada,
+  conSegundos,
+  diasEntre,
+  esErrorDeSolape,
+  esFechaValida,
+  fromMinutes,
+  toMinutes,
+} from '../services/agenda.service';
 
 export class PublicController {
   /**
@@ -121,22 +135,22 @@ export class PublicController {
       }
       const tenantId = tenantRows[0].id;
 
-      // 2. Determinar día de la semana (1 = Lunes, 2 = Martes, ..., 7 = Domingo)
+      // 2. Horas libres calculadas con la misma regla que valida la reserva
       const fechaStr = String(fecha);
-      const [year, month, day] = fechaStr.split('-').map(Number);
-      const targetDate = new Date(year, month - 1, day);
-      const jsDay = targetDate.getDay(); // 0 = Domingo, 1 = Lunes ... 6 = Sábado
-      const diaSemana = jsDay === 0 ? 7 : jsDay;
+      if (!esFechaValida(fechaStr)) {
+        res.status(400).json({ success: false, message: 'La fecha no es válida.' });
+        return;
+      }
 
-      // 3. Consultar jornada configurada del barbero para este día (con pausas explícitas si están configuradas)
-      const { rows: horarios } = await pool.query(`
-        SELECT hora_inicio::text, hora_fin::text, pausa_inicio::text, pausa_fin::text
-        FROM horarios_barbero
-        WHERE tenant_id = $1 AND usuario_id = $2 AND (dia_semana = $3 OR (dia_semana = 0 AND $3 = 7))
-        ORDER BY hora_inicio ASC
-      `, [tenantId, barbero_id, diaSemana]);
+      const duracion = Number(duracion_minutos) || 30;
+      const { jornadas, ocupados, disponibles } = await calcularDisponibilidad({
+        barberoId: String(barbero_id),
+        fecha: fechaStr,
+        duracion,
+        tenantId,
+      });
 
-      if (horarios.length === 0) {
+      if (jornadas.length === 0) {
         res.status(200).json({
           success: true,
           data: {
@@ -147,112 +161,13 @@ export class PublicController {
         return;
       }
 
-      const duracion = parseInt(String(duracion_minutos || 30), 10);
-      const jornadaPrincipal = horarios[0];
-
-      // Convertir HH:MM a minutos desde medianoche
-      const toMinutes = (timeStr: string) => {
-        const [h, m] = timeStr.split(':').map(Number);
-        return h * 60 + m;
-      };
-
-      const fromMinutes = (totalMin: number) => {
-        const h = Math.floor(totalMin / 60).toString().padStart(2, '0');
-        const m = (totalMin % 60).toString().padStart(2, '0');
-        return `${h}:${m}`;
-      };
-
-      // 4. Consultar tanto citas existentes (incluyendo BLOQUEO_MANUAL) como registros en public.pausas_bloqueos_horario
-      const [{ rows: citasExistentes }, { rows: pausasTabla }] = await Promise.all([
-        pool.query(`
-          SELECT hora_inicio::text, hora_fin::text, COALESCE(tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento, notas
-          FROM citas
-          WHERE tenant_id = $1 
-            AND barbero_id = $2 
-            AND fecha = $3 
-            AND estado NOT IN ('CANCELADA')
-        `, [tenantId, barbero_id, fechaStr]),
-        pool.query(`
-          SELECT p.hora_inicio::text AS hora_inicio, p.hora_fin::text AS hora_fin, COALESCE(to_jsonb(p)->>'motivo', 'Pausa / Bloqueo') AS motivo
-          FROM public.pausas_bloqueos_horario p
-          WHERE p.tenant_id = $1
-            AND p.barber_id = $2
-            AND p.fecha = $3
-        `, [tenantId, barbero_id, fechaStr]),
-      ]);
-
-      const rangosOcupadosYBloqueados = [
-        ...citasExistentes.map((c) => ({
-          inicio: toMinutes(c.hora_inicio),
-          fin: toMinutes(c.hora_fin),
-        })),
-        ...pausasTabla.map((p) => ({
-          inicio: toMinutes(p.hora_inicio),
-          fin: toMinutes(p.hora_fin),
-        })),
-      ];
-
-      const bloqueosDelDia = [
-        ...pausasTabla.map((p) => ({
-          hora_inicio: p.hora_inicio.substring(0, 5),
-          hora_fin: p.hora_fin.substring(0, 5),
-          motivo: p.motivo || 'Pausa / Bloqueo',
-        })),
-        ...citasExistentes
-          .filter((c) => c.tipo_evento === 'BLOQUEO_MANUAL')
-          .map((c) => ({
-            hora_inicio: c.hora_inicio.substring(0, 5),
-            hora_fin: c.hora_fin.substring(0, 5),
-            motivo: c.notas || 'Pausa / Bloqueo',
-          })),
-      ];
-
-      // 5. Validar hora actual si la fecha es hoy
-      const now = new Date();
-      const isToday = 
-        now.getFullYear() === year && 
-        now.getMonth() === month - 1 && 
-        now.getDate() === day;
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-      // 6. Generar bloques de tiempo discretos (intervalos de 30 mins) recorriendo las jornadas del día y excluyendo pausas/bloqueos
-      const disponiblesSet = new Set<string>();
-      const step = 30;
-
-      for (const jornada of horarios) {
-        const inicioJornadaMin = toMinutes(jornada.hora_inicio);
-        const finJornadaMin = toMinutes(jornada.hora_fin);
-
-        for (let slotStart = inicioJornadaMin; slotStart + duracion <= finJornadaMin; slotStart += step) {
-          const slotEnd = slotStart + duracion;
-
-          // Si es hoy y el slot ya pasó, omitirlo
-          if (isToday && slotStart <= currentMinutes + 15) {
-            continue;
-          }
-
-          // Si existe pausa explícita configurada en horarios_barbero (pausa_inicio y pausa_fin), omitir
-          if (jornada.pausa_inicio && jornada.pausa_fin) {
-            const pIni = toMinutes(jornada.pausa_inicio);
-            const pFin = toMinutes(jornada.pausa_fin);
-            if (slotStart < pFin && slotEnd > pIni) {
-              continue;
-            }
-          }
-
-          // Validar si solapa con alguna cita o con pausas_bloqueos_horario
-          // Solape ocurre cuando: slotStart < rango.fin && slotEnd > rango.inicio
-          const solapa = rangosOcupadosYBloqueados.some(
-            (r) => slotStart < r.fin && slotEnd > r.inicio
-          );
-
-          if (!solapa) {
-            disponiblesSet.add(fromMinutes(slotStart));
-          }
-        }
-      }
-
-      const disponibles = Array.from(disponiblesSet).sort();
+      const bloqueosDelDia = ocupados
+        .filter((r) => r.tipo === 'BLOQUEO')
+        .map((r) => ({
+          hora_inicio: fromMinutes(r.inicio),
+          hora_fin: fromMinutes(r.fin),
+          motivo: r.motivo,
+        }));
 
       res.status(200).json({
         success: true,
@@ -260,8 +175,8 @@ export class PublicController {
           disponibles,
           bloqueos: bloqueosDelDia,
           jornada: {
-            hora_inicio: jornadaPrincipal.hora_inicio,
-            hora_fin: jornadaPrincipal.hora_fin
+            hora_inicio: jornadas[0].hora_inicio,
+            hora_fin: jornadas[0].hora_fin
           }
         }
       });
@@ -354,85 +269,76 @@ export class PublicController {
       }
       const barbero = barberoRows[0];
 
-      // 5. Calcular hora_fin
-      const [h, m] = hora_inicio.split(':').map(Number);
-      const totalFinMin = h * 60 + m + duracion;
-      const finH = Math.floor(totalFinMin / 60).toString().padStart(2, '0');
-      const finM = (totalFinMin % 60).toString().padStart(2, '0');
-      const hora_fin = `${finH}:${finM}:00`;
-      const hora_inicio_formatted = hora_inicio.length === 5 ? `${hora_inicio}:00` : hora_inicio;
-
-      // 6. Verificar que no exista colisión de horarios con citas no canceladas ni con pausas_bloqueos_horario
-      const [{ rows: solapesCitas }, { rows: solapesPausas }] = await Promise.all([
-        pool.query(`
-          SELECT id FROM citas
-          WHERE tenant_id = $1 
-            AND barbero_id = $2 
-            AND fecha = $3 
-            AND estado NOT IN ('CANCELADA')
-            AND (hora_inicio < $4 AND hora_fin > $5)
-        `, [tenant.id, barbero_id, fecha, hora_fin, hora_inicio_formatted]),
-        pool.query(`
-          SELECT p.id FROM public.pausas_bloqueos_horario p
-          WHERE p.tenant_id = $1
-            AND p.barber_id = $2
-            AND p.fecha = $3
-            AND (p.hora_inicio < $4 AND p.hora_fin > $5)
-        `, [tenant.id, barbero_id, fecha, hora_fin, hora_inicio_formatted]),
-      ]);
-
-      if (solapesCitas.length > 0 || solapesPausas.length > 0) {
-        res.status(409).json({
+      // 5. Validar fecha: real, no pasada y dentro del límite de anticipación (hora de Bogotá)
+      if (!esFechaValida(fecha)) {
+        res.status(400).json({ success: false, message: 'La fecha de la reserva no es válida.' });
+        return;
+      }
+      const hoy = ahoraEnBogota().fecha;
+      const diasDeAnticipacion = diasEntre(hoy, fecha);
+      if (diasDeAnticipacion < 0) {
+        res.status(400).json({ success: false, message: 'No se pueden reservar fechas pasadas.' });
+        return;
+      }
+      if (diasDeAnticipacion > MAX_DIAS_ANTICIPACION) {
+        res.status(400).json({
           success: false,
-          message: 'El horario seleccionado ya no se encuentra disponible o tiene una pausa programada. Por favor elige otro horario.'
+          message: `Solo se puede reservar con un máximo de ${MAX_DIAS_ANTICIPACION} días de anticipación.`
         });
         return;
       }
 
-      // 7. Insertar la cita en estado PENDIENTE con su token_confirmacion y tipo_evento
-      const { rows: nuevaCita } = await pool.query(`
-        INSERT INTO citas (
-          tenant_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
-          cliente_nombre, cliente_telefono, cliente_correo, notas,
-          estado, tipo_evento, token_confirmacion, token_cancelacion
-        ) VALUES (
-          $1, $2, $3, $4, $5, $6,
-          $7, $8, $9, $10,
-          'PENDIENTE', 'CITA_CLIENTE', gen_random_uuid(), gen_random_uuid()
-        )
-        RETURNING id, tenant_id, barbero_id, servicio_id, fecha::text, 
-                  hora_inicio::text, hora_fin::text, estado, tipo_evento,
-                  cliente_nombre, cliente_telefono, cliente_correo,
-                  token_confirmacion, token_cancelacion, notas, created_at
-      `, [
-        tenant.id,
-        barbero_id,
-        servicio_id,
-        fecha,
-        hora_inicio_formatted,
-        hora_fin,
-        cliente_nombre.trim(),
-        cliente_telefono.trim(),
-        cliente_correo.trim().toLowerCase(),
-        notas || null
-      ]);
+      const horaInicio = String(hora_inicio).substring(0, 5);
+      const horaFin = fromMinutes(toMinutes(horaInicio) + duracion);
 
-      const cita = nuevaCita[0];
+      // 6. Bloquear la agenda del barbero ese día, confirmar que el turno sigue libre e insertar.
+      //    Dentro de la transacción ninguna otra reserva puede tomar el mismo turno a la vez.
+      const cita = await conAgendaBloqueada(barbero_id, fecha, async (db) => {
+        const { disponibles } = await calcularDisponibilidad(
+          { barberoId: barbero_id, fecha, duracion, tenantId: tenant.id },
+          db
+        );
+        if (!disponibles.includes(horaInicio)) {
+          throw new AgendaError(
+            409,
+            'El horario seleccionado ya no está disponible o está fuera de la jornada del barbero. Por favor elige otro horario.'
+          );
+        }
+
+        const { rows } = await db.query(`
+          INSERT INTO citas (
+            tenant_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
+            cliente_nombre, cliente_telefono, cliente_correo, notas,
+            estado, tipo_evento, token_confirmacion, token_cancelacion
+          ) VALUES (
+            $1, $2, $3, $4, $5, $6,
+            $7, $8, $9, $10,
+            'PENDIENTE', 'CITA_CLIENTE', gen_random_uuid(), gen_random_uuid()
+          )
+          RETURNING id, tenant_id, barbero_id, servicio_id, fecha::text,
+                    hora_inicio::text, hora_fin::text, estado, tipo_evento,
+                    cliente_nombre, cliente_telefono, cliente_correo,
+                    token_confirmacion, token_cancelacion, notas, created_at
+        `, [
+          tenant.id,
+          barbero_id,
+          servicio_id,
+          fecha,
+          conSegundos(horaInicio),
+          conSegundos(horaFin),
+          cliente_nombre.trim(),
+          cliente_telefono.trim(),
+          cliente_correo.trim().toLowerCase(),
+          notas || null
+        ]);
+        return rows[0];
+      });
 
       // 8. Despacho de correo de confirmación únicamente al cliente.
       // (Se desactivan los correos hacia el barbero para evitar saturación; el barbero gestiona sus citas en Google Calendar).
       try {
-        const rawOrigin = (req.headers.origin as string) || '';
-        let frontendBaseUrl = rawOrigin;
-        if (!frontendBaseUrl && req.headers.referer) {
-          try {
-            const refUrl = new URL(req.headers.referer as string);
-            frontendBaseUrl = refUrl.origin;
-          } catch {
-            // ignore invalid referer
-          }
-        }
-
+        // El enlace del correo sale solo de la configuración del servidor (APP_URL). Nunca de las
+        // cabeceras Origin/Referer de la petición: quien reserva podría enviarlas apuntando a un sitio falso.
         await emailService.sendClienteConfirmacion({
           clienteNombre: cita.cliente_nombre,
           clienteCorreo: cita.cliente_correo,
@@ -442,7 +348,6 @@ export class PublicController {
           fecha: cita.fecha,
           horaInicio: cita.hora_inicio.substring(0, 5),
           tokenConfirmacion: cita.token_confirmacion,
-          frontendBaseUrl: frontendBaseUrl || undefined,
         });
       } catch (emailErr: any) {
         console.error('❌ [PublicController.reservarCita] Error al despachar correo SMTP al cliente:', emailErr?.message || emailErr);
@@ -466,6 +371,14 @@ export class PublicController {
         }
       });
     } catch (error) {
+      if (error instanceof AgendaError) {
+        res.status(error.status).json({ success: false, message: error.message });
+        return;
+      }
+      if (esErrorDeSolape(error)) {
+        res.status(409).json({ success: false, message: MENSAJE_SOLAPE });
+        return;
+      }
       console.error('❌ [PublicController.reservarCita] Error:', error);
       res.status(500).json({ success: false, message: 'Error al procesar la reserva.' });
     }
