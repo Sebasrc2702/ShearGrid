@@ -23,6 +23,7 @@ router.delete('/usuarios/:id', gestionUsuarios, SeguridadController.deleteUsuari
 // Roles
 router.get('/roles', gestionUsuarios, SeguridadController.getRoles);
 router.post('/roles', soloSuperAdmin, SeguridadController.createRol);
+router.put('/roles/:id', soloSuperAdmin, SeguridadController.updateRol);
 
 // Matriz de permisos (rutas directas y anidadas para evitar 404)
 router.get('/permisos', gestionUsuarios, SeguridadController.getPermisos);
@@ -37,10 +38,12 @@ router.put(
 // Opciones del sistema (Control de Opciones)
 router.get('/opciones', soloSuperAdmin, SeguridadController.getOpciones);
 router.post('/opciones', soloSuperAdmin, SeguridadController.createOpcion);
+router.put('/opciones/:id', soloSuperAdmin, SeguridadController.updateOpcion);
 router.put('/opciones/:id/toggle', soloSuperAdmin, SeguridadController.toggleOpcion);
 
 // Módulos del sistema
 router.get('/modulos', soloSuperAdmin, SeguridadController.getModulos);
 router.post('/modulos', soloSuperAdmin, SeguridadController.createModulo);
+router.put('/modulos/:id', soloSuperAdmin, SeguridadController.updateModulo);
 
 export default router;

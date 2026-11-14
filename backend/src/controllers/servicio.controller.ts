@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ServicioModel } from '../models/servicio.model';
 import { pool } from '../config/db';
+import { resolveUploadedFileUrl } from '../middlewares/upload.middleware';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
   if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
@@ -48,7 +49,7 @@ export class ServicioController {
         return;
       }
 
-      const publicImagenUrl = buildServicioUploadUrl(req, req.file.filename);
+      const publicImagenUrl = await resolveUploadedFileUrl(req, 'servicios', req.file);
 
       res.status(200).json({
         success: true,

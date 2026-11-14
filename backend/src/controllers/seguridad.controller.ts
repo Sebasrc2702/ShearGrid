@@ -148,7 +148,10 @@ export class SeguridadController {
       const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
       const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
 
-      const { nombre, email, password, id_rol, estado } = req.body;
+      const nombre = req.body.nombre || req.body.nombre_completo;
+      const email = req.body.email || req.body.correo;
+      const password = req.body.password || req.body.contrasena;
+      const { id_rol, estado, tenant_id } = req.body;
       const rolNumerico = id_rol ? parseInt(id_rol, 10) : undefined;
 
       // Impedir escalamiento de privilegios a SUPERADMIN si quien edita no es SUPERADMIN
@@ -187,6 +190,7 @@ export class SeguridadController {
           password,
           id_rol: rolNumerico,
           estado: estadoNuevo,
+          ...(esSuperAdmin && tenant_id !== undefined ? { new_tenant_id: tenant_id } : {}),
         },
         targetTenantId
       );
@@ -521,6 +525,108 @@ export class SeguridadController {
     } catch (error: any) {
       console.error('❌ [SeguridadController.createModulo] Error:', error);
       res.status(500).json({ success: false, message: error.message || 'Error al registrar el módulo' });
+    }
+  }
+
+  /**
+   * PUT /api/v1/seguridad/roles/:id
+   * Edita un rol existente
+   */
+  static async updateRol(req: Request, res: Response): Promise<void> {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        res.status(400).json({ success: false, message: 'ID de rol inválido' });
+        return;
+      }
+
+      const { nombre, descripcion, estado } = req.body;
+      const actualizado = await SeguridadModel.updateRol(id, { nombre, descripcion, estado });
+      if (!actualizado) {
+        res.status(404).json({ success: false, message: 'Rol no encontrado o protegido' });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Rol actualizado exitosamente',
+        data: actualizado,
+      });
+    } catch (error: any) {
+      console.error('❌ [SeguridadController.updateRol] Error:', error);
+      res.status(500).json({ success: false, message: error.message || 'Error al actualizar el rol' });
+    }
+  }
+
+  /**
+   * PUT /api/v1/seguridad/modulos/:id
+   * Edita un módulo existente del sistema
+   */
+  static async updateModulo(req: Request, res: Response): Promise<void> {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        res.status(400).json({ success: false, message: 'ID de módulo inválido' });
+        return;
+      }
+
+      const { nombre, codigo, orden, activo } = req.body;
+      const actualizado = await SeguridadModel.updateModulo(id, {
+        nombre,
+        codigo,
+        orden: orden !== undefined ? parseInt(orden, 10) : undefined,
+        activo,
+      });
+
+      if (!actualizado) {
+        res.status(404).json({ success: false, message: 'Módulo no encontrado' });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Módulo actualizado exitosamente',
+        data: actualizado,
+      });
+    } catch (error: any) {
+      console.error('❌ [SeguridadController.updateModulo] Error:', error);
+      res.status(500).json({ success: false, message: error.message || 'Error al actualizar el módulo' });
+    }
+  }
+
+  /**
+   * PUT /api/v1/seguridad/opciones/:id
+   * Edita una opción existente del sistema
+   */
+  static async updateOpcion(req: Request, res: Response): Promise<void> {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        res.status(400).json({ success: false, message: 'ID de opción inválido' });
+        return;
+      }
+
+      const { id_modulo, nombre, ruta, activo } = req.body;
+      const actualizado = await SeguridadModel.updateOpcion(id, {
+        id_modulo: id_modulo !== undefined ? parseInt(id_modulo, 10) : undefined,
+        nombre,
+        ruta,
+        activo,
+      });
+
+      if (!actualizado) {
+        res.status(404).json({ success: false, message: 'Opción no encontrada' });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Opción actualizada exitosamente',
+        data: actualizado,
+      });
+    } catch (error: any) {
+      console.error('❌ [SeguridadController.updateOpcion] Error:', error);
+      res.status(500).json({ success: false, message: error.message || 'Error al actualizar la opción' });
     }
   }
 }

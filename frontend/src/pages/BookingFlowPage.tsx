@@ -24,6 +24,21 @@ interface BookingLocationState {
   servicio?: Servicio;
 }
 
+const CODIGOS_PAIS = [
+  { codigo: '57', label: '+57 🇨🇴' },
+  { codigo: '52', label: '+52 🇲🇽' },
+  { codigo: '1', label: '+1 🇺🇸' },
+  { codigo: '34', label: '+34 🇪🇸' },
+  { codigo: '54', label: '+54 🇦🇷' },
+  { codigo: '56', label: '+56 🇨🇱' },
+  { codigo: '51', label: '+51 🇵🇪' },
+  { codigo: '593', label: '+593 🇪🇨' },
+  { codigo: '58', label: '+58 🇻🇪' },
+  { codigo: '507', label: '+507 🇵🇦' },
+  { codigo: '506', label: '+506 🇨🇷' },
+  { codigo: '55', label: '+55 🇧🇷' },
+];
+
 export const BookingFlowPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
@@ -62,6 +77,7 @@ export const BookingFlowPage: React.FC = () => {
 
   // Bloque 4: Datos de contacto simplificados (sin campo de notas)
   const [clienteNombre, setClienteNombre] = useState('');
+  const [codigoPais, setCodigoPais] = useState('57');
   const [clienteTelefono, setClienteTelefono] = useState('');
   const [clienteCorreo, setClienteCorreo] = useState('');
 
@@ -232,10 +248,18 @@ export const BookingFlowPage: React.FC = () => {
       return;
     }
 
-    if (!clienteNombre.trim() || !clienteTelefono.trim() || !clienteCorreo.trim()) {
-      alert('Por favor ingresa tu nombre completo, teléfono y correo electrónico.');
+    const soloDigitos = clienteTelefono.replace(/\D/g, '');
+    if (!clienteNombre.trim() || !soloDigitos || !clienteCorreo.trim()) {
+      alert('Por favor ingresa tu nombre completo, teléfono celular y correo electrónico.');
       return;
     }
+
+    if (soloDigitos.length !== 10) {
+      setErrorMsg('El teléfono celular debe contener exactamente 10 dígitos numéricos.');
+      return;
+    }
+
+    const telefonoUnificado = `${codigoPais.replace(/\D/g, '')}${soloDigitos}`;
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -247,7 +271,7 @@ export const BookingFlowPage: React.FC = () => {
         fecha,
         hora_inicio: selectedHora,
         cliente_nombre: clienteNombre.trim(),
-        cliente_telefono: clienteTelefono.trim(),
+        cliente_telefono: telefonoUnificado,
         cliente_correo: clienteCorreo.trim(),
       });
 
@@ -276,10 +300,10 @@ export const BookingFlowPage: React.FC = () => {
       <div style={styles.errorFullContainer}>
         <div style={styles.errorCard}>
           <AlertCircle size={48} color="#ef4444" style={{ margin: '0 auto 16px' }} />
-          <h2 style={{ color: '#ffffff', fontSize: 21, marginBottom: 8 }}>
+          <h2 style={{ color: '#0f172a', fontSize: 21, marginBottom: 8 }}>
             Agenda no disponible
           </h2>
-          <p style={{ color: '#94a3b8', fontSize: 14, marginBottom: 24 }}>{errorMsg}</p>
+          <p style={{ color: '#64748b', fontSize: 14, marginBottom: 24 }}>{errorMsg}</p>
           <Link to={`/${slug || ''}`} style={styles.btnSecondary}>
             Volver al catálogo
           </Link>
@@ -710,6 +734,7 @@ export const BookingFlowPage: React.FC = () => {
                   </div>
 
                   <div style={styles.contactFieldsStack}>
+                    {/* Fila 1: Nombre completo (Ancho completo) */}
                     <div style={styles.fieldGroup}>
                       <label style={styles.inputLabel}>Nombre Completo *</label>
                       <input
@@ -723,29 +748,50 @@ export const BookingFlowPage: React.FC = () => {
                       />
                     </div>
 
-                    <div style={styles.twoColumnsMobileStack}>
-                      <div style={styles.fieldGroup}>
-                        <label style={styles.inputLabel}>Teléfono / WhatsApp *</label>
+                    {/* Fila 2: Correo electrónico (Ancho completo) */}
+                    <div style={styles.fieldGroup}>
+                      <label style={styles.inputLabel}>Correo Electrónico *</label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="tucorreo@ejemplo.com"
+                        value={clienteCorreo}
+                        onChange={(e) => setClienteCorreo(e.target.value)}
+                        className="booking-input"
+                        style={styles.darkInput}
+                      />
+                    </div>
+
+                    {/* Fila 3: Teléfono celular (Ancho completo con selector de país a la izquierda e input a la derecha) */}
+                    <div style={styles.fieldGroup}>
+                      <label style={styles.inputLabel}>Teléfono celular *</label>
+                      <div style={styles.phoneInputRow}>
+                        <select
+                          aria-label="Indicativo de país"
+                          value={codigoPais}
+                          onChange={(e) => setCodigoPais(e.target.value)}
+                          className="booking-input"
+                          style={styles.countrySelect}
+                        >
+                          {CODIGOS_PAIS.map((item) => (
+                            <option key={item.codigo} value={item.codigo}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
                         <input
                           type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]{10}"
+                          maxLength={10}
                           required
+                          placeholder="3001234567"
                           value={clienteTelefono}
-                          onChange={(e) => setClienteTelefono(e.target.value)}
+                          onChange={(e) =>
+                            setClienteTelefono(e.target.value.replace(/\D/g, '').slice(0, 10))
+                          }
                           className="booking-input"
-                          style={styles.darkInput}
-                        />
-                      </div>
-
-                      <div style={styles.fieldGroup}>
-                        <label style={styles.inputLabel}>Correo Electrónico *</label>
-                        <input
-                          type="email"
-                          required
-                          placeholder="tucorreo@ejemplo.com"
-                          value={clienteCorreo}
-                          onChange={(e) => setClienteCorreo(e.target.value)}
-                          className="booking-input"
-                          style={styles.darkInput}
+                          style={{ ...styles.darkInput, flex: 1, minWidth: 0 }}
                         />
                       </div>
                     </div>
@@ -777,7 +823,7 @@ export const BookingFlowPage: React.FC = () => {
 
                   <p style={styles.disclaimerText}>
                     Al confirmar, tu cita quedará en estado <strong>PENDIENTE</strong> y recibirás un
-                    correo automático en <strong>{clienteCorreo || 'tu correo'}</strong> para validarla.
+                    correo automático en tu correo para validarla.
                   </p>
                 </div>
               </>
@@ -806,11 +852,11 @@ export const BookingFlowPage: React.FC = () => {
               )}
             </div>
             <div>
-              <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: 14.5 }}>
+              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 14.5 }}>
                 {tenant?.nombre_comercial}
               </div>
               {tenant?.direccion && (
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                <div style={{ fontSize: 12, color: '#64748b' }}>
                   {tenant.direccion} {tenant.telefono ? `• ${tenant.telefono}` : ''}
                 </div>
               )}
@@ -1229,6 +1275,26 @@ const styles: Record<string, React.CSSProperties> = {
     width: '100%',
     boxSizing: 'border-box',
     outline: 'none',
+  },
+  phoneInputRow: {
+    display: 'flex',
+    alignItems: 'stretch',
+    gap: 8,
+    width: '100%',
+  },
+  countrySelect: {
+    backgroundColor: '#ffffff',
+    border: '1px solid #cbd5e1',
+    borderRadius: 8,
+    padding: '12px 10px',
+    color: '#0f172a',
+    fontSize: 14,
+    fontWeight: 600,
+    width: 112,
+    flexShrink: 0,
+    boxSizing: 'border-box',
+    outline: 'none',
+    cursor: 'pointer',
   },
   loadingSlotsBox: {
     display: 'flex',

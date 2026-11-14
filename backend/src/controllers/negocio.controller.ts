@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { NegocioModel } from '../models/negocio.model';
 import { pool } from '../config/db';
+import { resolveUploadedFileUrl } from '../middlewares/upload.middleware';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
   if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
@@ -75,7 +76,7 @@ export class NegocioController {
 
       const payload = { ...req.body };
       if (req.file) {
-        payload.logo_url = buildPublicUploadUrl(req, 'logos', req.file.filename);
+        payload.logo_url = await resolveUploadedFileUrl(req, 'logos', req.file);
       }
 
       const actualizado = await NegocioModel.updateTenantInfo(tenantId, payload);
@@ -116,7 +117,7 @@ export class NegocioController {
         return;
       }
 
-      const publicLogoUrl = buildPublicUploadUrl(req, 'logos', req.file.filename);
+      const publicLogoUrl = await resolveUploadedFileUrl(req, 'logos', req.file);
 
       const { rows } = await pool.query(
         `UPDATE tenants
@@ -165,7 +166,7 @@ export class NegocioController {
         return;
       }
 
-      const publicBannerUrl = buildPublicUploadUrl(req, 'banners', req.file.filename);
+      const publicBannerUrl = await resolveUploadedFileUrl(req, 'banners', req.file);
 
       const { rows } = await pool.query(
         `UPDATE tenants

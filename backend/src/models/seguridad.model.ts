@@ -182,6 +182,7 @@ export class SeguridadModel {
       password?: string;
       id_rol?: number;
       estado?: string;
+      new_tenant_id?: string | null;
     },
     tenantId?: string | null
   ): Promise<Usuario | null> {
@@ -204,6 +205,8 @@ export class SeguridadModel {
       data.estado !== undefined ? data.estado.toUpperCase() : null,
       String(id),
       tenantId || null,
+      data.new_tenant_id !== undefined ? data.new_tenant_id || null : null,
+      data.new_tenant_id !== undefined,
     ];
 
     const query = `
@@ -214,6 +217,7 @@ export class SeguridadModel {
           id_rol = COALESCE($4, id_rol),
           rol = COALESCE($5, rol),
           estado = COALESCE($6, estado),
+          tenant_id = CASE WHEN $10::boolean THEN $9::uuid ELSE tenant_id END,
           updated_at = clock_timestamp()
       WHERE id::text = $7::text
         AND (
@@ -479,5 +483,96 @@ export class SeguridadModel {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Actualiza un rol existente en la tabla roles.
+   */
+  static async updateRol(
+    id: number,
+    data: { nombre?: string; descripcion?: string; estado?: string }
+  ): Promise<Rol | null> {
+    const result = await pool.query(
+      `UPDATE roles
+       SET nombre = COALESCE($1, nombre),
+           descripcion = COALESCE($2, descripcion),
+           estado = COALESCE($3, estado)
+       WHERE id = $4 AND id <> 1
+       RETURNING id, nombre, descripcion, estado;`,
+      [
+        data.nombre ? data.nombre.trim().toUpperCase() : null,
+        data.descripcion !== undefined ? data.descripcion.trim() : null,
+        data.estado ? data.estado.trim().toUpperCase() : null,
+        id,
+      ]
+    );
+    return result.rows[0] || null;
+  }
+
+  /**
+   * Actualiza un módulo existente en la tabla modulos.
+   */
+  static async updateModulo(
+    id: number,
+    data: { nombre?: string; codigo?: string; orden?: number; activo?: boolean }
+  ): Promise<{ id: number; nombre: string; codigo: string; orden: number; activo: boolean } | null> {
+    const result = await pool.query(
+      `UPDATE modulos
+       SET nombre = COALESCE($1, nombre),
+           codigo = COALESCE($2, codigo),
+           orden = COALESCE($3, orden),
+           activo = COALESCE($4, activo)
+       WHERE id = $5
+       RETURNING id, nombre, codigo, orden, COALESCE(activo, true) AS activo;`,
+      [
+        data.nombre ? data.nombre.trim() : null,
+        data.codigo ? data.codigo.trim().toUpperCase() : null,
+        data.orden !== undefined ? Number(data.orden) : null,
+        typeof data.activo === 'boolean' ? data.activo : null,
+        id,
+      ]
+    );
+    return result.rows[0] || null;
+  }
+
+  /**
+   * Actualiza una opción existente en la tabla opciones.
+   */
+  static async updateOpcion(
+    id: number,
+    data: { id_modulo?: number; nombre?: string; ruta?: string; activo?: boolean }
+  ): Promise<OpcionDetalle | null> {
+    const updateRes = await pool.query(
+      `UPDATE opciones
+       SET id_modulo = COALESCE($1, id_modulo),
+           nombre = COALESCE($2, nombre),
+           ruta = COALESCE($3, ruta),
+           activo = COALESCE($4, activo)
+       WHERE id = $5
+       RETURNING id;`,
+      [
+        data.id_modulo !== undefined ? Number(data.id_modulo) : null,
+        data.nombre ? data.nombre.trim() : null,
+        data.ruta ? data.ruta.trim() : null,
+        typeof data.activo === 'boolean' ? data.activo : null,
+        id,
+      ]
+    );
+    if (updateRes.rows.length === 0) return null;
+
+    const detalleRes = await pool.query(
+      `SELECT 
+         o.id,
+         o.id_modulo,
+         m.nombre AS modulo_nombre,
+         o.nombre,
+         o.ruta,
+         COALESCE(o.activo, true) AS activo
+       FROM opciones o
+       INNER JOIN modulos m ON o.id_modulo = m.id
+       WHERE o.id = $1;`,
+      [id]
+    );
+    return detalleRes.rows[0] || null;
   }
 }

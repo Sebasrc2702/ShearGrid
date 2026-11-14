@@ -6,6 +6,21 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { Calendar, ArrowLeft, Save, AlertCircle, CheckCircle2, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
+const CODIGOS_PAIS = [
+  { codigo: '57', label: '+57 🇨🇴' },
+  { codigo: '52', label: '+52 🇲🇽' },
+  { codigo: '1', label: '+1 🇺🇸' },
+  { codigo: '34', label: '+34 🇪🇸' },
+  { codigo: '54', label: '+54 🇦🇷' },
+  { codigo: '56', label: '+56 🇨🇱' },
+  { codigo: '51', label: '+51 🇵🇪' },
+  { codigo: '593', label: '+593 🇪🇨' },
+  { codigo: '58', label: '+58 🇻🇪' },
+  { codigo: '507', label: '+507 🇵🇦' },
+  { codigo: '506', label: '+506 🇨🇷' },
+  { codigo: '55', label: '+55 🇧🇷' },
+];
+
 export const CitaFormPage: React.FC = () => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
@@ -15,6 +30,7 @@ export const CitaFormPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [codigoPais, setCodigoPais] = useState('57');
 
   const [formData, setFormData] = useState({
     barbero_id: '',
@@ -84,10 +100,22 @@ export const CitaFormPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    const soloDigitos = formData.cliente_telefono.replace(/\D/g, '');
+    if (soloDigitos.length > 0 && soloDigitos.length !== 10) {
+      setErrorMsg('El teléfono celular debe contener exactamente 10 dígitos numéricos.');
+      return;
+    }
+
+    const telefonoUnificado = soloDigitos
+      ? `${codigoPais.replace(/\D/g, '')}${soloDigitos}`
+      : '';
+
     setLoading(true);
     try {
       await api.createCita({
         ...formData,
+        cliente_telefono: telefonoUnificado,
         hora_inicio: formData.hora_inicio.length === 5 ? `${formData.hora_inicio}:00` : formData.hora_inicio,
         hora_fin: formData.hora_fin.length === 5 ? `${formData.hora_fin}:00` : formData.hora_fin,
       });
@@ -241,14 +269,36 @@ export const CitaFormPage: React.FC = () => {
 
           <div style={styles.formRow}>
             <div style={{ flex: 1 }}>
-              <label style={styles.label}>Teléfono / WhatsApp</label>
-              <input 
-                type="tel"
-                placeholder="3123456789"
-                value={formData.cliente_telefono}
-                onChange={(e) => setFormData({ ...formData, cliente_telefono: e.target.value })}
-                style={styles.input}
-              />
+              <label style={styles.label}>Teléfono celular</label>
+              <div style={{ display: 'flex', alignItems: 'stretch', gap: '0.5rem' }}>
+                <select
+                  aria-label="Indicativo de país"
+                  value={codigoPais}
+                  onChange={(e) => setCodigoPais(e.target.value)}
+                  style={{ ...styles.input, width: '112px', flexShrink: 0, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  {CODIGOS_PAIS.map((item) => (
+                    <option key={item.codigo} value={item.codigo}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                <input 
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  placeholder="3001234567"
+                  value={formData.cliente_telefono}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      cliente_telefono: e.target.value.replace(/\D/g, '').slice(0, 10),
+                    })
+                  }
+                  style={{ ...styles.input, flex: 1, minWidth: 0 }}
+                />
+              </div>
             </div>
             <div style={{ flex: 1 }}>
               <label style={styles.label}>Correo Electrónico</label>

@@ -138,8 +138,9 @@ DIRECT_URL="postgresql://postgres:xxx@db.xxx.supabase.co:5432/postgres?sslmode=r
 JWT_SECRET="pega_aqui_tu_clave_aleatoria_generada_con_crypto"
 JWT_EXPIRES_IN="7d"
 
-APP_URL="http://localhost:5173"
-CORS_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"
+FRONTEND_URL="http://localhost:3000"
+APP_URL="http://localhost:3000"
+CORS_ORIGINS="http://localhost:3000,http://127.0.0.1:3000"
 
 EMAIL_HOST="smtp.gmail.com"
 EMAIL_PORT=465
@@ -170,14 +171,14 @@ En dos terminales separadas (o usando los scripts de la raíz):
 # Terminal 1: Iniciar el backend en modo vigilante (puerto 3001)
 npm run dev:backend
 
-# Terminal 2: Iniciar el frontend con Vite (puerto 5173)
+# Terminal 2: Iniciar el frontend con Vite (puerto 3000)
 npm run dev:frontend
 ```
 
 Acceso:
-- **Frontend / Panel Administrativo:** `http://localhost:5173`
+- **Frontend / Panel Administrativo:** `http://localhost:3000`
 - **Backend / API Health Check:** `http://localhost:3001/health`
-- **Página de Reserva Pública Demo:** `http://localhost:5173/prueba/reservar`
+- **Página de Reserva Pública Demo:** `http://localhost:3000/prueba/reservar`
 
 ---
 

@@ -4,6 +4,7 @@ import {
   Rol,
   RolPermiso,
   ModuloSistema,
+  OpcionDetalle,
   Tenant,
   Servicio,
   CategoriaServicio,
@@ -503,7 +504,19 @@ export const api = {
     return { data: json.data, message: json.message };
   },
 
-  async createTenant(datos: { nombre_comercial: string; slug_url: string; direccion?: string; telefono?: string }): Promise<{ data: Tenant; message: string }> {
+  async createTenant(datos: {
+    nombre_comercial: string;
+    slug_url: string;
+    direccion?: string;
+    telefono?: string;
+    descripcion?: string;
+    logo_url?: string | null;
+    estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
+    admin_usuario_id?: string | null;
+    admin_nombre?: string | null;
+    admin_correo?: string | null;
+    admin_contrasena?: string | null;
+  }): Promise<{ data: Tenant; message: string }> {
     const res = await fetchWithAuth(`${API_BASE_URL}/admin/tenants`, {
       method: 'POST',
       body: JSON.stringify(datos),
@@ -513,6 +526,48 @@ export const api = {
       throw new Error(json.message || 'Error al crear la barbería');
     }
     return { data: json.data, message: json.message };
+  },
+
+  async updateTenant(
+    id: string,
+    datos: {
+      nombre_comercial: string;
+      slug_url: string;
+      direccion?: string;
+      telefono?: string;
+      descripcion?: string;
+      logo_url?: string | null;
+      estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
+      admin_usuario_id?: string | null;
+      admin_nombre?: string | null;
+      admin_correo?: string | null;
+      admin_contrasena?: string | null;
+    }
+  ): Promise<{ data: Tenant; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/tenants/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar la barbería');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async uploadAdminTenantLogo(id: string, file: File): Promise<{ data: Tenant; logo_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/tenants/${id}/logo`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el logo de la barbería');
+    }
+    return { data: json.data, logo_url: json.logo_url, message: json.message };
   },
 
   // ==========================================
@@ -542,6 +597,135 @@ export const api = {
     }
     const json = await res.json();
     return { data: json.data || [] };
+  },
+
+  async createRol(datos: { nombre: string; descripcion?: string; clonar_id_rol?: number }): Promise<{ data: Rol; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles`, {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al crear el rol');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async updateRol(id: number, datos: { nombre?: string; descripcion?: string; estado?: string }): Promise<{ data: Rol; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar el rol');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async getModulosBase(): Promise<{ data: { id: number; nombre: string; codigo: string; orden: number; activo: boolean }[] }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/modulos`);
+    if (!res.ok) {
+      throw new Error(`Error HTTP ${res.status}: No se pudieron consultar los módulos`);
+    }
+    const json = await res.json();
+    return { data: json.data || [] };
+  },
+
+  async createModulo(datos: { nombre: string; codigo: string; orden?: number; activo?: boolean }): Promise<{ data: any; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/modulos`, {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al crear el módulo');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async updateModulo(id: number, datos: { nombre?: string; codigo?: string; orden?: number; activo?: boolean }): Promise<{ data: any; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/modulos/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar el módulo');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async getOpcionesSistema(): Promise<{ data: OpcionDetalle[] }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/opciones`);
+    if (!res.ok) {
+      throw new Error(`Error HTTP ${res.status}: No se pudieron consultar las opciones del sistema`);
+    }
+    const json = await res.json();
+    return { data: json.data || [] };
+  },
+
+  async createOpcionSistema(datos: { id_modulo: number; nombre: string; ruta: string; activo?: boolean }): Promise<{ data: OpcionDetalle; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/opciones`, {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al crear la opción del sistema');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async updateOpcionSistema(id: number, datos: { id_modulo?: number; nombre?: string; ruta?: string; activo?: boolean }): Promise<{ data: OpcionDetalle; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/opciones/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar la opción del sistema');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async toggleOpcionSistema(id: number, activo: boolean): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/opciones/${id}/toggle`, {
+      method: 'PUT',
+      body: JSON.stringify({ activo }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al cambiar el estado de la opción');
+    }
+    return { message: json.message };
+  },
+
+  async updateUsuario(
+    id: string | number,
+    usuario: Partial<Usuario> & { contrasena?: string }
+  ): Promise<{ data: Usuario; message: string }> {
+    const nombre = usuario.nombre || usuario.nombre_completo;
+    const correo = usuario.email || usuario.correo;
+    const contrasena = usuario.contrasena;
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/usuarios/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        nombre,
+        nombre_completo: nombre,
+        email: correo,
+        correo,
+        ...(contrasena && contrasena.trim() !== '' ? { password: contrasena, contrasena } : {}),
+        id_rol: usuario.id_rol,
+        tenant_id: usuario.tenant_id,
+        estado: usuario.estado ? usuario.estado.toUpperCase() : undefined,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar el usuario');
+    }
+    return { data: json.data, message: json.message };
   },
 
   async getRolesPermisos(): Promise<{ data: RolPermiso[] }> {
