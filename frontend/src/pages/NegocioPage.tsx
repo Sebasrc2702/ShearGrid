@@ -353,6 +353,21 @@ export const NegocioPage: React.FC = () => {
                 <UploadCloud size={20} color="#2563eb" />
               </div>
             </div>
+
+            <div style={{ marginTop: '0.5rem' }}>
+              <input
+                type="url"
+                placeholder="O pega aquí una URL pública directa para el logo (https://...)"
+                value={formData.logo_url}
+                onChange={(e) => {
+                  const urlVal = e.target.value;
+                  setSelectedLogoFile(null);
+                  setFormData({ ...formData, logo_url: urlVal });
+                  setLogoPreviewUrl(urlVal);
+                }}
+                style={styles.input}
+              />
+            </div>
           </div>
 
           {/* ============================================================== */}
@@ -443,6 +458,21 @@ export const NegocioPage: React.FC = () => {
                   )}
                 </div>
               </div>
+            </div>
+
+            <div style={{ marginTop: '0.5rem' }}>
+              <input
+                type="url"
+                placeholder="O pega aquí una URL pública directa para el banner (https://...)"
+                value={formData.banner_url}
+                onChange={(e) => {
+                  const urlVal = e.target.value;
+                  setSelectedBannerFile(null);
+                  setFormData({ ...formData, banner_url: urlVal });
+                  setBannerPreviewUrl(urlVal);
+                }}
+                style={styles.input}
+              />
             </div>
           </div>
 

@@ -57,11 +57,11 @@ export class ServicioController {
         imagen_url: publicImagenUrl,
         data: { imagen_url: publicImagenUrl },
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [ServicioController.uploadImagen] Error:', error);
       res.status(500).json({
         success: false,
-        message: 'Error interno al subir la imagen del servicio.',
+        message: error?.message || 'Error interno al subir la imagen del servicio.',
       });
     }
   }

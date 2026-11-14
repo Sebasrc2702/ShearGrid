@@ -135,11 +135,11 @@ export class NegocioController {
         data: rows[0],
         logo_url: publicLogoUrl,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [NegocioController.uploadLogo] Error:', error);
       res.status(500).json({
         success: false,
-        message: 'Error interno al guardar el logo de la barbería.',
+        message: error?.message || 'Error interno al guardar el logo de la barbería.',
       });
     }
   }
@@ -184,11 +184,11 @@ export class NegocioController {
         data: rows[0],
         banner_url: publicBannerUrl,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [NegocioController.uploadBanner] Error:', error);
       res.status(500).json({
         success: false,
-        message: 'Error interno al guardar el banner de la barbería.',
+        message: error?.message || 'Error interno al guardar el banner de la barbería.',
       });
     }
   }

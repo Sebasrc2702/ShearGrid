@@ -16,8 +16,6 @@ services:
       - ./backend:/app
       # Volumen anónimo para aislar los node_modules de Linux dentro del contenedor
       - /app/node_modules
-      # Persistencia explícita de archivos subidos (logos, banners y servicios) en el equipo local
-      - ./backend/uploads:/app/uploads
     env_file:
       - path: ./.env
         required: false
