@@ -20,6 +20,7 @@ export interface TenantCreateOrUpdatePayload {
   telefono?: string | null;
   descripcion?: string | null;
   logo_url?: string | null;
+  banner_url?: string | null;
   estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
   // Vinculación o creación de administrador inicial (OWNER)
   admin_usuario_id?: string | null;
@@ -179,9 +180,9 @@ export class AdminModel {
       await client.query('BEGIN');
 
       const { rows } = await client.query(
-        `INSERT INTO tenants (nombre_comercial, slug_url, direccion, telefono, descripcion, logo_url, estado_cuenta)
-         VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'ACTIVO'))
-         RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, created_at, updated_at`,
+        `INSERT INTO tenants (nombre_comercial, slug_url, direccion, telefono, descripcion, logo_url, banner_url, estado_cuenta)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, 'ACTIVO'))
+         RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at`,
         [
           data.nombre_comercial,
           data.slug_url,
@@ -189,6 +190,7 @@ export class AdminModel {
           data.telefono || null,
           data.descripcion || null,
           data.logo_url || null,
+          data.banner_url || null,
           data.estado_cuenta || 'ACTIVO',
         ]
       );
@@ -224,9 +226,10 @@ export class AdminModel {
              telefono = $4,
              descripcion = $5,
              logo_url = COALESCE($6, logo_url),
-             estado_cuenta = COALESCE($7, estado_cuenta),
+             banner_url = COALESCE($7, banner_url),
+             estado_cuenta = COALESCE($8, estado_cuenta),
              updated_at = clock_timestamp()
-         WHERE id = $8
+         WHERE id = $9
          RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at`,
         [
           data.nombre_comercial ? data.nombre_comercial.trim() : null,
@@ -235,6 +238,7 @@ export class AdminModel {
           data.telefono !== undefined ? data.telefono || null : null,
           data.descripcion !== undefined ? data.descripcion || null : null,
           data.logo_url !== undefined ? data.logo_url || null : null,
+          data.banner_url !== undefined ? data.banner_url || null : null,
           data.estado_cuenta || null,
           id,
         ]

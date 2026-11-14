@@ -28,6 +28,9 @@ export const AdminTenantsPage: React.FC = () => {
   const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
   const [adminMode, setAdminMode] = useState<'none' | 'existing' | 'new'>('new');
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -38,6 +41,7 @@ export const AdminTenantsPage: React.FC = () => {
     telefono: '',
     descripcion: '',
     logo_url: '',
+    banner_url: '',
     admin_usuario_id: '',
     admin_nombre: '',
     admin_correo: '',
@@ -82,6 +86,7 @@ export const AdminTenantsPage: React.FC = () => {
   const handleOpenCreateModal = () => {
     setEditingTenantId(null);
     setLogoFile(null);
+    setBannerFile(null);
     setAdminMode('new');
     setTenantForm({
       nombre_comercial: '',
@@ -90,6 +95,7 @@ export const AdminTenantsPage: React.FC = () => {
       telefono: '',
       descripcion: '',
       logo_url: '',
+      banner_url: '',
       admin_usuario_id: '',
       admin_nombre: '',
       admin_correo: '',
@@ -101,6 +107,7 @@ export const AdminTenantsPage: React.FC = () => {
   const handleOpenEditModal = (t: any) => {
     setEditingTenantId(t.id);
     setLogoFile(null);
+    setBannerFile(null);
     setAdminMode(t.admin_id ? 'existing' : 'none');
     setTenantForm({
       nombre_comercial: t.nombre_comercial || '',
@@ -109,6 +116,7 @@ export const AdminTenantsPage: React.FC = () => {
       telefono: t.telefono || '',
       descripcion: t.descripcion || '',
       logo_url: t.logo_url || '',
+      banner_url: t.banner_url || '',
       admin_usuario_id: t.admin_id ? String(t.admin_id) : '',
       admin_nombre: t.admin_nombre || '',
       admin_correo: t.admin_correo || '',
@@ -121,6 +129,59 @@ export const AdminTenantsPage: React.FC = () => {
     setIsModalOpen(false);
     setEditingTenantId(null);
     setLogoFile(null);
+    setUploadingLogo(false);
+    setBannerFile(null);
+    setUploadingBanner(false);
+  };
+
+  /**
+   * Sube síncronamente el archivo seleccionado a Supabase Storage y asigna la URL pública
+   * resultante en tenantForm.logo_url para pintarla de inmediato en el modal y guardarla en BD.
+   */
+  const handleSelectLogoFile = async (file: File | null) => {
+    if (!file) {
+      setLogoFile(null);
+      return;
+    }
+    setErrorMsg(null);
+    setLogoFile(file);
+    setUploadingLogo(true);
+    try {
+      const uploadRes = await api.uploadAdminLogoFile(file);
+      if (uploadRes.logo_url) {
+        setTenantForm((prev) => ({ ...prev, logo_url: uploadRes.logo_url }));
+        setLogoFile(null);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo subir el archivo de logo a Supabase Storage.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  /**
+   * Sube síncronamente el archivo de banner seleccionado a Supabase Storage y asigna la URL pública
+   * resultante en tenantForm.banner_url para pintarla de inmediato en el modal y guardarla en BD.
+   */
+  const handleSelectBannerFile = async (file: File | null) => {
+    if (!file) {
+      setBannerFile(null);
+      return;
+    }
+    setErrorMsg(null);
+    setBannerFile(file);
+    setUploadingBanner(true);
+    try {
+      const uploadRes = await api.uploadAdminBannerFile(file);
+      if (uploadRes.banner_url) {
+        setTenantForm((prev) => ({ ...prev, banner_url: uploadRes.banner_url }));
+        setBannerFile(null);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo subir el archivo de banner a Supabase Storage.');
+    } finally {
+      setUploadingBanner(false);
+    }
   };
 
   const handleSaveTenant = async (e: React.FormEvent) => {
@@ -128,13 +189,32 @@ export const AdminTenantsPage: React.FC = () => {
     setErrorMsg(null);
     setSubmitting(true);
     try {
+      let finalLogoUrl = tenantForm.logo_url.trim() || null;
+      let finalBannerUrl = tenantForm.banner_url.trim() || null;
+
+      // Si quedó un archivo pendiente de subir, lo subimos de forma síncrona antes de guardar en BD
+      if (logoFile) {
+        setUploadingLogo(true);
+        const uploadRes = await api.uploadAdminLogoFile(logoFile);
+        finalLogoUrl = uploadRes.logo_url || finalLogoUrl;
+        setUploadingLogo(false);
+      }
+
+      if (bannerFile) {
+        setUploadingBanner(true);
+        const uploadRes = await api.uploadAdminBannerFile(bannerFile);
+        finalBannerUrl = uploadRes.banner_url || finalBannerUrl;
+        setUploadingBanner(false);
+      }
+
       const payload: any = {
         nombre_comercial: tenantForm.nombre_comercial.trim(),
         slug_url: tenantForm.slug_url.trim().toLowerCase(),
         direccion: tenantForm.direccion.trim(),
         telefono: tenantForm.telefono.trim(),
         descripcion: tenantForm.descripcion.trim(),
-        logo_url: tenantForm.logo_url.trim() || null,
+        logo_url: finalLogoUrl,
+        banner_url: finalBannerUrl,
       };
 
       if (adminMode === 'existing' && tenantForm.admin_usuario_id) {
@@ -147,18 +227,10 @@ export const AdminTenantsPage: React.FC = () => {
         }
       }
 
-      let savedTenantId = editingTenantId;
-
       if (editingTenantId) {
-        const res = await api.updateTenant(editingTenantId, payload);
-        savedTenantId = res.data?.id || editingTenantId;
+        await api.updateTenant(editingTenantId, payload);
       } else {
-        const res = await api.createTenant(payload);
-        savedTenantId = res.data?.id || null;
-      }
-
-      if (logoFile && savedTenantId) {
-        await api.uploadAdminTenantLogo(savedTenantId, logoFile);
+        await api.createTenant(payload);
       }
 
       setSuccessMsg(
@@ -168,8 +240,9 @@ export const AdminTenantsPage: React.FC = () => {
       );
       handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
-      fetchData();
+      await fetchData();
     } catch (err: any) {
+      setUploadingLogo(false);
       setErrorMsg(err.message || 'Error al guardar la barbería');
     } finally {
       setSubmitting(false);
@@ -526,8 +599,31 @@ export const AdminTenantsPage: React.FC = () => {
           </div>
 
           <div>
-            <label style={styles.label}>Logo de la Barbería (Supabase Storage / Archivo)</label>
+            <label style={styles.label}>Logo de la Barbería (Subir a Supabase Storage o Pegar URL Pública)</label>
             <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+              {tenantForm.logo_url.trim() && (
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 8,
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#f8fafc',
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  title="Vista previa del logo"
+                >
+                  <img
+                    src={tenantForm.logo_url.trim()}
+                    alt="Logo preview"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                </div>
+              )}
               <label
                 style={{
                   display: 'inline-flex',
@@ -536,28 +632,105 @@ export const AdminTenantsPage: React.FC = () => {
                   padding: '0.55rem 0.9rem',
                   borderRadius: '8px',
                   border: '1px dashed #94a3b8',
-                  backgroundColor: '#f8fafc',
+                  backgroundColor: uploadingLogo ? '#eff6ff' : '#f8fafc',
                   color: '#334155',
                   fontSize: '0.82rem',
                   fontWeight: 600,
-                  cursor: 'pointer',
+                  cursor: uploadingLogo ? 'wait' : 'pointer',
                   flexShrink: 0,
                 }}
               >
                 <Upload size={15} color="#2563eb" />
-                {logoFile ? logoFile.name : 'Subir archivo de logo'}
+                {uploadingLogo
+                  ? 'Subiendo a Supabase...'
+                  : logoFile
+                  ? logoFile.name
+                  : 'Subir archivo de logo'}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
+                  disabled={uploadingLogo}
+                  onChange={(e) => handleSelectLogoFile(e.target.files?.[0] || null)}
                   style={{ display: 'none' }}
                 />
               </label>
               <input
                 type="url"
-                placeholder="O pega URL pública de imagen..."
+                placeholder="O pega URL pública de imagen (https://...)"
                 value={tenantForm.logo_url}
-                onChange={(e) => setTenantForm({ ...tenantForm, logo_url: e.target.value })}
+                onChange={(e) => {
+                  setLogoFile(null);
+                  setTenantForm({ ...tenantForm, logo_url: e.target.value });
+                }}
+                style={{ ...styles.input, flex: 1 }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={styles.label}>Banner de la Barbería (Subir a Supabase Storage o Pegar URL Pública)</label>
+            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+              {tenantForm.banner_url.trim() && (
+                <div
+                  style={{
+                    width: 58,
+                    height: 38,
+                    borderRadius: 8,
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#f8fafc',
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  title="Vista previa del banner"
+                >
+                  <img
+                    src={tenantForm.banner_url.trim()}
+                    alt="Banner preview"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                </div>
+              )}
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.55rem 0.9rem',
+                  borderRadius: '8px',
+                  border: '1px dashed #94a3b8',
+                  backgroundColor: uploadingBanner ? '#eff6ff' : '#f8fafc',
+                  color: '#334155',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: uploadingBanner ? 'wait' : 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <Upload size={15} color="#2563eb" />
+                {uploadingBanner
+                  ? 'Subiendo a Supabase...'
+                  : bannerFile
+                  ? bannerFile.name
+                  : 'Subir archivo de banner'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={uploadingBanner}
+                  onChange={(e) => handleSelectBannerFile(e.target.files?.[0] || null)}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              <input
+                type="url"
+                placeholder="O pega URL pública de imagen (https://...)"
+                value={tenantForm.banner_url}
+                onChange={(e) => {
+                  setBannerFile(null);
+                  setTenantForm({ ...tenantForm, banner_url: e.target.value });
+                }}
                 style={{ ...styles.input, flex: 1 }}
               />
             </div>

@@ -53,6 +53,7 @@ export class AdminController {
         telefono,
         descripcion,
         logo_url,
+        banner_url,
         estado_cuenta,
         admin_usuario_id,
         admin_nombre,
@@ -72,6 +73,7 @@ export class AdminController {
         telefono,
         descripcion,
         logo_url,
+        banner_url,
         estado_cuenta,
         admin_usuario_id,
         admin_nombre,
@@ -111,6 +113,7 @@ export class AdminController {
         telefono,
         descripcion,
         logo_url,
+        banner_url,
         estado_cuenta,
         admin_usuario_id,
         admin_nombre,
@@ -133,6 +136,7 @@ export class AdminController {
         telefono,
         descripcion,
         logo_url,
+        banner_url,
         estado_cuenta,
         admin_usuario_id,
         admin_nombre,
@@ -201,11 +205,115 @@ export class AdminController {
         data: rows[0],
         logo_url: publicLogoUrl,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [AdminController.uploadTenantLogo] Error:', error);
       res.status(500).json({
         success: false,
-        message: 'Error interno al subir el logo de la barbería.',
+        message: error?.message || 'Error interno al subir el logo de la barbería.',
+      });
+    }
+  }
+
+  /**
+   * POST /api/v1/admin/upload/logo
+   * Sube de forma síncrona el archivo de logo a Supabase Storage y retorna su URL pública absoluta.
+   */
+  static async uploadLogoFile(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió ningún archivo de imagen válido para el logo.',
+        });
+        return;
+      }
+
+      const publicLogoUrl = await resolveUploadedFileUrl(req, 'logos', req.file);
+      res.status(200).json({
+        success: true,
+        message: 'Logo subido exitosamente a Supabase Storage.',
+        logo_url: publicLogoUrl,
+        data: { logo_url: publicLogoUrl },
+      });
+    } catch (error: any) {
+      console.error('❌ [AdminController.uploadLogoFile] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: error?.message || 'Error al subir el logo a Supabase Storage.',
+      });
+    }
+  }
+
+  /**
+   * POST /api/v1/admin/tenants/:id/banner
+   * Sube el banner de una barbería específica a Supabase Storage y actualiza tenants.banner_url.
+   */
+  static async uploadTenantBanner(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id;
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió ningún archivo de imagen válido para el banner.',
+        });
+        return;
+      }
+
+      const publicBannerUrl = await resolveUploadedFileUrl(req, 'banners', req.file);
+      const { rows } = await pool.query(
+        `UPDATE tenants
+         SET banner_url = $1, updated_at = clock_timestamp()
+         WHERE id = $2
+         RETURNING id, nombre_comercial, slug_url, estado_cuenta, logo_url, banner_url, direccion, telefono, descripcion, updated_at`,
+        [publicBannerUrl, id]
+      );
+
+      if (rows.length === 0) {
+        res.status(404).json({ success: false, message: 'Barbería no encontrada.' });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Banner de la barbería actualizado exitosamente.',
+        data: rows[0],
+        banner_url: publicBannerUrl,
+      });
+    } catch (error: any) {
+      console.error('❌ [AdminController.uploadTenantBanner] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: error?.message || 'Error interno al subir el banner de la barbería.',
+      });
+    }
+  }
+
+  /**
+   * POST /api/v1/admin/upload/banner
+   * Sube de forma síncrona el archivo de banner a Supabase Storage y retorna su URL pública absoluta.
+   */
+  static async uploadBannerFile(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió ningún archivo de imagen válido para el banner.',
+        });
+        return;
+      }
+
+      const publicBannerUrl = await resolveUploadedFileUrl(req, 'banners', req.file);
+      res.status(200).json({
+        success: true,
+        message: 'Banner subido exitosamente a Supabase Storage.',
+        banner_url: publicBannerUrl,
+        data: { banner_url: publicBannerUrl },
+      });
+    } catch (error: any) {
+      console.error('❌ [AdminController.uploadBannerFile] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: error?.message || 'Error al subir el banner a Supabase Storage.',
       });
     }
   }

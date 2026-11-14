@@ -511,6 +511,7 @@ export const api = {
     telefono?: string;
     descripcion?: string;
     logo_url?: string | null;
+    banner_url?: string | null;
     estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
     admin_usuario_id?: string | null;
     admin_nombre?: string | null;
@@ -537,6 +538,7 @@ export const api = {
       telefono?: string;
       descripcion?: string;
       logo_url?: string | null;
+      banner_url?: string | null;
       estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
       admin_usuario_id?: string | null;
       admin_nombre?: string | null;
@@ -568,6 +570,36 @@ export const api = {
       throw new Error(json.message || 'Error al subir el logo de la barbería');
     }
     return { data: json.data, logo_url: json.logo_url, message: json.message };
+  },
+
+  async uploadAdminLogoFile(file: File): Promise<{ logo_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/upload/logo`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el logo a Supabase Storage');
+    }
+    return { logo_url: json.logo_url, message: json.message };
+  },
+
+  async uploadAdminBannerFile(file: File): Promise<{ banner_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('banner', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/upload/banner`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el banner a Supabase Storage');
+    }
+    return { banner_url: json.banner_url, message: json.message };
   },
 
   // ==========================================
