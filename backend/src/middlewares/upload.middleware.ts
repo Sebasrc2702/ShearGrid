@@ -126,3 +126,57 @@ function createSingleUploadMiddleware(uploader: multer.Multer, fieldName: string
 export const uploadLogoMiddleware = createSingleUploadMiddleware(logoUpload, 'logo');
 export const uploadBannerMiddleware = createSingleUploadMiddleware(bannerUpload, 'banner');
 export const uploadServicioImagenMiddleware = createSingleUploadMiddleware(servicioUpload, 'imagen');
+
+/**
+ * Sube el archivo procesado por Multer a un bucket público de Supabase Storage
+ * si SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (o SUPABASE_KEY) están configuradas.
+ * Si no están configuradas o la subida remota falla, retorna la URL pública del servidor.
+ */
+export async function resolveUploadedFileUrl(
+  req: Request,
+  folder: 'logos' | 'banners' | 'servicios',
+  file: Express.Multer.File
+): Promise<string> {
+  const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const supabaseKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
+  const bucketName = (process.env.SUPABASE_STORAGE_BUCKET || 'barberflow-public').trim();
+
+  if (supabaseUrl && supabaseKey && file.path && fs.existsSync(file.path)) {
+    try {
+      const fileBuffer = fs.readFileSync(file.path);
+      const objectPath = `${folder}/${file.filename}`;
+      const uploadEndpoint = `${supabaseUrl}/storage/v1/object/${bucketName}/${objectPath}`;
+
+      const uploadRes = await fetch(uploadEndpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${supabaseKey}`,
+          apikey: supabaseKey,
+          'Content-Type': file.mimetype || 'application/octet-stream',
+          'x-upsert': 'true',
+        },
+        body: fileBuffer,
+      });
+
+      if (uploadRes.ok) {
+        return `${supabaseUrl}/storage/v1/object/public/${bucketName}/${objectPath}`;
+      } else {
+        const errText = await uploadRes.text().catch(() => '');
+        console.warn(
+          `⚠️ [Supabase Storage] Respuesta HTTP ${uploadRes.status} al subir ${objectPath} (${errText}). Usando URL local de respaldo.`
+        );
+      }
+    } catch (err) {
+      console.warn('⚠️ [Supabase Storage] No se pudo subir al bucket remoto, usando URL local:', err);
+    }
+  }
+
+  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const host = req.get('host') || `localhost:${process.env.PORT || 3001}`;
+  return `${protocol}://${host}/uploads/${folder}/${file.filename}`;
+}

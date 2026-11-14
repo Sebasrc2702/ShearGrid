@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
+import { Usuario } from '../types';
 import {
   Building2,
   Plus,
@@ -13,13 +14,20 @@ import {
   PowerOff,
   MapPin,
   Phone,
+  Edit3,
+  UserCheck,
+  Upload,
 } from 'lucide-react';
 
 export const AdminTenantsPage: React.FC = () => {
   const [tenants, setTenants] = useState<any[]>([]);
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
+  const [adminMode, setAdminMode] = useState<'none' | 'existing' | 'new'>('new');
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -28,14 +36,24 @@ export const AdminTenantsPage: React.FC = () => {
     slug_url: '',
     direccion: '',
     telefono: '',
+    descripcion: '',
+    logo_url: '',
+    admin_usuario_id: '',
+    admin_nombre: '',
+    admin_correo: '',
+    admin_contrasena: '',
   });
 
   const fetchData = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await api.getAdminTenants();
-      setTenants(res.data || []);
+      const [resTenants, resUsers] = await Promise.all([
+        api.getAdminTenants(),
+        api.getUsuarios().catch(() => ({ data: [] as Usuario[] })),
+      ]);
+      setTenants(resTenants.data || []);
+      setUsuarios(resUsers.data || []);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al consultar barberías');
     } finally {
@@ -61,23 +79,98 @@ export const AdminTenantsPage: React.FC = () => {
     }
   };
 
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setTenantForm({ nombre_comercial: '', slug_url: '', direccion: '', telefono: '' });
+  const handleOpenCreateModal = () => {
+    setEditingTenantId(null);
+    setLogoFile(null);
+    setAdminMode('new');
+    setTenantForm({
+      nombre_comercial: '',
+      slug_url: '',
+      direccion: '',
+      telefono: '',
+      descripcion: '',
+      logo_url: '',
+      admin_usuario_id: '',
+      admin_nombre: '',
+      admin_correo: '',
+      admin_contrasena: '',
+    });
+    setIsModalOpen(true);
   };
 
-  const handleCreateTenant = async (e: React.FormEvent) => {
+  const handleOpenEditModal = (t: any) => {
+    setEditingTenantId(t.id);
+    setLogoFile(null);
+    setAdminMode(t.admin_id ? 'existing' : 'none');
+    setTenantForm({
+      nombre_comercial: t.nombre_comercial || '',
+      slug_url: t.slug_url || '',
+      direccion: t.direccion || '',
+      telefono: t.telefono || '',
+      descripcion: t.descripcion || '',
+      logo_url: t.logo_url || '',
+      admin_usuario_id: t.admin_id ? String(t.admin_id) : '',
+      admin_nombre: t.admin_nombre || '',
+      admin_correo: t.admin_correo || '',
+      admin_contrasena: '',
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingTenantId(null);
+    setLogoFile(null);
+  };
+
+  const handleSaveTenant = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      await api.createTenant(tenantForm);
-      setSuccessMsg('Nueva barbería tenant registrada con éxito.');
+      const payload: any = {
+        nombre_comercial: tenantForm.nombre_comercial.trim(),
+        slug_url: tenantForm.slug_url.trim().toLowerCase(),
+        direccion: tenantForm.direccion.trim(),
+        telefono: tenantForm.telefono.trim(),
+        descripcion: tenantForm.descripcion.trim(),
+        logo_url: tenantForm.logo_url.trim() || null,
+      };
+
+      if (adminMode === 'existing' && tenantForm.admin_usuario_id) {
+        payload.admin_usuario_id = tenantForm.admin_usuario_id;
+      } else if (adminMode === 'new' && tenantForm.admin_correo && tenantForm.admin_nombre) {
+        payload.admin_nombre = tenantForm.admin_nombre.trim();
+        payload.admin_correo = tenantForm.admin_correo.trim().toLowerCase();
+        if (tenantForm.admin_contrasena.trim()) {
+          payload.admin_contrasena = tenantForm.admin_contrasena.trim();
+        }
+      }
+
+      let savedTenantId = editingTenantId;
+
+      if (editingTenantId) {
+        const res = await api.updateTenant(editingTenantId, payload);
+        savedTenantId = res.data?.id || editingTenantId;
+      } else {
+        const res = await api.createTenant(payload);
+        savedTenantId = res.data?.id || null;
+      }
+
+      if (logoFile && savedTenantId) {
+        await api.uploadAdminTenantLogo(savedTenantId, logoFile);
+      }
+
+      setSuccessMsg(
+        editingTenantId
+          ? 'Barbería actualizada correctamente.'
+          : 'Nueva barbería registrada con éxito en la plataforma.'
+      );
       handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al registrar la barbería');
+      setErrorMsg(err.message || 'Error al guardar la barbería');
     } finally {
       setSubmitting(false);
     }
@@ -89,12 +182,38 @@ export const AdminTenantsPage: React.FC = () => {
         key: 'barberia',
         header: 'Barbería',
         render: (t) => (
-          <div>
-            <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
-              {t.nombre_comercial}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 8,
+                backgroundColor: '#eff6ff',
+                border: '1px solid #dbeafe',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                flexShrink: 0,
+              }}
+            >
+              {t.logo_url ? (
+                <img
+                  src={t.logo_url}
+                  alt={t.nombre_comercial}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                <Building2 size={17} color="#2563eb" />
+              )}
             </div>
-            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
-              {t.id}
+            <div>
+              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
+                {t.nombre_comercial}
+              </div>
+              <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
+                {t.id}
+              </div>
             </div>
           </div>
         ),
@@ -112,6 +231,33 @@ export const AdminTenantsPage: React.FC = () => {
             /{t.slug_url}
           </a>
         ),
+      },
+      {
+        key: 'administrador',
+        header: 'Administrador (Owner)',
+        render: (t) =>
+          t.admin_nombre || t.admin_correo ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  fontWeight: 600,
+                  color: '#1e293b',
+                  fontSize: '0.82rem',
+                }}
+              >
+                <UserCheck size={13} color="#2563eb" />
+                {t.admin_nombre || 'Administrador'}
+              </span>
+              {t.admin_correo && (
+                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{t.admin_correo}</span>
+              )}
+            </div>
+          ) : (
+            <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Sin asignar</span>
+          ),
       },
       {
         key: 'ubicacion',
@@ -187,6 +333,25 @@ export const AdminTenantsPage: React.FC = () => {
         align: 'right',
         render: (t) => (
           <div style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => handleOpenEditModal(t)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                padding: '0.35rem 0.65rem',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#f8fafc',
+                color: '#1e293b',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+              title="Editar datos y administrador de la barbería"
+            >
+              <Edit3 size={13} /> Editar
+            </button>
             {t.estado_cuenta !== 'ACTIVO' && (
               <button
                 onClick={() => handleUpdateStatus(t.id, 'ACTIVO')}
@@ -218,7 +383,7 @@ export const AdminTenantsPage: React.FC = () => {
         ),
       },
     ],
-    [tenants]
+    [tenants, usuarios]
   );
 
   return (
@@ -236,7 +401,7 @@ export const AdminTenantsPage: React.FC = () => {
             <RefreshCw size={16} className={loading ? 'spinning' : ''} />
             Refrescar
           </button>
-          <button onClick={() => setIsModalOpen(true)} style={styles.primaryActionBtn}>
+          <button onClick={handleOpenCreateModal} style={styles.primaryActionBtn}>
             <Plus size={17} />
             + Nueva Barbería
           </button>
@@ -265,9 +430,17 @@ export const AdminTenantsPage: React.FC = () => {
         data={tenants}
         columns={columns}
         rowKey={(t) => t.id}
-        searchPlaceholder="Buscar por nombre comercial, slug, dirección o estado..."
+        searchPlaceholder="Buscar por nombre comercial, slug, administrador, dirección o estado..."
         searchMatcher={(t, q) =>
-          [t.nombre_comercial, t.slug_url, t.direccion, t.telefono, t.estado_cuenta]
+          [
+            t.nombre_comercial,
+            t.slug_url,
+            t.admin_nombre,
+            t.admin_correo,
+            t.direccion,
+            t.telefono,
+            t.estado_cuenta,
+          ]
             .filter(Boolean)
             .join(' ')
             .toLowerCase()
@@ -278,68 +451,244 @@ export const AdminTenantsPage: React.FC = () => {
         emptyMessage="No hay barberías registradas aún en la plataforma."
       />
 
-      {/* Modal Emergente Centrado con Desenfoque (backdrop-blur-sm) */}
+      {/* Modal Reutilizable para Crear y Editar Barbería + Administrador Inicial */}
       <Modal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
-        title="Registrar Nueva Barbería"
-        subtitle="Crea un nuevo espacio de trabajo aislado (Multi-Tenant)"
+        title={editingTenantId ? 'Editar Barbería' : 'Registrar Nueva Barbería'}
+        subtitle={
+          editingTenantId
+            ? 'Actualiza la información comercial, logo y administrador asignado'
+            : 'Crea un nuevo espacio de trabajo aislado (Multi-Tenant) y vincula su administrador'
+        }
         icon={<Building2 size={20} color="#7c3aed" />}
         iconBgColor="#f5f3ff"
-        maxWidth="520px"
+        maxWidth="580px"
       >
-        <form onSubmit={handleCreateTenant} style={styles.form}>
-          <div>
-            <label style={styles.label}>Nombre Comercial *</label>
-            <input
-              type="text"
-              required
-              placeholder="Ej. Barbería Elite Studio"
-              value={tenantForm.nombre_comercial}
-              onChange={(e) => {
-                const val = e.target.value;
-                const slug = val
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, '-')
-                  .replace(/^-|-$/g, '');
-                setTenantForm({ ...tenantForm, nombre_comercial: val, slug_url: slug });
-              }}
-              style={styles.input}
-            />
+        <form onSubmit={handleSaveTenant} style={styles.form}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div>
+              <label style={styles.label}>Nombre Comercial *</label>
+              <input
+                type="text"
+                required
+                placeholder="Ej. Barbería Elite Studio"
+                value={tenantForm.nombre_comercial}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const slug = editingTenantId
+                    ? tenantForm.slug_url
+                    : val
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '-')
+                        .replace(/^-|-$/g, '');
+                  setTenantForm({ ...tenantForm, nombre_comercial: val, slug_url: slug });
+                }}
+                style={styles.input}
+              />
+            </div>
+
+            <div>
+              <label style={styles.label}>Slug URL (Ruta Pública) *</label>
+              <input
+                type="text"
+                required
+                placeholder="barberia-elite"
+                value={tenantForm.slug_url}
+                onChange={(e) => setTenantForm({ ...tenantForm, slug_url: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div>
+              <label style={styles.label}>Dirección</label>
+              <input
+                type="text"
+                placeholder="Av. Principal # 12-34"
+                value={tenantForm.direccion}
+                onChange={(e) => setTenantForm({ ...tenantForm, direccion: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+
+            <div>
+              <label style={styles.label}>Teléfono de Contacto</label>
+              <input
+                type="tel"
+                placeholder="3101234567"
+                value={tenantForm.telefono}
+                onChange={(e) => setTenantForm({ ...tenantForm, telefono: e.target.value })}
+                style={styles.input}
+              />
+            </div>
           </div>
 
           <div>
-            <label style={styles.label}>Slug URL (Subdominio Público) *</label>
-            <input
-              type="text"
-              required
-              placeholder="barberia-elite"
-              value={tenantForm.slug_url}
-              onChange={(e) => setTenantForm({ ...tenantForm, slug_url: e.target.value })}
-              style={styles.input}
-            />
+            <label style={styles.label}>Logo de la Barbería (Supabase Storage / Archivo)</label>
+            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.55rem 0.9rem',
+                  borderRadius: '8px',
+                  border: '1px dashed #94a3b8',
+                  backgroundColor: '#f8fafc',
+                  color: '#334155',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <Upload size={15} color="#2563eb" />
+                {logoFile ? logoFile.name : 'Subir archivo de logo'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              <input
+                type="url"
+                placeholder="O pega URL pública de imagen..."
+                value={tenantForm.logo_url}
+                onChange={(e) => setTenantForm({ ...tenantForm, logo_url: e.target.value })}
+                style={{ ...styles.input, flex: 1 }}
+              />
+            </div>
           </div>
 
-          <div>
-            <label style={styles.label}>Dirección</label>
-            <input
-              type="text"
-              placeholder="Av. Principal # 12-34"
-              value={tenantForm.direccion}
-              onChange={(e) => setTenantForm({ ...tenantForm, direccion: e.target.value })}
-              style={styles.input}
-            />
-          </div>
+          {/* Sección de Administrador Inicial (OWNER) */}
+          <div
+            style={{
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '10px',
+              padding: '0.9rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1e293b', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <UserCheck size={16} color="#2563eb" />
+                Administrador de la Barbería (OWNER)
+              </span>
+              <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setAdminMode('new')}
+                  style={{
+                    padding: '0.28rem 0.6rem',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    borderRadius: '6px',
+                    border: '1px solid',
+                    borderColor: adminMode === 'new' ? '#2563eb' : '#cbd5e1',
+                    backgroundColor: adminMode === 'new' ? '#eff6ff' : '#ffffff',
+                    color: adminMode === 'new' ? '#1d4ed8' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Crear Nuevo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminMode('existing')}
+                  style={{
+                    padding: '0.28rem 0.6rem',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    borderRadius: '6px',
+                    border: '1px solid',
+                    borderColor: adminMode === 'existing' ? '#2563eb' : '#cbd5e1',
+                    backgroundColor: adminMode === 'existing' ? '#eff6ff' : '#ffffff',
+                    color: adminMode === 'existing' ? '#1d4ed8' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Vincular Existente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminMode('none')}
+                  style={{
+                    padding: '0.28rem 0.6rem',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    borderRadius: '6px',
+                    border: '1px solid',
+                    borderColor: adminMode === 'none' ? '#64748b' : '#cbd5e1',
+                    backgroundColor: adminMode === 'none' ? '#f1f5f9' : '#ffffff',
+                    color: '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Omitir
+                </button>
+              </div>
+            </div>
 
-          <div>
-            <label style={styles.label}>Teléfono</label>
-            <input
-              type="tel"
-              placeholder="3101234567"
-              value={tenantForm.telefono}
-              onChange={(e) => setTenantForm({ ...tenantForm, telefono: e.target.value })}
-              style={styles.input}
-            />
+            {adminMode === 'existing' && (
+              <div>
+                <label style={styles.label}>Seleccionar Usuario Registrado</label>
+                <select
+                  value={tenantForm.admin_usuario_id}
+                  onChange={(e) => setTenantForm({ ...tenantForm, admin_usuario_id: e.target.value })}
+                  style={styles.input}
+                >
+                  <option value="">-- Selecciona un usuario para asignarlo como OWNER --</option>
+                  {usuarios.map((u) => (
+                    <option key={u.id} value={String(u.id)}>
+                      {u.nombre_completo || u.nombre} ({u.correo || u.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {adminMode === 'new' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={styles.label}>Nombre del Administrador</label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Carlos Mendoza"
+                    value={tenantForm.admin_nombre}
+                    onChange={(e) => setTenantForm({ ...tenantForm, admin_nombre: e.target.value })}
+                    style={styles.input}
+                  />
+                </div>
+                <div>
+                  <label style={styles.label}>Correo del Administrador</label>
+                  <input
+                    type="email"
+                    placeholder="admin@barberia.com"
+                    value={tenantForm.admin_correo}
+                    onChange={(e) => setTenantForm({ ...tenantForm, admin_correo: e.target.value })}
+                    style={styles.input}
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={styles.label}>
+                    Contraseña Inicial {editingTenantId ? '(dejar en blanco para mantener actual)' : ''}
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Mínimo 6 caracteres (Por defecto: Barber123*)"
+                    value={tenantForm.admin_contrasena}
+                    onChange={(e) => setTenantForm({ ...tenantForm, admin_contrasena: e.target.value })}
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={styles.modalFooter}>
@@ -348,7 +697,11 @@ export const AdminTenantsPage: React.FC = () => {
             </button>
             <button type="submit" disabled={submitting} style={styles.submitBtn}>
               <Building2 size={16} />
-              {submitting ? 'Creando...' : 'Crear Barbería en Plataforma'}
+              {submitting
+                ? 'Guardando...'
+                : editingTenantId
+                ? 'Guardar Cambios'
+                : 'Crear Barbería en Plataforma'}
             </button>
           </div>
         </form>

@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { AdminModel } from '../models/admin.model';
+import { pool } from '../config/db';
+import { resolveUploadedFileUrl } from '../middlewares/upload.middleware';
 
 export class AdminController {
   static async getTenants(_req: Request, res: Response): Promise<void> {
@@ -44,7 +46,20 @@ export class AdminController {
 
   static async createTenant(req: Request, res: Response): Promise<void> {
     try {
-      const { nombre_comercial, slug_url, direccion, telefono } = req.body;
+      const {
+        nombre_comercial,
+        slug_url,
+        direccion,
+        telefono,
+        descripcion,
+        logo_url,
+        estado_cuenta,
+        admin_usuario_id,
+        admin_nombre,
+        admin_correo,
+        admin_contrasena,
+      } = req.body;
+
       if (!nombre_comercial || !slug_url) {
         res.status(400).json({ success: false, message: 'Nombre comercial y slug URL son requeridos' });
         return;
@@ -54,7 +69,14 @@ export class AdminController {
         nombre_comercial: nombre_comercial.trim(),
         slug_url: slug_url.trim().toLowerCase(),
         direccion,
-        telefono
+        telefono,
+        descripcion,
+        logo_url,
+        estado_cuenta,
+        admin_usuario_id,
+        admin_nombre,
+        admin_correo,
+        admin_contrasena,
       });
 
       res.status(201).json({
@@ -62,9 +84,121 @@ export class AdminController {
         message: 'Barbería creada exitosamente',
         data: nuevo
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [AdminController.createTenant] Error:', error);
+      if (error.code === '23505') {
+        res.status(409).json({
+          success: false,
+          message: 'El slug URL o el correo del administrador ya están registrados en otra barbería.',
+        });
+        return;
+      }
       res.status(500).json({ success: false, message: 'Error al registrar la barbería' });
+    }
+  }
+
+  static async updateTenant(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id;
+      const {
+        nombre_comercial,
+        slug_url,
+        direccion,
+        telefono,
+        descripcion,
+        logo_url,
+        estado_cuenta,
+        admin_usuario_id,
+        admin_nombre,
+        admin_correo,
+        admin_contrasena,
+      } = req.body;
+
+      if (!nombre_comercial || !slug_url) {
+        res.status(400).json({
+          success: false,
+          message: 'Nombre comercial y slug URL son obligatorios.',
+        });
+        return;
+      }
+
+      const actualizado = await AdminModel.updateTenant(id, {
+        nombre_comercial,
+        slug_url,
+        direccion,
+        telefono,
+        descripcion,
+        logo_url,
+        estado_cuenta,
+        admin_usuario_id,
+        admin_nombre,
+        admin_correo,
+        admin_contrasena,
+      });
+
+      if (!actualizado) {
+        res.status(404).json({ success: false, message: 'Barbería no encontrada.' });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Barbería actualizada exitosamente.',
+        data: actualizado,
+      });
+    } catch (error: any) {
+      console.error('❌ [AdminController.updateTenant] Error:', error);
+      if (error.code === '23505') {
+        res.status(409).json({
+          success: false,
+          message: 'El slug URL ya está siendo utilizado por otra barbería.',
+        });
+        return;
+      }
+      res.status(500).json({
+        success: false,
+        message: 'Error al actualizar los datos de la barbería.',
+      });
+    }
+  }
+
+  static async uploadTenantLogo(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id;
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'No se recibió ningún archivo de imagen válido para el logo.',
+        });
+        return;
+      }
+
+      const publicLogoUrl = await resolveUploadedFileUrl(req, 'logos', req.file);
+      const { rows } = await pool.query(
+        `UPDATE tenants
+         SET logo_url = $1, updated_at = clock_timestamp()
+         WHERE id = $2
+         RETURNING id, nombre_comercial, slug_url, estado_cuenta, logo_url, banner_url, direccion, telefono, descripcion, updated_at`,
+        [publicLogoUrl, id]
+      );
+
+      if (rows.length === 0) {
+        res.status(404).json({ success: false, message: 'Barbería no encontrada.' });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Logo de la barbería actualizado exitosamente.',
+        data: rows[0],
+        logo_url: publicLogoUrl,
+      });
+    } catch (error) {
+      console.error('❌ [AdminController.uploadTenantLogo] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Error interno al subir el logo de la barbería.',
+      });
     }
   }
 }

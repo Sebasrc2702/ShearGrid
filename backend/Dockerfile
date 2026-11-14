@@ -1,8 +1,8 @@
 # ==============================================================================
-# Dockerfile - BarberFlow Backend (Node.js + Express + TypeScript)
-# Optimizado para desarrollo en equipo y recarga en tiempo real
+# Dockerfile - BarberFlow Backend (Node.js 22 + Express + TypeScript)
+# Optimizado para desarrollo en equipo, recarga en tiempo real y sin avisos EBADENGINE
 # ==============================================================================
-FROM node:20-alpine
+FROM node:22-alpine
 
 # Directorio de trabajo dentro del contenedor
 WORKDIR /app
@@ -19,8 +19,11 @@ RUN npm install
 # Copiar el resto del código fuente del backend
 COPY . .
 
-# Exponer los puertos del servidor Express (3001 predeterminado del proyecto y 3000 alternativo)
-EXPOSE 3001 3000
+# Asegurar que existan los directorios de subidas para el mapeo de volúmenes
+RUN mkdir -p /app/uploads/logos /app/uploads/banners /app/uploads/servicios
+
+# Exponer el puerto del servidor Express (3001)
+EXPOSE 3001
 
 # Variables de entorno por defecto dentro del contenedor
 ENV PORT=3001
@@ -28,4 +31,3 @@ ENV NODE_ENV=development
 
 # Comando predeterminado: desarrollo en caliente con tsx watch
 CMD ["npm", "run", "dev"]
-

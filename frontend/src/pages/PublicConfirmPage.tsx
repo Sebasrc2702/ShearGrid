@@ -75,15 +75,15 @@ export const PublicConfirmPage: React.FC = () => {
 
             <h1 style={styles.titleSuccess}>¡Todo Listo para tu Turno!</h1>
             <p style={styles.desc}>
-              Hola <strong style={{ color: '#ffffff' }}>{successData?.cliente_nombre}</strong>, tu cita en{' '}
-              <strong style={{ color: '#60a5fa' }}>{successData?.negocio_nombre}</strong> ha sido validada y confirmada en la agenda del barbero.
+              Hola <strong style={{ color: '#0f172a' }}>{successData?.cliente_nombre}</strong>, tu cita en{' '}
+              <strong style={{ color: '#2563eb' }}>{successData?.negocio_nombre}</strong> ha sido validada y confirmada en la agenda del barbero.
             </p>
 
             {/* Ficha Resumen */}
             <div style={styles.detailsCard}>
               <div style={styles.detailRow}>
                 <div style={styles.detailIcon}>
-                  <Scissors size={18} color="#38bdf8" />
+                  <Scissors size={18} color="#2563eb" />
                 </div>
                 <div>
                   <div style={styles.detailLabel}>Servicio</div>
@@ -93,7 +93,7 @@ export const PublicConfirmPage: React.FC = () => {
 
               <div style={styles.detailRow}>
                 <div style={styles.detailIcon}>
-                  <User size={18} color="#a855f7" />
+                  <User size={18} color="#7c3aed" />
                 </div>
                 <div>
                   <div style={styles.detailLabel}>Barbero Asignado</div>
@@ -103,7 +103,7 @@ export const PublicConfirmPage: React.FC = () => {
 
               <div style={styles.detailRow}>
                 <div style={styles.detailIcon}>
-                  <Calendar size={18} color="#3b82f6" />
+                  <Calendar size={18} color="#2563eb" />
                 </div>
                 <div>
                   <div style={styles.detailLabel}>Fecha</div>
@@ -113,7 +113,7 @@ export const PublicConfirmPage: React.FC = () => {
 
               <div style={styles.detailRow}>
                 <div style={styles.detailIcon}>
-                  <Clock size={18} color="#f59e0b" />
+                  <Clock size={18} color="#d97706" />
                 </div>
                 <div>
                   <div style={styles.detailLabel}>Hora de Inicio</div>
@@ -126,7 +126,7 @@ export const PublicConfirmPage: React.FC = () => {
               {successData?.negocio_direccion && (
                 <div style={styles.detailRow}>
                   <div style={styles.detailIcon}>
-                    <MapPin size={18} color="#ef4444" />
+                    <MapPin size={18} color="#dc2626" />
                   </div>
                   <div>
                     <div style={styles.detailLabel}>Dirección del Local</div>
@@ -138,7 +138,7 @@ export const PublicConfirmPage: React.FC = () => {
               {successData?.negocio_telefono && (
                 <div style={styles.detailRow}>
                   <div style={styles.detailIcon}>
-                    <Phone size={18} color="#22c55e" />
+                    <Phone size={18} color="#16a34a" />
                   </div>
                   <div>
                     <div style={styles.detailLabel}>Teléfono de Contacto</div>
@@ -157,7 +157,7 @@ export const PublicConfirmPage: React.FC = () => {
                   style={{
                     ...styles.btnPrimary,
                     backgroundColor: '#16a34a',
-                    boxShadow: '0 4px 14px rgba(22, 163, 74, 0.4)'
+                    boxShadow: '0 4px 14px rgba(22, 163, 74, 0.25)'
                   }}
                 >
                   <Calendar size={16} />
@@ -180,13 +180,13 @@ export const PublicConfirmPage: React.FC = () => {
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
     minHeight: '100vh',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    padding: '32px 20px',
+    fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   },
   centerContainer: {
     minHeight: '100vh',
@@ -194,45 +194,46 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#090d16',
+    backgroundColor: '#f8fafc',
+    padding: 24,
   },
   card: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #1e293b',
-    borderRadius: 20,
-    padding: '44px 36px',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 16,
+    padding: '44px 32px',
     maxWidth: 540,
     width: '100%',
     textAlign: 'center',
-    boxShadow: '0 16px 40px rgba(0, 0, 0, 0.5)',
+    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
   },
   successIconBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: '#dcfce7',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 20px',
+    margin: '0 auto 18px',
   },
   errorIconBox: {
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: '#fee2e2',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    margin: '0 auto 20px',
+    margin: '0 auto 18px',
   },
   confirmedPill: {
     display: 'inline-block',
-    backgroundColor: 'rgba(34, 197, 94, 0.15)',
-    border: '1px solid rgba(34, 197, 94, 0.3)',
-    color: '#4ade80',
+    backgroundColor: '#f0fdf4',
+    border: '1px solid #bbf7d0',
+    color: '#15803d',
     padding: '6px 14px',
-    borderRadius: 20,
+    borderRadius: 999,
     fontSize: 12,
     fontWeight: 700,
     textTransform: 'uppercase',
@@ -242,26 +243,27 @@ const styles: Record<string, React.CSSProperties> = {
   titleSuccess: {
     fontSize: 24,
     fontWeight: 800,
-    color: '#ffffff',
+    color: '#0f172a',
     margin: '0 0 10px',
+    letterSpacing: '-0.02em',
   },
   titleError: {
     fontSize: 22,
-    fontWeight: 700,
-    color: '#f87171',
+    fontWeight: 800,
+    color: '#dc2626',
     margin: '0 0 10px',
   },
   desc: {
-    fontSize: 14,
-    color: '#94a3b8',
+    fontSize: 14.5,
+    color: '#475569',
     lineHeight: 1.6,
     margin: '0 0 24px',
   },
   detailsCard: {
-    backgroundColor: '#1e293b',
-    border: '1px solid #334155',
-    borderRadius: 14,
-    padding: '18px 20px',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: 12,
+    padding: '20px 22px',
     textAlign: 'left',
     display: 'flex',
     flexDirection: 'column',
@@ -274,25 +276,28 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 14,
   },
   detailIcon: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 8,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
   },
   detailLabel: {
-    fontSize: 11,
-    color: '#94a3b8',
+    fontSize: 11.5,
+    color: '#64748b',
     textTransform: 'uppercase',
+    fontWeight: 600,
     letterSpacing: '0.04em',
   },
   detailVal: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: 600,
-    color: '#f8fafc',
+    color: '#0f172a',
     marginTop: 2,
   },
   actionRow: {
@@ -306,21 +311,24 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
-    borderRadius: 10,
-    padding: '12px 24px',
+    borderRadius: 8,
+    padding: '13px 22px',
     fontSize: 14,
-    fontWeight: 600,
+    fontWeight: 700,
     textDecoration: 'none',
-    boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)',
+    boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)',
+    transition: 'background-color 0.15s ease',
   },
   btnSecondary: {
     display: 'inline-block',
-    backgroundColor: '#1e293b',
-    color: '#ffffff',
-    border: '1px solid #334155',
+    backgroundColor: '#ffffff',
+    color: '#334155',
+    border: '1px solid #cbd5e1',
     borderRadius: 8,
-    padding: '10px 20px',
+    padding: '11px 22px',
     fontSize: 14,
+    fontWeight: 600,
     textDecoration: 'none',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
   },
 };
