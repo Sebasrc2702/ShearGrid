@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { AdminModel } from '../models/admin.model';
+import { AdminInputError, AdminModel } from '../models/admin.model';
 import { pool } from '../config/db';
 import { resolveUploadedFileUrl } from '../middlewares/upload.middleware';
 
@@ -85,6 +85,10 @@ export class AdminController {
         data: nuevo
       });
     } catch (error: any) {
+      if (error instanceof AdminInputError) {
+        res.status(400).json({ success: false, message: error.message });
+        return;
+      }
       console.error('❌ [AdminController.createTenant] Error:', error);
       if (error.code === '23505') {
         res.status(409).json({
@@ -147,6 +151,10 @@ export class AdminController {
         data: actualizado,
       });
     } catch (error: any) {
+      if (error instanceof AdminInputError) {
+        res.status(400).json({ success: false, message: error.message });
+        return;
+      }
       console.error('❌ [AdminController.updateTenant] Error:', error);
       if (error.code === '23505') {
         res.status(409).json({

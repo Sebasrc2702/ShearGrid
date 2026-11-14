@@ -337,17 +337,8 @@ export class PublicController {
       // 8. Despacho de correo de confirmación únicamente al cliente.
       // (Se desactivan los correos hacia el barbero para evitar saturación; el barbero gestiona sus citas en Google Calendar).
       try {
-        const rawOrigin = (req.headers.origin as string) || '';
-        let frontendBaseUrl = rawOrigin;
-        if (!frontendBaseUrl && req.headers.referer) {
-          try {
-            const refUrl = new URL(req.headers.referer as string);
-            frontendBaseUrl = refUrl.origin;
-          } catch {
-            // ignore invalid referer
-          }
-        }
-
+        // El enlace del correo sale solo de la configuración del servidor (APP_URL). Nunca de las
+        // cabeceras Origin/Referer de la petición: quien reserva podría enviarlas apuntando a un sitio falso.
         await emailService.sendClienteConfirmacion({
           clienteNombre: cita.cliente_nombre,
           clienteCorreo: cita.cliente_correo,
@@ -357,7 +348,6 @@ export class PublicController {
           fecha: cita.fecha,
           horaInicio: cita.hora_inicio.substring(0, 5),
           tokenConfirmacion: cita.token_confirmacion,
-          frontendBaseUrl: frontendBaseUrl || undefined,
         });
       } catch (emailErr: any) {
         console.error('❌ [PublicController.reservarCita] Error al despachar correo SMTP al cliente:', emailErr?.message || emailErr);

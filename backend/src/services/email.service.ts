@@ -11,7 +11,6 @@ export interface EmailClienteOptions {
   fecha: string;
   horaInicio: string;
   tokenConfirmacion: string;
-  frontendBaseUrl?: string;
 }
 
 export interface EmailBarberoOptions {
@@ -88,11 +87,15 @@ if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
 }
 
 class EmailService {
-  private getAppUrl(overrideOrigin?: string): string {
+  /**
+   * URL del frontend para los enlaces de los correos. Sale únicamente de la configuración del
+   * servidor: nunca de datos de la petición, para que nadie pueda hacer que un correo legítimo
+   * apunte a otro sitio.
+   */
+  private getAppUrl(): string {
     reloadEnvVars();
 
     const candidate =
-      (overrideOrigin && /^https?:\/\//i.test(overrideOrigin.trim()) ? overrideOrigin.trim() : '') ||
       process.env.FRONTEND_URL ||
       process.env.APP_URL ||
       (process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -141,7 +144,7 @@ class EmailService {
    * Estilo visual unificado: Paleta limpia clásica Azul y Blanco (#F8FAFC, #FFFFFF, #2563EB, #0F172A).
    */
   async sendClienteConfirmacion(options: EmailClienteOptions): Promise<void> {
-    const appUrl = this.getAppUrl(options.frontendBaseUrl);
+    const appUrl = this.getAppUrl();
     const confirmationUrl = `${appUrl}/confirmar/${options.tokenConfirmacion}`;
     const subject = `Confirma tu reserva en ${options.negocioNombre}`;
 

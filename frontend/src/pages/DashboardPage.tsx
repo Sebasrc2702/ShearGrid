@@ -20,10 +20,53 @@ import {
   ExternalLink,
   ChevronLeft,
   ChevronRight,
-  Search
+  Search,
+  MessageCircle
 } from 'lucide-react';
+import { crearEnlaceWhatsApp, mensajeCita } from '../utils/whatsapp';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+
+/** Botón que abre WhatsApp con el cliente de la cita y un mensaje ya escrito. */
+const BotonContactar: React.FC<{
+  cita: { cliente_telefono?: string | null; cliente_nombre?: string | null; servicio_nombre?: string | null; fecha?: string | null; hora_inicio?: string | null };
+  negocioNombre?: string;
+}> = ({ cita, negocioNombre }) => {
+  const url = crearEnlaceWhatsApp(
+    cita.cliente_telefono,
+    mensajeCita({
+      clienteNombre: cita.cliente_nombre,
+      servicioNombre: cita.servicio_nombre,
+      fecha: cita.fecha,
+      horaInicio: cita.hora_inicio,
+      negocioNombre,
+    })
+  );
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Escribir por WhatsApp a ${cita.cliente_nombre || 'el cliente'}`}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#25d366',
+        color: '#ffffff',
+        padding: '0.3rem 0.65rem',
+        borderRadius: 6,
+        fontSize: '0.75rem',
+        fontWeight: 600,
+        textDecoration: 'none',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <MessageCircle size={13} /> Contactar
+    </a>
+  );
+};
 
 export const DashboardPage: React.FC = () => {
   const { currentUser } = useAuth();
@@ -636,12 +679,15 @@ export const DashboardPage: React.FC = () => {
                         </td>
                         <td style={styles.td}>
                           {cita.cliente_telefono ? (
-                            <a
-                              href={`tel:${cita.cliente_telefono}`}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}
-                            >
-                              <Phone size={13} /> {cita.cliente_telefono}
-                            </a>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                              <a
+                                href={`tel:${cita.cliente_telefono}`}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#2563eb', textDecoration: 'none', fontWeight: 500 }}
+                              >
+                                <Phone size={13} /> {cita.cliente_telefono}
+                              </a>
+                              <BotonContactar cita={cita} negocioNombre={kpis.nombreTenant} />
+                            </div>
                           ) : (
                             <span style={{ color: '#94a3b8' }}>N/A</span>
                           )}
@@ -859,6 +905,9 @@ export const DashboardPage: React.FC = () => {
                                 {cita.cliente_telefono}
                               </div>
                             )}
+                            <div style={{ marginTop: 6 }}>
+                              <BotonContactar cita={cita} negocioNombre={kpis.nombreTenant} />
+                            </div>
                           </td>
                           <td style={styles.td}>
                             <div style={{ fontWeight: 500, color: '#0f172a' }}>{cita.servicio_nombre}</div>

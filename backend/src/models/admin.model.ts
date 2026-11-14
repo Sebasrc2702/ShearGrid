@@ -1,5 +1,17 @@
 import { pool } from '../config/db';
-import bcrypt from 'bcryptjs';
+import { hashPassword } from '../utils/hash';
+import { invalidateSessionUser } from '../services/sessionUser.service';
+import type { Consultor } from '../services/agenda.service';
+
+const LONGITUD_MINIMA_CONTRASENA = 8;
+
+/** Dato inválido enviado desde el formulario de barberías: se responde 400 con este mensaje. */
+export class AdminInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AdminInputError';
+  }
+}
 
 export interface TenantCreateOrUpdatePayload {
   nombre_comercial: string;
@@ -65,24 +77,28 @@ export class AdminModel {
   }
 
   private static async linkOrCreateTenantAdmin(
-    client: any,
+    client: Consultor,
     tenantId: string,
     data: TenantCreateOrUpdatePayload
   ): Promise<{ id: string; nombre_completo: string; correo: string } | null> {
     const ownerRoleId = await this.resolveOwnerRoleId(client);
 
-    // Opción A: Vincular un usuario existente por su ID
+    // Opción A: Vincular un usuario existente por su ID (nunca la cuenta del SUPERADMIN)
     if (data.admin_usuario_id && String(data.admin_usuario_id).trim() !== '') {
+      const userId = String(data.admin_usuario_id).trim();
+      await this.asegurarNoEsSuperAdmin(client, 'id::text = $1', userId);
       const { rows } = await client.query(
         `UPDATE usuarios
          SET tenant_id = $1,
              rol = 'OWNER',
              id_rol = $2,
-             estado = 'ACTIVO'
-         WHERE id = $3
+             estado = 'ACTIVO',
+             updated_at = clock_timestamp()
+         WHERE id::text = $3
          RETURNING id, nombre_completo, correo`,
-        [tenantId, ownerRoleId, String(data.admin_usuario_id).trim()]
+        [tenantId, ownerRoleId, userId]
       );
+      if (rows[0]) invalidateSessionUser(String(rows[0].id));
       return rows[0] || null;
     }
 
@@ -91,57 +107,70 @@ export class AdminModel {
     const adminNombre = (data.admin_nombre || '').trim();
     const adminPass = (data.admin_contrasena || '').trim();
 
-    if (adminCorreo && adminNombre) {
-      const { rows: existing } = await client.query(
-        `SELECT id FROM usuarios WHERE LOWER(correo) = $1 LIMIT 1`,
-        [adminCorreo]
-      );
-
-      if (existing.length > 0) {
-        const userId = existing[0].id;
-        if (adminPass) {
-          const hashed = await bcrypt.hash(adminPass, 10);
-          const { rows } = await client.query(
-            `UPDATE usuarios
-             SET nombre_completo = $1,
-                 contrasena = $2,
-                 tenant_id = $3,
-                 rol = 'OWNER',
-                 id_rol = $4,
-                 estado = 'ACTIVO'
-             WHERE id = $5
-             RETURNING id, nombre_completo, correo`,
-            [adminNombre, hashed, tenantId, ownerRoleId, userId]
-          );
-          return rows[0] || null;
-        } else {
-          const { rows } = await client.query(
-            `UPDATE usuarios
-             SET nombre_completo = $1,
-                 tenant_id = $2,
-                 rol = 'OWNER',
-                 id_rol = $3,
-                 estado = 'ACTIVO'
-             WHERE id = $4
-             RETURNING id, nombre_completo, correo`,
-            [adminNombre, tenantId, ownerRoleId, userId]
-          );
-          return rows[0] || null;
-        }
-      } else {
-        const passwordToHash = adminPass || 'Barber123*';
-        const hashed = await bcrypt.hash(passwordToHash, 10);
-        const { rows } = await client.query(
-          `INSERT INTO usuarios (nombre_completo, correo, contrasena, id_rol, rol, tenant_id, estado)
-           VALUES ($1, $2, $3, $4, 'OWNER', $5, 'ACTIVO')
-           RETURNING id, nombre_completo, correo`,
-          [adminNombre, adminCorreo, hashed, ownerRoleId, tenantId]
-        );
-        return rows[0] || null;
-      }
+    if (!adminCorreo || !adminNombre) {
+      return null;
     }
 
-    return null;
+    if (adminPass && adminPass.length < LONGITUD_MINIMA_CONTRASENA) {
+      throw new AdminInputError(
+        `La contraseña del administrador debe tener al menos ${LONGITUD_MINIMA_CONTRASENA} caracteres.`
+      );
+    }
+
+    const { rows: existing } = await client.query(
+      `SELECT id FROM usuarios WHERE LOWER(correo) = $1 LIMIT 1`,
+      [adminCorreo]
+    );
+
+    if (existing.length > 0) {
+      const userId = String(existing[0].id);
+      await this.asegurarNoEsSuperAdmin(client, 'id::text = $1', userId);
+      // Si se escribió contraseña se reemplaza; si no, se conserva la actual
+      const { rows } = await client.query(
+        `UPDATE usuarios
+         SET nombre_completo = $1,
+             contrasena_hash = COALESCE($2, contrasena_hash),
+             tenant_id = $3,
+             rol = 'OWNER',
+             id_rol = $4,
+             estado = 'ACTIVO',
+             updated_at = clock_timestamp()
+         WHERE id::text = $5
+         RETURNING id, nombre_completo, correo`,
+        [adminNombre, adminPass ? hashPassword(adminPass) : null, tenantId, ownerRoleId, userId]
+      );
+      invalidateSessionUser(userId);
+      return rows[0] || null;
+    }
+
+    // Usuario nuevo: la contraseña es obligatoria (ya no hay contraseña por defecto)
+    if (!adminPass) {
+      throw new AdminInputError(
+        'Para crear el administrador de la barbería debes indicar una contraseña de al menos 8 caracteres.'
+      );
+    }
+
+    const { rows } = await client.query(
+      `INSERT INTO usuarios (nombre_completo, correo, contrasena_hash, id_rol, rol, tenant_id, estado)
+       VALUES ($1, $2, $3, $4, 'OWNER', $5, 'ACTIVO')
+       RETURNING id, nombre_completo, correo`,
+      [adminNombre, adminCorreo, hashPassword(adminPass), ownerRoleId, tenantId]
+    );
+    return rows[0] || null;
+  }
+
+  /** Impide convertir la cuenta del SUPERADMIN en dueño de una barbería (perdería el acceso global). */
+  private static async asegurarNoEsSuperAdmin(client: Consultor, condicion: string, valor: string): Promise<void> {
+    const { rows } = await client.query(
+      `SELECT 1 FROM usuarios
+       WHERE ${condicion}
+         AND (UPPER(COALESCE(rol::text, '')) = 'SUPERADMIN' OR id_rol = 1)
+       LIMIT 1`,
+      [valor]
+    );
+    if (rows.length > 0) {
+      throw new AdminInputError('La cuenta del superadministrador no puede asignarse como dueño de una barbería.');
+    }
   }
 
   static async createTenant(data: TenantCreateOrUpdatePayload) {
