@@ -211,42 +211,52 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
         </div>
 
         <div>
-          <label style={styles.label}>
-            Logo de la Barbería (Subir a Supabase Storage o Pegar URL Pública)
-          </label>
-          <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-            {form.logo_url.trim() && (
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 8,
-                  border: '1px solid #cbd5e1',
-                  backgroundColor: '#f8fafc',
-                  overflow: 'hidden',
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-                title="Vista previa del logo"
-              >
+          <label style={styles.label}>Logo de la Barbería</label>
+          <div
+            style={{
+              display: 'flex',
+              gap: '0.75rem',
+              alignItems: 'center',
+              padding: '0.6rem 0.75rem',
+              borderRadius: '10px',
+              border: '1px solid #e2e8f0',
+              backgroundColor: '#f8fafc',
+            }}
+          >
+            <div
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 10,
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#ffffff',
+                overflow: 'hidden',
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              title="Vista previa del logo"
+            >
+              {form.logo_url.trim() ? (
                 <img
                   src={form.logo_url.trim()}
                   alt="Logo preview"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
-              </div>
-            )}
+              ) : (
+                <Building2 size={20} color="#94a3b8" />
+              )}
+            </div>
             <label
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.55rem 0.9rem',
+                gap: '0.45rem',
+                padding: '0.55rem 0.95rem',
                 borderRadius: '8px',
                 border: '1px dashed #94a3b8',
-                backgroundColor: uploadingLogo ? '#eff6ff' : '#f8fafc',
+                backgroundColor: uploadingLogo ? '#eff6ff' : '#ffffff',
                 color: '#334155',
                 fontSize: '0.82rem',
                 fontWeight: 600,
@@ -268,56 +278,61 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
                 style={{ display: 'none' }}
               />
             </label>
-            <input
-              type="text"
-              placeholder="O pega URL pública de imagen (https://...)"
-              value={form.logo_url}
-              onChange={(e) => {
-                setLogoFile(null);
-                setForm({ ...form, logo_url: e.target.value });
-              }}
-              style={{ ...styles.input, flex: 1 }}
-            />
+            {form.logo_url.trim() && (
+              <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>
+                ✓ Imagen cargada
+              </span>
+            )}
           </div>
         </div>
 
         <div>
-          <label style={styles.label}>
-            Banner de la Barbería (Subir a Supabase Storage o Pegar URL Pública)
-          </label>
-          <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-            {form.banner_url.trim() && (
-              <div
-                style={{
-                  width: 58,
-                  height: 38,
-                  borderRadius: 8,
-                  border: '1px solid #cbd5e1',
-                  backgroundColor: '#f8fafc',
-                  overflow: 'hidden',
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-                title="Vista previa del banner"
-              >
+          <label style={styles.label}>Banner de la Barbería</label>
+          <div
+            style={{
+              display: 'flex',
+              gap: '0.75rem',
+              alignItems: 'center',
+              padding: '0.6rem 0.75rem',
+              borderRadius: '10px',
+              border: '1px solid #e2e8f0',
+              backgroundColor: '#f8fafc',
+            }}
+          >
+            <div
+              style={{
+                width: 68,
+                height: 44,
+                borderRadius: 10,
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#ffffff',
+                overflow: 'hidden',
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              title="Vista previa del banner"
+            >
+              {form.banner_url.trim() ? (
                 <img
                   src={form.banner_url.trim()}
                   alt="Banner preview"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
-              </div>
-            )}
+              ) : (
+                <Building2 size={20} color="#94a3b8" />
+              )}
+            </div>
             <label
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.55rem 0.9rem',
+                gap: '0.45rem',
+                padding: '0.55rem 0.95rem',
                 borderRadius: '8px',
                 border: '1px dashed #94a3b8',
-                backgroundColor: uploadingBanner ? '#eff6ff' : '#f8fafc',
+                backgroundColor: uploadingBanner ? '#eff6ff' : '#ffffff',
                 color: '#334155',
                 fontSize: '0.82rem',
                 fontWeight: 600,
@@ -339,16 +354,11 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
                 style={{ display: 'none' }}
               />
             </label>
-            <input
-              type="text"
-              placeholder="O pega URL pública de imagen (https://...)"
-              value={form.banner_url}
-              onChange={(e) => {
-                setBannerFile(null);
-                setForm({ ...form, banner_url: e.target.value });
-              }}
-              style={{ ...styles.input, flex: 1 }}
-            />
+            {form.banner_url.trim() && (
+              <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>
+                ✓ Imagen cargada
+              </span>
+            )}
           </div>
         </div>
 

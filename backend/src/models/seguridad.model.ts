@@ -140,12 +140,8 @@ export class SeguridadModel {
     else if (rolId === 2) rolCodigo = 'OWNER';
     else if (rolId === 3) rolCodigo = 'BARBER';
 
-    // SUPERADMIN no pertenece a ninguna barbería; OWNER/ADMIN puede crearse sin barbería para autoregistrar la suya ("Registrar mi Barbería").
-    // Un BARBER siempre requiere pertenecer a una barbería concreta.
+    // SUPERADMIN no pertenece a ninguna barbería; OWNER/ADMIN y BARBER pueden crearse con o sin barbería asignada (barbero independiente o autoregistro).
     const tenantId = rolCodigo === 'SUPERADMIN' ? null : (data.tenant_id || null);
-    if (!['SUPERADMIN', 'OWNER', 'ADMIN'].includes(rolCodigo) && !tenantId) {
-      throw new Error('No se puede crear un barbero sin una barbería asignada');
-    }
 
     const query = `
       INSERT INTO usuarios (
@@ -198,6 +194,11 @@ export class SeguridadModel {
       rolCodigo = 'OWNER';
       if (data.id_rol === 1) rolCodigo = 'SUPERADMIN';
       else if (data.id_rol === 3) rolCodigo = 'BARBER';
+    }
+
+    if (data.new_tenant_id !== undefined && !data.new_tenant_id) {
+      // Si se desvincula al usuario de su barbería (pasa a independiente / sin asignar), limpiar horarios atados al tenant anterior
+      await pool.query('DELETE FROM horarios_barbero WHERE usuario_id::text = $1::text', [String(id)]);
     }
 
     const values = [

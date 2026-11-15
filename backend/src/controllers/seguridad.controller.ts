@@ -78,10 +78,8 @@ export class SeguridadController {
         rol = 'BARBER';
       }
 
-      const targetRolUpper = String(rol || (Number(id_rol) === 2 ? 'OWNER' : 'BARBER')).toUpperCase();
-      const esNuevoOwner = targetRolUpper === 'OWNER' || targetRolUpper === 'ADMIN' || Number(id_rol) === 2;
-
-      // REGLA MULTI-TENANT: Si el creador no es SUPERADMIN, forzar obligatoriamente el tenant_id de su sesión
+      // REGLA MULTI-TENANT: Si el creador no es SUPERADMIN, forzar obligatoriamente el tenant_id de su sesión.
+      // Si el creador ES SUPERADMIN, el campo tenant_id es opcional: puede asignarse a una barbería o quedar null (barbero independiente / owner sin barbería).
       if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
         const creatorTenant = req.user?.tenantId || req.tenantId;
         if (!creatorTenant) {
@@ -92,21 +90,8 @@ export class SeguridadController {
           return;
         }
         tenant_id = creatorTenant;
-      } else if (!tenant_id && !esNuevoOwner) {
-        // Solo para BARBER creados por SUPERADMIN sin especificar barbería: asignar la primera barbería activa.
-        // Para OWNER/ADMIN sin tenant_id, se conserva null para habilitar el flujo "Registrar mi Barbería".
-        const { rows } = await pool.query(
-          "SELECT id FROM tenants WHERE estado_cuenta = 'ACTIVO' ORDER BY created_at ASC LIMIT 1"
-        );
-        tenant_id = rows[0]?.id || null;
-      }
-
-      if (!tenant_id && !esNuevoOwner) {
-        res.status(400).json({
-          success: false,
-          message: 'Debe indicar la barbería a la que pertenecerá el usuario.',
-        });
-        return;
+      } else {
+        tenant_id = tenant_id ? String(tenant_id).trim() || null : null;
       }
 
       const existing = await SeguridadModel.getUsuarioByEmail(email);

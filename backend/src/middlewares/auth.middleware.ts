@@ -140,19 +140,11 @@ export function tenantContext(req: Request, res: Response, next: NextFunction): 
 
   if (!esSuperAdmin) {
     const jwtTenantId = req.user.tenantId;
-    const rolUpper = (req.user.rol || '').toUpperCase();
     if (!jwtTenantId) {
-      // Permitir a OWNER / ADMIN sin barbería avanzar con tenantId = null para completar su onboarding ("Registrar mi Barbería")
-      if (rolUpper === 'OWNER' || rolUpper === 'ADMIN') {
-        req.tenantId = null;
-        delete req.headers['x-tenant-id'];
-        next();
-        return;
-      }
-      res.status(403).json({
-        success: false,
-        message: 'El usuario autenticado no posee un tenant asignado en su token de sesión',
-      });
+      // Permitir a usuarios sin barbería asignada (OWNER en onboarding o BARBER independiente) operar con tenantId = null
+      req.tenantId = null;
+      delete req.headers['x-tenant-id'];
+      next();
       return;
     }
 
