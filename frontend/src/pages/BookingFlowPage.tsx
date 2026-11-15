@@ -71,13 +71,17 @@ const CODIGOS_PAIS = [
   { codigo: '55', label: '+55 🇧🇷' },
 ];
 
-function sumarDiasISO(baseDateStr: string, daysToAdd: number): string {
-  const [y, m, d] = baseDateStr.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + daysToAdd));
-  const yyyy = dt.getUTCFullYear();
-  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(dt.getUTCDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+function formatFechaLegible(fechaISO: string): string {
+  if (!fechaISO) return '';
+  const [y, m, d] = fechaISO.split('-').map(Number);
+  if (!y || !m || !d) return fechaISO;
+  const date = new Date(y, m - 1, d);
+  const formatted = new Intl.DateTimeFormat('es-CO', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(date);
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
 export const BookingFlowPage: React.FC = () => {
@@ -112,8 +116,6 @@ export const BookingFlowPage: React.FC = () => {
 
   // Paso 3: Fecha y bloque horario
   const todayStr = hoyEnBogota();
-  const tomorrowStr = useMemo(() => sumarDiasISO(todayStr, 1), [todayStr]);
-  const dayAfterStr = useMemo(() => sumarDiasISO(todayStr, 2), [todayStr]);
   const [fecha, setFecha] = useState<string>(todayStr);
   const [horasDisponibles, setHorasDisponibles] = useState<string[]>([]);
   const [loadingHoras, setLoadingHoras] = useState(false);
@@ -797,34 +799,18 @@ export const BookingFlowPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Atajos rápidos de fecha para móviles + selector calendario */}
+                {/* Selector de Fecha Limpio y Sincronizado */}
                 <div style={styles.fieldGroup}>
-                  <label style={styles.inputLabel}>
-                    <Calendar size={14} color="#2563eb" />
-                    <span>Fecha de la Cita *</span>
-                  </label>
-
-                  <div style={styles.quickDateRow}>
-                    {[
-                      { label: 'Hoy', val: todayStr },
-                      { label: 'Mañana', val: tomorrowStr },
-                      { label: 'Pasado mañana', val: dayAfterStr },
-                    ].map((d) => {
-                      const active = fecha === d.val;
-                      return (
-                        <button
-                          key={d.val}
-                          type="button"
-                          onClick={() => setFecha(d.val)}
-                          style={{
-                            ...styles.quickDateBtn,
-                            ...(active ? styles.quickDateBtnActive : {}),
-                          }}
-                        >
-                          {d.label}
-                        </button>
-                      );
-                    })}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                    <label style={styles.inputLabel}>
+                      <Calendar size={14} color="#2563eb" />
+                      <span>Fecha de la Cita *</span>
+                    </label>
+                    {fecha && (
+                      <span style={styles.friendlyDateBadge}>
+                        {formatFechaLegible(fecha)}
+                      </span>
+                    )}
                   </div>
 
                   <input
@@ -832,7 +818,11 @@ export const BookingFlowPage: React.FC = () => {
                     required
                     min={todayStr}
                     value={fecha}
-                    onChange={(e) => setFecha(e.target.value)}
+                    onChange={(e) => {
+                      const newDate = e.target.value;
+                      setFecha(newDate);
+                      setSelectedHora(null);
+                    }}
                     className="booking-input"
                     style={styles.darkInput}
                   />
@@ -1547,28 +1537,14 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 7,
     width: '100%',
   },
-  quickDateRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginBottom: 4,
-  },
-  quickDateBtn: {
-    padding: '7px 13px',
-    borderRadius: 8,
-    border: '1px solid #cbd5e1',
-    backgroundColor: '#f8fafc',
-    color: '#334155',
-    fontSize: 12.5,
+  friendlyDateBadge: {
+    fontSize: 12,
     fontWeight: 600,
-    cursor: 'pointer',
-  },
-  quickDateBtnActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#2563eb',
     color: '#2563eb',
-    fontWeight: 700,
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    padding: '2px 8px',
+    borderRadius: 6,
   },
   inputLabel: {
     display: 'flex',

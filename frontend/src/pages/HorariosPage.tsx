@@ -16,9 +16,20 @@ import {
   Trash2,
   PauseCircle,
   Info,
+  Check,
 } from 'lucide-react';
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+const DIAS_SEMANA_OPCIONES = [
+  { dia: 1, label: 'Lun', fullLabel: 'Lunes' },
+  { dia: 2, label: 'Mar', fullLabel: 'Martes' },
+  { dia: 3, label: 'Mié', fullLabel: 'Miércoles' },
+  { dia: 4, label: 'Jue', fullLabel: 'Jueves' },
+  { dia: 5, label: 'Vie', fullLabel: 'Viernes' },
+  { dia: 6, label: 'Sáb', fullLabel: 'Sábado' },
+  { dia: 7, label: 'Dom', fullLabel: 'Domingo' },
+];
 
 interface ScheduleBlockSummary {
   daysLabel: string;
@@ -95,18 +106,38 @@ export const HorariosPage: React.FC = () => {
   const [isJornadaModalOpen, setIsJornadaModalOpen] = useState(false);
   const [isBloqueoModalOpen, setIsBloqueoModalOpen] = useState(false);
 
+  const [diasSeleccionadosJornada, setDiasSeleccionadosJornada] = useState<number[]>([1, 2, 3, 4, 5]);
+
+  const toggleDiaJornada = (dia: number) => {
+    setDiasSeleccionadosJornada((prev) =>
+      prev.includes(dia) ? prev.filter((d) => d !== dia) : [...prev, dia].sort((a, b) => a - b)
+    );
+  };
+
+  const seleccionarDiasJornadaRapido = (tipo: 'LUN_A_VIE' | 'LUN_A_SAB' | 'TODOS') => {
+    if (tipo === 'LUN_A_VIE') {
+      setDiasSeleccionadosJornada([1, 2, 3, 4, 5]);
+    } else if (tipo === 'LUN_A_SAB') {
+      setDiasSeleccionadosJornada([1, 2, 3, 4, 5, 6]);
+    } else {
+      setDiasSeleccionadosJornada([1, 2, 3, 4, 5, 6, 7]);
+    }
+  };
+
   const [formData, setFormData] = useState({
     usuario_id: '',
-    dia_semana: 1,
     hora_inicio: '09:00',
     hora_fin: '19:00',
+    incluir_pausa: true,
+    pausa_inicio: '13:00',
+    pausa_fin: '14:00',
   });
 
   const [bloqueoData, setBloqueoData] = useState({
     fecha: hoyEnBogota(),
     hora_inicio: '13:00',
     hora_fin: '14:00',
-    notas: 'Pausa personal / Almuerzo',
+    notas: 'Cita médica / Permiso puntual',
   });
 
   const fetchData = async () => {
@@ -174,18 +205,52 @@ export const HorariosPage: React.FC = () => {
   const handleSaveHorario = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (diasSeleccionadosJornada.length === 0) {
+      setErrorMsg('Por favor selecciona al menos un día de la semana para la jornada laboral.');
+      return;
+    }
+    if (formData.hora_inicio >= formData.hora_fin) {
+      setErrorMsg('La hora de inicio de jornada debe ser anterior a la hora de fin.');
+      return;
+    }
+    if (formData.incluir_pausa) {
+      if (!formData.pausa_inicio || !formData.pausa_fin) {
+        setErrorMsg('Debes especificar la hora de inicio y fin del descanso/almuerzo.');
+        return;
+      }
+      if (formData.pausa_inicio >= formData.pausa_fin) {
+        setErrorMsg('La hora de inicio del almuerzo debe ser anterior a la hora de fin.');
+        return;
+      }
+      if (formData.pausa_inicio < formData.hora_inicio || formData.pausa_fin > formData.hora_fin) {
+        setErrorMsg('La franja de almuerzo/descanso debe situarse dentro de la jornada laboral.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const targetUserId = isBarberRole ? String(currentUser?.id) : formData.usuario_id;
       await api.saveHorario({
-        ...formData,
         usuario_id: targetUserId,
-        dia_semana: Number(formData.dia_semana),
+        dias_semana: diasSeleccionadosJornada,
         hora_inicio:
           formData.hora_inicio.length === 5 ? `${formData.hora_inicio}:00` : formData.hora_inicio,
         hora_fin: formData.hora_fin.length === 5 ? `${formData.hora_fin}:00` : formData.hora_fin,
+        pausa_inicio: formData.incluir_pausa
+          ? formData.pausa_inicio.length === 5
+            ? `${formData.pausa_inicio}:00`
+            : formData.pausa_inicio
+          : null,
+        pausa_fin: formData.incluir_pausa
+          ? formData.pausa_fin.length === 5
+            ? `${formData.pausa_fin}:00`
+            : formData.pausa_fin
+          : null,
       });
-      setSuccessMsg('Jornada guardada exitosamente.');
+      setSuccessMsg(
+        `Jornada laboral y descanso configurados exitosamente para ${diasSeleccionadosJornada.length} día(s).`
+      );
       setIsJornadaModalOpen(false);
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
@@ -217,16 +282,26 @@ export const HorariosPage: React.FC = () => {
   const handleSaveBloqueo = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (!bloqueoData.fecha) {
+      setErrorMsg('Por favor especifica la fecha para la excepción puntual.');
+      return;
+    }
+    if (bloqueoData.hora_inicio >= bloqueoData.hora_fin) {
+      setErrorMsg('La hora de inicio debe ser anterior a la hora de fin.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const barberoId = String(currentUser?.id);
       await api.createBloqueoManual(barberoId, {
+        tipo: 'PUNTUAL',
         fecha: bloqueoData.fecha,
         hora_inicio: bloqueoData.hora_inicio,
         hora_fin: bloqueoData.hora_fin,
-        notas: bloqueoData.notas || 'Pausa / Bloqueo puntual',
+        notas: bloqueoData.notas || 'Excepción puntual / Permiso',
       });
-      setSuccessMsg('Pausa o bloqueo puntual registrado exitosamente.');
+      setSuccessMsg('Excepción puntual registrada exitosamente.');
       setIsBloqueoModalOpen(false);
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
@@ -308,7 +383,11 @@ export const HorariosPage: React.FC = () => {
 
       const byTimeRange = new Map<string, { days: number[]; items: HorarioBarbero[] }>();
       for (const item of sortedItems) {
-        const range = `${item.hora_inicio?.slice(0, 5)} - ${item.hora_fin?.slice(0, 5)}`;
+        const pausaStr =
+          item.pausa_inicio && item.pausa_fin
+            ? ` (🍽️ ${item.pausa_inicio.slice(0, 5)} - ${item.pausa_fin.slice(0, 5)})`
+            : '';
+        const range = `${item.hora_inicio?.slice(0, 5)} - ${item.hora_fin?.slice(0, 5)}${pausaStr}`;
         const entry = byTimeRange.get(range);
         if (!entry) {
           byTimeRange.set(range, { days: [Number(item.dia_semana)], items: [item] });
@@ -620,24 +699,48 @@ export const HorariosPage: React.FC = () => {
                       </div>
 
                       {isActivo ? (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteHorario(horarioDia!)}
-                          title="Eliminar turno de este día"
-                          style={styles.deleteDayBtn}
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                        <div style={{ display: 'flex', gap: '0.35rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData({
+                                usuario_id: String(currentUser?.id),
+                                hora_inicio: horarioDia!.hora_inicio?.slice(0, 5) || '09:00',
+                                hora_fin: horarioDia!.hora_fin?.slice(0, 5) || '19:00',
+                                incluir_pausa: Boolean(horarioDia!.pausa_inicio && horarioDia!.pausa_fin),
+                                pausa_inicio: horarioDia!.pausa_inicio?.slice(0, 5) || '13:00',
+                                pausa_fin: horarioDia!.pausa_fin?.slice(0, 5) || '14:00',
+                              });
+                              setDiasSeleccionadosJornada([numDia]);
+                              setIsJornadaModalOpen(true);
+                            }}
+                            title="Editar horario y almuerzo de este día"
+                            style={styles.editDayBtn}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteHorario(horarioDia!)}
+                            title="Eliminar turno de este día"
+                            style={styles.deleteDayBtn}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"
                           onClick={() => {
                             setFormData({
                               usuario_id: String(currentUser?.id),
-                              dia_semana: numDia,
                               hora_inicio: '09:00',
                               hora_fin: '19:00',
+                              incluir_pausa: true,
+                              pausa_inicio: '13:00',
+                              pausa_fin: '14:00',
                             });
+                            setDiasSeleccionadosJornada([numDia]);
                             setIsJornadaModalOpen(true);
                           }}
                           style={styles.activateDayBtn}
@@ -650,12 +753,19 @@ export const HorariosPage: React.FC = () => {
 
                     <div style={styles.dayCardBody}>
                       {isActivo ? (
-                        <div style={styles.activeHoursBox}>
-                          <Clock size={16} color="#2563eb" />
-                          <span style={styles.hoursRangeText}>
-                            {horarioDia!.hora_inicio?.slice(0, 5)} - {horarioDia!.hora_fin?.slice(0, 5)}
-                          </span>
-                        </div>
+                        <>
+                          <div style={styles.activeHoursBox}>
+                            <Clock size={16} color="#2563eb" />
+                            <span style={styles.hoursRangeText}>
+                              {horarioDia!.hora_inicio?.slice(0, 5)} - {horarioDia!.hora_fin?.slice(0, 5)}
+                            </span>
+                          </div>
+                          {horarioDia!.pausa_inicio && horarioDia!.pausa_fin && (
+                            <div style={{ marginTop: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#b45309', backgroundColor: '#fef3c7', padding: '0.25rem 0.5rem', borderRadius: '6px', fontWeight: 600 }}>
+                              <span>🍽️ Almuerzo: {horarioDia!.pausa_inicio.slice(0, 5)} - {horarioDia!.pausa_fin.slice(0, 5)}</span>
+                            </div>
+                          )}
+                        </>
                       ) : (
                         <p style={styles.inactiveNoticeText}>
                           No estás disponible para reservas este día.
@@ -787,16 +897,16 @@ export const HorariosPage: React.FC = () => {
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL 1: ASIGNAR / MODIFICAR JORNADA SEMANAL                          */}
+      {/* MODAL 1: ASIGNAR / MODIFICAR JORNADA SEMANAL (CON ALMUERZO INTEGRADO) */}
       {/* ===================================================================== */}
       <Modal
         isOpen={isJornadaModalOpen}
         onClose={() => setIsJornadaModalOpen(false)}
         title={isBarberRole ? 'Configurar Mi Horario de Jornada' : 'Asignar Jornada Semanal'}
-        subtitle="Define las horas de atención continua para el día seleccionado"
+        subtitle="Define la jornada laboral y franja de almuerzo recurrente aplicable a los días seleccionados"
         icon={<Clock size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
-        maxWidth="500px"
+        maxWidth="540px"
       >
         <form onSubmit={handleSaveHorario} style={styles.form}>
           {/* Selección de Barbero (Visible solo para administradores) */}
@@ -823,27 +933,71 @@ export const HorariosPage: React.FC = () => {
             </div>
           )}
 
-          {/* Día de la semana */}
+          {/* Días de la semana con selección masiva */}
           <div style={styles.formGroup}>
-            <label style={styles.label}>Día de la Semana *</label>
-            <select
-              value={formData.dia_semana}
-              onChange={(e) => setFormData({ ...formData, dia_semana: Number(e.target.value) })}
-              style={styles.select}
-              required
-            >
-              {DIAS.map((dia, idx) => (
-                <option key={dia} value={idx + 1}>
-                  {dia}
-                </option>
-              ))}
-            </select>
+            <div style={styles.recurringHeader}>
+              <label style={{ ...styles.label, margin: 0 }}>
+                Días de la Semana a Configurar *
+              </label>
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  onClick={() => seleccionarDiasJornadaRapido('LUN_A_VIE')}
+                  style={styles.quickDayBtn}
+                >
+                  Lun a Vie
+                </button>
+                <button
+                  type="button"
+                  onClick={() => seleccionarDiasJornadaRapido('LUN_A_SAB')}
+                  style={styles.quickDayBtn}
+                >
+                  Lun a Sáb
+                </button>
+                <button
+                  type="button"
+                  onClick={() => seleccionarDiasJornadaRapido('TODOS')}
+                  style={styles.quickDayBtn}
+                >
+                  Todos
+                </button>
+              </div>
+            </div>
+
+            {/* Checkboxes interactivos de días */}
+            <div style={styles.modalDaysGrid}>
+              {DIAS_SEMANA_OPCIONES.map((d) => {
+                const isSelected = diasSeleccionadosJornada.includes(d.dia);
+                return (
+                  <button
+                    key={d.dia}
+                    type="button"
+                    onClick={() => toggleDiaJornada(d.dia)}
+                    style={{
+                      ...styles.dayCheckboxBtn,
+                      ...(isSelected ? styles.dayCheckboxBtnSelected : {}),
+                    }}
+                    title={d.fullLabel}
+                  >
+                    <div
+                      style={{
+                        ...styles.customCheckboxIndicator,
+                        ...(isSelected ? styles.customCheckboxIndicatorActive : {}),
+                      }}
+                    >
+                      {isSelected && <Check size={12} strokeWidth={3} color="#ffffff" />}
+                    </div>
+                    <span style={{ fontWeight: isSelected ? 700 : 500 }}>{d.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Horario de inicio y fin */}
+          {/* Horario de la Jornada */}
           <div style={styles.row}>
             <div style={{ ...styles.formGroup, flex: 1 }}>
-              <label style={styles.label}>Hora de Inicio *</label>
+              <label style={styles.label}>Hora de Inicio de Jornada *</label>
               <input
                 type="time"
                 value={formData.hora_inicio}
@@ -853,7 +1007,7 @@ export const HorariosPage: React.FC = () => {
               />
             </div>
             <div style={{ ...styles.formGroup, flex: 1 }}>
-              <label style={styles.label}>Hora de Fin *</label>
+              <label style={styles.label}>Hora de Fin de Jornada *</label>
               <input
                 type="time"
                 value={formData.hora_fin}
@@ -862,6 +1016,76 @@ export const HorariosPage: React.FC = () => {
                 required
               />
             </div>
+          </div>
+
+          {/* Franja Integrada de Descanso / Almuerzo Recurrente */}
+          <div style={styles.recurringBox}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', margin: 0 }}>
+              <input
+                type="checkbox"
+                checked={formData.incluir_pausa}
+                onChange={(e) => setFormData({ ...formData, incluir_pausa: e.target.checked })}
+                style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+              />
+              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>
+                🍽️ Incluir franja fija de almuerzo / descanso recurrente
+              </span>
+            </label>
+
+            {formData.incluir_pausa && (
+              <>
+                <div style={styles.row}>
+                  <div style={{ ...styles.formGroup, flex: 1 }}>
+                    <label style={styles.label}>Inicio Almuerzo *</label>
+                    <input
+                      type="time"
+                      value={formData.pausa_inicio}
+                      onChange={(e) => setFormData({ ...formData, pausa_inicio: e.target.value })}
+                      style={styles.input}
+                      required={formData.incluir_pausa}
+                    />
+                  </div>
+                  <div style={{ ...styles.formGroup, flex: 1 }}>
+                    <label style={styles.label}>Fin Almuerzo *</label>
+                    <input
+                      type="time"
+                      value={formData.pausa_fin}
+                      onChange={(e) => setFormData({ ...formData, pausa_fin: e.target.value })}
+                      style={styles.input}
+                      required={formData.incluir_pausa}
+                    />
+                  </div>
+                </div>
+
+                {/* Atajos rápidos para almuerzo */}
+                <div style={styles.chipsContainer}>
+                  {[
+                    { label: '🍽️ 13:00 a 14:00', ini: '13:00', fin: '14:00' },
+                    { label: '🍽️ 12:00 a 13:00', ini: '12:00', fin: '13:00' },
+                    { label: '🍽️ 14:00 a 15:00', ini: '14:00', fin: '15:00' },
+                  ].map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() =>
+                        setFormData({ ...formData, pausa_inicio: s.ini, pausa_fin: s.fin })
+                      }
+                      style={styles.chipBtn}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={styles.infoBanner}>
+                  <Info size={16} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <span style={{ fontSize: '0.78rem', color: '#0369a1', lineHeight: '1.35' }}>
+                    <strong>Regla de horario limpia:</strong> El motor de reservas restará este tiempo de tu
+                    disponibilidad automáticamente. No satura la base de datos con filas de citas repetitivas.
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           <div style={styles.modalActions}>
@@ -873,27 +1097,29 @@ export const HorariosPage: React.FC = () => {
               Cancelar
             </button>
             <button type="submit" disabled={submitting} style={styles.submitBtn}>
-              {submitting ? 'Guardando...' : 'Guardar Jornada'}
+              {submitting
+                ? 'Guardando...'
+                : `Guardar Jornada (${diasSeleccionadosJornada.length} días)`}
             </button>
           </div>
         </form>
       </Modal>
 
       {/* ===================================================================== */}
-      {/* MODAL 2: REGISTRAR EXCEPCIÓN / PAUSA PUNTUAL (BARBERO)                */}
+      {/* MODAL 2: REGISTRAR EXCEPCIÓN PUNTUAL (BARBERO)                        */}
       {/* ===================================================================== */}
       <Modal
         isOpen={isBloqueoModalOpen}
         onClose={() => setIsBloqueoModalOpen(false)}
-        title="Registrar Pausa o Excepción Puntual"
-        subtitle="Bloquea temporalmente tu disponibilidad en una fecha específica"
+        title="Registrar Excepción Puntual de Horario"
+        subtitle="Inhabilita una franja en una fecha específica (citas médicas, permisos, calamidades)"
         icon={<PauseCircle size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
         maxWidth="500px"
       >
         <form onSubmit={handleSaveBloqueo} style={styles.form}>
           <div style={styles.formGroup}>
-            <label style={styles.label}>Fecha de la Pausa *</label>
+            <label style={styles.label}>Fecha Puntual *</label>
             <input
               type="date"
               value={bloqueoData.fecha}
@@ -902,6 +1128,9 @@ export const HorariosPage: React.FC = () => {
               style={styles.input}
               required
             />
+            <span style={styles.helperText}>
+              Se aplicará exclusivamente al día seleccionado.
+            </span>
           </div>
 
           <div style={styles.row}>
@@ -931,11 +1160,36 @@ export const HorariosPage: React.FC = () => {
             <label style={styles.label}>Motivo o Razón (Opcional)</label>
             <input
               type="text"
-              placeholder="Ej. Cita médica, almuerzo puntual, trámite personal"
+              placeholder="Ej. Cita médica, trámite personal, calamidad doméstica"
               value={bloqueoData.notas}
               onChange={(e) => setBloqueoData({ ...bloqueoData, notas: e.target.value })}
               style={styles.input}
             />
+            {/* Chips de sugerencias rápidas */}
+            <div style={styles.chipsContainer}>
+              {[
+                '🏥 Cita médica',
+                '🚗 Trámite personal',
+                '⚠️ Calamidad / Permiso',
+                '💈 Mantenimiento de puesto',
+              ].map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setBloqueoData({ ...bloqueoData, notas: chip })}
+                  style={styles.chipBtn}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={styles.infoBanner}>
+            <Info size={16} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
+            <span style={{ fontSize: '0.78rem', color: '#0369a1', lineHeight: '1.35' }}>
+              <strong>Nota:</strong> Para el almuerzo o descansos fijos semanales, utiliza <em>"Configurar Mi Horario de Jornada"</em> para que se aplique como regla fija y no sature tu tabla de excepciones.
+            </span>
           </div>
 
           <div style={styles.modalActions}>
@@ -947,7 +1201,7 @@ export const HorariosPage: React.FC = () => {
               Cancelar
             </button>
             <button type="submit" disabled={submitting} style={styles.submitBtn}>
-              {submitting ? 'Registrando...' : 'Registrar Pausa'}
+              {submitting ? 'Registrando...' : 'Registrar Excepción Puntual'}
             </button>
           </div>
         </form>
@@ -1137,6 +1391,16 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '0.78rem',
     fontWeight: 600,
     color: '#2563eb',
+    cursor: 'pointer',
+  },
+  editDayBtn: {
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    color: '#2563eb',
+    borderRadius: '6px',
+    padding: '5px 8px',
+    fontSize: '0.74rem',
+    fontWeight: 600,
     cursor: 'pointer',
   },
   dayCardBody: {
@@ -1421,5 +1685,129 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#ffffff',
     cursor: 'pointer',
     boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)',
+  },
+  segmentContainer: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: '0.5rem',
+    backgroundColor: '#f1f5f9',
+    padding: '4px',
+    borderRadius: '10px',
+  },
+  segmentBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.45rem',
+    padding: '0.55rem 0.75rem',
+    borderRadius: '8px',
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: '#64748b',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  },
+  segmentBtnActive: {
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+  },
+  recurringBox: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.75rem',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: '10px',
+    padding: '0.85rem',
+  },
+  recurringHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '0.5rem',
+  },
+  quickDayBtn: {
+    fontSize: '0.74rem',
+    fontWeight: 600,
+    color: '#2563eb',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #dbeafe',
+    padding: '0.25rem 0.55rem',
+    borderRadius: '6px',
+    cursor: 'pointer',
+  },
+  modalDaysGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(7, 1fr)',
+    gap: '0.35rem',
+  },
+  dayCheckboxBtn: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.3rem',
+    padding: '0.5rem 0.2rem',
+    borderRadius: '8px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
+    color: '#475569',
+    fontSize: '0.8rem',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  },
+  dayCheckboxBtnSelected: {
+    borderColor: '#2563eb',
+    backgroundColor: '#eff6ff',
+    color: '#1d4ed8',
+  },
+  customCheckboxIndicator: {
+    width: '18px',
+    height: '18px',
+    borderRadius: '4px',
+    border: '1.5px solid #cbd5e1',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+  },
+  customCheckboxIndicatorActive: {
+    borderColor: '#2563eb',
+    backgroundColor: '#2563eb',
+  },
+  infoBanner: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '0.55rem',
+    backgroundColor: '#f0f9ff',
+    border: '1px solid #bae6fd',
+    borderRadius: '8px',
+    padding: '0.65rem 0.75rem',
+  },
+  helperText: {
+    display: 'block',
+    fontSize: '0.75rem',
+    color: '#64748b',
+    marginTop: '0.3rem',
+  },
+  chipsContainer: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '0.4rem',
+    marginTop: '0.45rem',
+  },
+  chipBtn: {
+    fontSize: '0.74rem',
+    padding: '0.25rem 0.55rem',
+    borderRadius: '20px',
+    border: '1px solid #e2e8f0',
+    backgroundColor: '#f8fafc',
+    color: '#475569',
+    cursor: 'pointer',
+    transition: 'all 0.1s ease',
   },
 };

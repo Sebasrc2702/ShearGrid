@@ -14,3 +14,4 @@ export * from './AuthPage';
 export * from './PublicBookingPage';
 export * from './BookingFlowPage';
 export * from './PublicConfirmPage';
+export * from './CajaPage';

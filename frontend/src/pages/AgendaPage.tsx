@@ -330,7 +330,7 @@ export const AgendaPage: React.FC = () => {
           </div>
 
           <div style={styles.statusFilters}>
-            {['TODOS', 'CONFIRMADA', 'COMPLETADA', 'CANCELADA'].map((st) => {
+            {['TODOS', 'CONFIRMADA', 'PENDIENTE', 'COMPLETADA', 'CANCELADA'].map((st) => {
               const isSelected = selectedEstado === st;
               return (
                 <button
@@ -430,8 +430,10 @@ export const AgendaPage: React.FC = () => {
             }
 
             const estadoUpper = (c.estado || '').toUpperCase();
-            const isConfirmed = estadoUpper === 'CONFIRMADA' || estadoUpper === 'PENDIENTE';
+            const isConfirmada = estadoUpper === 'CONFIRMADA';
+            const isPendiente = estadoUpper === 'PENDIENTE';
             const isCompleted = estadoUpper === 'COMPLETADA';
+            const isCanComplete = isConfirmada || isPendiente;
             const whatsappUrl = crearEnlaceWhatsApp(
               c.cliente_telefono,
               mensajeCita({
@@ -443,20 +445,53 @@ export const AgendaPage: React.FC = () => {
               })
             );
 
+            const cardBorderColor = isCompleted
+              ? '#64748b'
+              : isConfirmada
+              ? '#22c55e'
+              : isPendiente
+              ? '#f59e0b'
+              : '#ef4444';
+
+            const badgeBg = isCompleted
+              ? '#f1f5f9'
+              : isConfirmada
+              ? '#dcfce7'
+              : isPendiente
+              ? '#fef3c7'
+              : '#fee2e2';
+
+            const badgeColor = isCompleted
+              ? '#334155'
+              : isConfirmada
+              ? '#15803d'
+              : isPendiente
+              ? '#b45309'
+              : '#991b1b';
+
+            const badgeBorder = isCompleted
+              ? '1px solid #cbd5e1'
+              : isConfirmada
+              ? '1px solid #86efac'
+              : isPendiente
+              ? '1px solid #fde68a'
+              : '1px solid #fca5a5';
+
             return (
               <div
                 key={c.id}
                 style={{
                   ...styles.citaCard,
-                  borderLeft: `5px solid ${
-                    isCompleted ? '#10b981' : isConfirmed ? '#2563eb' : '#ef4444'
-                  }`,
+                  borderLeft: `5px solid ${cardBorderColor}`,
                 }}
               >
                 {/* Bloque 1: Hora de Inicio/Fin Destacada y Estado */}
                 <div style={styles.timeBlock}>
                   <div style={styles.timeHighlightPill}>
-                    <Clock size={16} color="#2563eb" />
+                    <Clock
+                      size={16}
+                      color={isConfirmada ? '#15803d' : isPendiente ? '#b45309' : '#2563eb'}
+                    />
                     <span>
                       {c.hora_inicio?.slice(0, 5)} - {c.hora_fin?.slice(0, 5)}
                     </span>
@@ -464,12 +499,10 @@ export const AgendaPage: React.FC = () => {
                   <span
                     style={{
                       ...styles.statusBadge,
-                      backgroundColor: isCompleted
-                        ? '#d1fae5'
-                        : isConfirmed
-                        ? '#dbeafe'
-                        : '#fee2e2',
-                      color: isCompleted ? '#065f46' : isConfirmed ? '#1e40af' : '#991b1b',
+                      backgroundColor: badgeBg,
+                      color: badgeColor,
+                      border: badgeBorder,
+                      fontWeight: 700,
                     }}
                   >
                     {c.estado}
@@ -511,7 +544,7 @@ export const AgendaPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Bloque 4: Botones de Acción (Contactar, Completar, Cancelar, Eliminar) */}
+                {/* Bloque 4: Botones de Acción (Contactar, Completar con Cobro, Cancelar, Eliminar) */}
                 <div style={styles.actionsBlock}>
                   {whatsappUrl && (
                     <a
@@ -524,7 +557,7 @@ export const AgendaPage: React.FC = () => {
                       <MessageCircle size={15} /> Contactar
                     </a>
                   )}
-                  {isConfirmed && (
+                  {isCanComplete && (
                     <button
                       onClick={() => handleStatusChange(c.id, 'COMPLETADA')}
                       style={styles.btnComplete}
@@ -533,7 +566,7 @@ export const AgendaPage: React.FC = () => {
                       <CheckCircle size={15} /> Completar
                     </button>
                   )}
-                  {isConfirmed && (
+                  {isCanComplete && (
                     <button
                       onClick={() => handleStatusChange(c.id, 'CANCELADA')}
                       style={styles.btnCancel}
