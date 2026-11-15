@@ -115,11 +115,11 @@ export class AuthController {
       // Token renovado con los datos vigentes en la base de datos (ya validados por authenticateToken)
       const refreshedToken = signToken({
         sub: req.user.sub,
-        tenantId: req.user.tenantId,
-        rol: req.user.rol,
-        idRol: req.user.idRol,
-        nombre: req.user.nombre,
-        correo: req.user.correo,
+        tenantId: user.tenant_id || req.user.tenantId,
+        rol: user.rol || req.user.rol,
+        idRol: Number(user.id_rol || req.user.idRol),
+        nombre: user.nombre_completo || req.user.nombre,
+        correo: user.correo || req.user.correo,
       });
 
       res.status(200).json({

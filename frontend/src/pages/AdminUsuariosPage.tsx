@@ -176,8 +176,8 @@ export const AdminUsuariosPage: React.FC = () => {
                     fontWeight: 600,
                   }}
                 >
-                  <Building2 size={13} color="#2563eb" />
-                  {(u.tenant_id && tenantMap[u.tenant_id]) || 'Asignación local'}
+                  <Building2 size={13} color={u.tenant_id ? '#2563eb' : '#d97706'} />
+                  {(u.tenant_id && tenantMap[u.tenant_id]) || 'Pendiente de autoregistro'}
                 </span>
               ),
             },
@@ -339,14 +339,20 @@ export const AdminUsuariosPage: React.FC = () => {
 
           {tenants.length > 0 && (
             <div>
-              <label style={styles.label}>Barbería Asignada (Tenant) *</label>
+              <label style={styles.label}>
+                Barbería Asignada (Tenant) {form.rol === 'OWNER' ? '(Opcional para Autoregistro)' : '*'}
+              </label>
               <select
-                required
+                required={form.rol !== 'OWNER'}
                 value={form.tenant_id}
                 onChange={(e) => setForm({ ...form, tenant_id: e.target.value })}
                 style={styles.input}
               >
-                <option value="">-- Seleccionar barbería --</option>
+                <option value="">
+                  {form.rol === 'OWNER'
+                    ? '-- Sin barbería asignada (El Owner registrará su propia barbería) --'
+                    : '-- Seleccionar barbería --'}
+                </option>
                 {tenants.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.nombre_comercial} (/{t.slug_url})
@@ -362,7 +368,17 @@ export const AdminUsuariosPage: React.FC = () => {
               <SearchableSelect
                 required
                 value={form.rol}
-                onChange={(val) => setForm({ ...form, rol: val || 'BARBER' })}
+                onChange={(val) => {
+                  const nextRol = val || 'BARBER';
+                  setForm({
+                    ...form,
+                    rol: nextRol,
+                    tenant_id:
+                      editingUserId === null && nextRol === 'OWNER'
+                        ? ''
+                        : form.tenant_id || (nextRol === 'BARBER' ? tenants[0]?.id || '' : ''),
+                  });
+                }}
                 placeholder="Buscar o seleccionar rol..."
                 options={[
                   { id: 'BARBER', label: 'BARBER (Barbero)', subLabel: 'Operativo' },

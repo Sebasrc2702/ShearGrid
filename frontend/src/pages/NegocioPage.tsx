@@ -16,8 +16,10 @@ import {
   Trash2,
   Loader2,
   Image as ImageIcon,
+  PlusCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { RegistrarMiBarberiaModal } from '../components/RegistrarMiBarberiaModal';
 
 const MAX_IMAGE_SIZE_MB = 5;
 const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
@@ -29,6 +31,8 @@ export const NegocioPage: React.FC = () => {
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
 
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [sinBarberia, setSinBarberia] = useState(false);
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
@@ -63,6 +67,7 @@ export const NegocioPage: React.FC = () => {
       const res = await api.getNegocio();
       if (res.data) {
         setTenant(res.data);
+        setSinBarberia(false);
         setFormData({
           nombre_comercial: res.data.nombre_comercial || '',
           slug_url: res.data.slug_url || '',
@@ -76,6 +81,9 @@ export const NegocioPage: React.FC = () => {
         setBannerPreviewUrl(res.data.banner_url || '');
         setSelectedLogoFile(null);
         setSelectedBannerFile(null);
+      } else {
+        setTenant(null);
+        setSinBarberia(true);
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al cargar los datos de la barbería');
@@ -86,6 +94,13 @@ export const NegocioPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+    const handleTenantRegistered = () => {
+      fetchData();
+    };
+    window.addEventListener('barberflow:tenant-registered', handleTenantRegistered);
+    return () => {
+      window.removeEventListener('barberflow:tenant-registered', handleTenantRegistered);
+    };
   }, []);
 
   useEffect(() => {
@@ -207,6 +222,114 @@ export const NegocioPage: React.FC = () => {
       setSaving(false);
     }
   };
+
+  const isOwnerWithoutTenant =
+    ['OWNER', 'ADMIN'].includes((currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase()) &&
+    !currentUser?.tenant_id &&
+    !tenant &&
+    (sinBarberia || !loading);
+
+  if (isOwnerWithoutTenant) {
+    return (
+      <div style={styles.container}>
+        <div style={styles.header}>
+          <div>
+            <h2 style={styles.title}>Registrar mi Barbería</h2>
+            <p style={styles.subtitle}>
+              Módulo Configuración &bull; Registra los datos iniciales de tu establecimiento para activar tu cuenta
+            </p>
+          </div>
+          <button
+            onClick={() => setIsRegisterModalOpen(true)}
+            type="button"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.65rem 1.2rem',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: '#2563eb',
+              color: '#ffffff',
+              fontWeight: 700,
+              fontSize: '0.9rem',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+            }}
+          >
+            <PlusCircle size={17} />
+            Registrar mi Barbería
+          </button>
+        </div>
+
+        <div
+          style={{
+            ...styles.card,
+            padding: '2.5rem 2rem',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '1rem',
+          }}
+        >
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: '16px',
+              backgroundColor: '#eff6ff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Building2 size={32} color="#2563eb" />
+          </div>
+          <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 700, color: '#0f172a' }}>
+            Aún no has registrado tu barbería
+          </h3>
+          <p style={{ margin: 0, maxWidth: '520px', color: '#475569', fontSize: '0.92rem', lineHeight: 1.6 }}>
+            Como Administrador (Owner), puedes crear y configurar tu barbería ahora mismo indicando su nombre comercial, enlace público (slug), dirección, teléfono, logo y banner. Una vez creada, quedará vinculada permanentemente a tu cuenta y sincronizada con la plataforma.
+          </p>
+          <button
+            type="button"
+            onClick={() => setIsRegisterModalOpen(true)}
+            style={{
+              marginTop: '0.5rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.55rem',
+              padding: '0.8rem 1.6rem',
+              borderRadius: '10px',
+              border: 'none',
+              backgroundColor: '#2563eb',
+              color: '#ffffff',
+              fontWeight: 700,
+              fontSize: '0.95rem',
+              cursor: 'pointer',
+              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
+            }}
+          >
+            <PlusCircle size={18} />
+            Registrar mi Barbería
+          </button>
+        </div>
+
+        <RegistrarMiBarberiaModal
+          isOpen={isRegisterModalOpen}
+          onClose={() => setIsRegisterModalOpen(false)}
+          onSuccess={async (createdTenant) => {
+            setTenant(createdTenant);
+            setSinBarberia(false);
+            setSuccessMsg('¡Tu barbería fue registrada con éxito! Ahora puedes gestionar tu Perfil de Barbería.');
+            setTimeout(() => setSuccessMsg(null), 4500);
+            await fetchData();
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={styles.container}>

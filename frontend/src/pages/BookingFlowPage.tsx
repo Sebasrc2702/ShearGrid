@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { hoyEnBogota } from '../utils/fecha';
@@ -15,7 +15,9 @@ import {
   Check,
   Send,
   Loader2,
-  RefreshCw,
+  Scissors,
+  Search,
+  Sparkles,
   Image as ImageIcon,
 } from 'lucide-react';
 
@@ -24,6 +26,35 @@ interface BookingLocationState {
   servicioNombre?: string;
   servicio?: Servicio;
 }
+
+type WizardStep = 1 | 2 | 3 | 4;
+
+const WIZARD_STEPS: { step: WizardStep; title: string; shortLabel: string; subtitle: string }[] = [
+  {
+    step: 1,
+    title: 'Selecciona tu Servicio',
+    shortLabel: 'Servicio',
+    subtitle: 'Elige el corte o servicio que deseas agendar hoy',
+  },
+  {
+    step: 2,
+    title: 'Selecciona tu Barbero',
+    shortLabel: 'Barbero',
+    subtitle: 'Elige al profesional que atenderá tu turno',
+  },
+  {
+    step: 3,
+    title: 'Fecha y Hora Disponible',
+    shortLabel: 'Horario',
+    subtitle: 'Selecciona el día y uno de los turnos libres en tiempo real',
+  },
+  {
+    step: 4,
+    title: 'Tus Datos de Contacto',
+    shortLabel: 'Contacto',
+    subtitle: 'Enviaremos tu enlace de confirmación al correo ingresado',
+  },
+];
 
 const CODIGOS_PAIS = [
   { codigo: '57', label: '+57 🇨🇴' },
@@ -40,6 +71,15 @@ const CODIGOS_PAIS = [
   { codigo: '55', label: '+55 🇧🇷' },
 ];
 
+function sumarDiasISO(baseDateStr: string, daysToAdd: number): string {
+  const [y, m, d] = baseDateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + daysToAdd));
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 export const BookingFlowPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
@@ -47,8 +87,8 @@ export const BookingFlowPage: React.FC = () => {
 
   const routeState = (location.state as BookingLocationState | null) || null;
 
-  // Control de pasos del Wizard (Paso 1: Servicio + Barbero | Paso 2: Fecha/Hora + Contacto)
-  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
+  // Control del Wizard de 4 pasos
+  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
 
   // Estados de datos del negocio
   const [loading, setLoading] = useState(true);
@@ -60,23 +100,26 @@ export const BookingFlowPage: React.FC = () => {
     { barbero_id: string; fecha: string; hora_inicio: string; hora_fin: string; motivo?: string }[]
   >([]);
 
-  // Bloque 1: Servicio seleccionado (con opción de cambiar en línea)
+  // Paso 1: Servicio seleccionado + filtros rápidos
   const [selectedServicio, setSelectedServicio] = useState<Servicio | null>(
     routeState?.servicio || null
   );
-  const [changingService, setChangingService] = useState(false);
+  const [serviceSearch, setServiceSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('TODOS');
 
-  // Bloque 2: Barbero seleccionado (requerido para avanzar al Paso 2)
+  // Paso 2: Barbero seleccionado
   const [selectedBarbero, setSelectedBarbero] = useState<Usuario | null>(null);
 
-  // Bloque 3: Fecha y bloque horario
+  // Paso 3: Fecha y bloque horario
   const todayStr = hoyEnBogota();
+  const tomorrowStr = useMemo(() => sumarDiasISO(todayStr, 1), [todayStr]);
+  const dayAfterStr = useMemo(() => sumarDiasISO(todayStr, 2), [todayStr]);
   const [fecha, setFecha] = useState<string>(todayStr);
   const [horasDisponibles, setHorasDisponibles] = useState<string[]>([]);
   const [loadingHoras, setLoadingHoras] = useState(false);
   const [selectedHora, setSelectedHora] = useState<string | null>(null);
 
-  // Bloque 4: Datos de contacto simplificados (sin campo de notas)
+  // Paso 4: Datos de contacto (+57 Colombia por defecto)
   const [clienteNombre, setClienteNombre] = useState('');
   const [codigoPais, setCodigoPais] = useState('57');
   const [clienteTelefono, setClienteTelefono] = useState('');
@@ -109,13 +152,16 @@ export const BookingFlowPage: React.FC = () => {
         setBarberos(listaBarberos);
         setPausasBloqueos(data.pausas_bloqueos || []);
 
-        // Fallback / Protección: si no hay servicios configurados, redirigir al catálogo
         if (listaServicios.length === 0) {
           navigate(`/${slug}`, { replace: true });
           return;
         }
 
-        // Preseleccionar servicio desde location.state o abrir el selector en el Paso 1
+        // Si solo hay 1 barbero activo en la barbería, preseleccionarlo para agilizar
+        if (listaBarberos.length === 1) {
+          setSelectedBarbero(listaBarberos[0]);
+        }
+
         const stateServiceId = routeState?.servicioId || routeState?.servicio?.id;
         if (stateServiceId) {
           const foundService =
@@ -123,11 +169,12 @@ export const BookingFlowPage: React.FC = () => {
             listaServicios[0] ||
             null;
           setSelectedServicio(foundService);
-          setChangingService(false);
+          // Si ya eligió el servicio desde el catálogo, avanzar directamente al Paso 2 (Barbero)
+          // manteniendo el Paso 1 completado y accesible con un toque en el indicador o botón Atrás
+          setCurrentStep(2);
         } else {
-          // Si recarga o entra directamente sin estado, seleccionar el primero y abrir lista de servicios en Paso 1
           setSelectedServicio(listaServicios[0] || null);
-          setChangingService(true);
+          setCurrentStep(1);
         }
       })
       .catch((err) => {
@@ -138,7 +185,7 @@ export const BookingFlowPage: React.FC = () => {
       });
   }, [slug]);
 
-  // 2. Consultar disponibilidad de horarios al cambiar barbero, fecha, servicio o paso
+  // 2. Consultar disponibilidad de horarios al cambiar barbero, fecha o servicio
   useEffect(() => {
     if (!slug || !selectedBarbero || !fecha) {
       setHorasDisponibles([]);
@@ -193,7 +240,7 @@ export const BookingFlowPage: React.FC = () => {
       .finally(() => {
         setLoadingHoras(false);
       });
-  }, [slug, selectedBarbero, fecha, selectedServicio, currentStep, pausasBloqueos]);
+  }, [slug, selectedBarbero, fecha, selectedServicio, pausasBloqueos]);
 
   const formatPrecioCOP = (precio: number | string) => {
     const formatted = new Intl.NumberFormat('es-CO', {
@@ -214,9 +261,63 @@ export const BookingFlowPage: React.FC = () => {
       .join('');
   };
 
-  const handleChangeService = (srv: Servicio) => {
+  const categoriasServicio = useMemo(() => {
+    return [
+      'TODOS',
+      ...Array.from(
+        new Set(servicios.map((s) => s.categoria).filter((c): c is string => Boolean(c)))
+      ),
+    ];
+  }, [servicios]);
+
+  const serviciosFiltrados = useMemo(() => {
+    return servicios.filter((s) => {
+      const matchCat = selectedCategory === 'TODOS' || s.categoria === selectedCategory;
+      const matchQuery =
+        !serviceSearch.trim() ||
+        s.nombre.toLowerCase().includes(serviceSearch.toLowerCase()) ||
+        (s.categoria && s.categoria.toLowerCase().includes(serviceSearch.toLowerCase()));
+      return matchCat && matchQuery;
+    });
+  }, [servicios, selectedCategory, serviceSearch]);
+
+  const canAdvanceFromStep = (step: WizardStep): boolean => {
+    if (step === 1) return Boolean(selectedServicio);
+    if (step === 2) return Boolean(selectedServicio && selectedBarbero);
+    if (step === 3) return Boolean(selectedServicio && selectedBarbero && fecha && selectedHora);
+    return true;
+  };
+
+  const isStepUnlocked = (target: WizardStep): boolean => {
+    if (target === 1) return true;
+    if (target === 2) return Boolean(selectedServicio);
+    if (target === 3) return Boolean(selectedServicio && selectedBarbero);
+    if (target === 4) return Boolean(selectedServicio && selectedBarbero && fecha && selectedHora);
+    return false;
+  };
+
+  const goToStep = (target: WizardStep) => {
+    if (!isStepUnlocked(target)) return;
+    setErrorMsg(null);
+    setCurrentStep(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNextStep = () => {
+    if (!canAdvanceFromStep(currentStep)) return;
+    if (currentStep < 4) {
+      goToStep((currentStep + 1) as WizardStep);
+    }
+  };
+
+  const handlePrevStep = () => {
+    if (currentStep > 1) {
+      goToStep((currentStep - 1) as WizardStep);
+    }
+  };
+
+  const handleSelectService = (srv: Servicio) => {
     setSelectedServicio(srv);
-    setChangingService(false);
     if (slug) {
       navigate(`/${slug}/reservar`, {
         replace: true,
@@ -229,29 +330,16 @@ export const BookingFlowPage: React.FC = () => {
     }
   };
 
-  const handleGoToStep2 = () => {
-    if (!selectedServicio || !selectedBarbero) return;
-    setErrorMsg(null);
-    setCurrentStep(2);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleBackToStep1 = () => {
-    setErrorMsg(null);
-    setCurrentStep(1);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleConfirmarSolicitud = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!slug || !selectedServicio || !selectedBarbero || !fecha || !selectedHora) {
-      alert('Por favor completa la selección de servicio, barbero, fecha y bloque horario.');
+      setErrorMsg('Por favor completa la selección de servicio, barbero, fecha y bloque horario.');
       return;
     }
 
     const soloDigitos = clienteTelefono.replace(/\D/g, '');
     if (!clienteNombre.trim() || !soloDigitos || !clienteCorreo.trim()) {
-      alert('Por favor ingresa tu nombre completo, teléfono celular y correo electrónico.');
+      setErrorMsg('Por favor ingresa tu nombre completo, correo electrónico y teléfono celular.');
       return;
     }
 
@@ -288,9 +376,9 @@ export const BookingFlowPage: React.FC = () => {
   if (loading) {
     return (
       <div style={styles.loadingContainer}>
-        <Loader2 size={42} className="spinning" color="#3b82f6" />
-        <p style={{ marginTop: 14, color: '#94a3b8', fontSize: 15 }}>
-          Preparando agenda de reserva...
+        <Loader2 size={42} className="spinning" color="#2563eb" />
+        <p style={{ marginTop: 14, color: '#64748b', fontSize: 15 }}>
+          Preparando asistente de reserva...
         </p>
       </div>
     );
@@ -313,7 +401,8 @@ export const BookingFlowPage: React.FC = () => {
     );
   }
 
-  const canContinueStep1 = Boolean(selectedServicio && selectedBarbero);
+  const activeStepMeta = WIZARD_STEPS.find((s) => s.step === currentStep) || WIZARD_STEPS[0];
+  const progressPercent = (currentStep / 4) * 100;
 
   return (
     <div style={styles.page}>
@@ -323,8 +412,8 @@ export const BookingFlowPage: React.FC = () => {
       <header style={styles.topHeader}>
         <div style={styles.topHeaderInner}>
           <Link to={`/${slug}`} style={styles.backButton}>
-            <ArrowLeft size={18} />
-            <span>Volver al Catálogo</span>
+            <ArrowLeft size={16} />
+            <span>Catálogo</span>
           </Link>
 
           <div style={styles.tenantMiniBrand}>
@@ -347,7 +436,7 @@ export const BookingFlowPage: React.FC = () => {
       </header>
 
       {/* ==================================================== */}
-      {/* CONTENEDOR CENTRAL CONTROLADO (WIZARD DE 2 PASOS)    */}
+      {/* CONTENEDOR CENTRAL CONTROLADO (WIZARD DE 4 PASOS)    */}
       {/* ==================================================== */}
       <main style={styles.flowContainer}>
         {bookingSuccess ? (
@@ -413,40 +502,103 @@ export const BookingFlowPage: React.FC = () => {
           </div>
         ) : (
           <form onSubmit={handleConfirmarSolicitud} style={styles.stepsStack}>
-            {/* CABECERA Y STEPPER DE 2 PASOS */}
-            <div style={styles.pageHeadingBox}>
-              <div style={styles.stepperIndicatorRow}>
-                <span
-                  style={{
-                    ...styles.stepBadgePill,
-                    ...(currentStep === 1 ? styles.stepBadgePillActive : styles.stepBadgePillDone),
-                  }}
-                >
-                  {currentStep > 1 ? '✓ Paso 1: Servicio y Barbero' : 'Paso 1 de 2 • Selección Inicial'}
+            {/* ================================================================= */}
+            {/* INDICADOR DE PROGRESO DEL WIZARD (PASO X DE 4 + BARRA + PESTAÑAS) */}
+            {/* ================================================================= */}
+            <div style={styles.wizardProgressCard}>
+              <div style={styles.wizardProgressTopRow}>
+                <span style={styles.stepCounterBadge}>
+                  Paso {currentStep} de 4
                 </span>
-                <span
-                  style={{
-                    ...styles.stepBadgePill,
-                    ...(currentStep === 2 ? styles.stepBadgePillActive : {}),
-                  }}
-                >
-                  Paso 2 de 2 • Horario y Contacto
+                <span style={styles.stepProgressPercent}>
+                  {Math.round(progressPercent)}% completado
                 </span>
               </div>
 
-              <h1 style={styles.flowTitle}>Agendar Tu Cita</h1>
-              <p style={styles.flowSubtitle}>
-                {currentStep === 1 ? (
-                  <>
-                    Confirma el servicio y elige a tu barbero de preferencia en{' '}
-                    <strong style={{ color: '#0f172a' }}>{tenant?.nombre_comercial}</strong>
-                  </>
-                ) : (
-                  <>
-                    Selecciona la fecha, el horario disponible y completa tus datos de contacto
-                  </>
-                )}
-              </p>
+              {/* Barra visual de progreso */}
+              <div style={styles.progressBarTrack}>
+                <div
+                  style={{
+                    ...styles.progressBarFill,
+                    width: `${progressPercent}%`,
+                  }}
+                />
+              </div>
+
+              {/* Pestañas compactas de los 4 pasos */}
+              <div style={styles.wizardTabsGrid}>
+                {WIZARD_STEPS.map((item) => {
+                  const isActive = currentStep === item.step;
+                  const isCompleted = currentStep > item.step;
+                  const unlocked = isStepUnlocked(item.step);
+                  return (
+                    <button
+                      key={item.step}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => goToStep(item.step)}
+                      style={{
+                        ...styles.wizardTabBtn,
+                        ...(isActive ? styles.wizardTabBtnActive : {}),
+                        ...(isCompleted ? styles.wizardTabBtnDone : {}),
+                        ...(!unlocked ? styles.wizardTabBtnLocked : {}),
+                      }}
+                    >
+                      <span
+                        style={{
+                          ...styles.wizardTabCircle,
+                          ...(isActive ? styles.wizardTabCircleActive : {}),
+                          ...(isCompleted ? styles.wizardTabCircleDone : {}),
+                        }}
+                      >
+                        {isCompleted ? <Check size={12} /> : item.step}
+                      </span>
+                      <span style={styles.wizardTabLabel}>{item.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Resumen compacto interactivo de las selecciones acumuladas */}
+              {(selectedServicio || selectedBarbero || selectedHora) && (
+                <div style={styles.liveSummaryStrip}>
+                  {selectedServicio && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      style={styles.summaryChipBtn}
+                      title="Cambiar servicio"
+                    >
+                      <Scissors size={12} color="#2563eb" />
+                      <span>{selectedServicio.nombre}</span>
+                    </button>
+                  )}
+                  {selectedBarbero && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      style={styles.summaryChipBtn}
+                      title="Cambiar barbero"
+                    >
+                      <User size={12} color="#2563eb" />
+                      <span>{selectedBarbero.nombre_completo}</span>
+                    </button>
+                  )}
+                  {selectedHora && currentStep >= 3 && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      style={styles.summaryChipBtn}
+                      title="Cambiar fecha y hora"
+                    >
+                      <Calendar size={12} color="#2563eb" />
+                      <span>
+                        {fecha} &bull; {selectedHora}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {errorMsg && (
@@ -457,378 +609,440 @@ export const BookingFlowPage: React.FC = () => {
             )}
 
             {/* ================================================================= */}
-            {/* PANTALLA 1: SELECCIÓN INICIAL (SERVICIO + BARBERO)                */}
+            {/* PASO 1 DE 4: SELECCIÓN RÁPIDA DE SERVICIO                         */}
             {/* ================================================================= */}
             {currentStep === 1 && (
-              <>
-                {/* BLOQUE 1: SERVICIO SELECCIONADO */}
-                <section style={styles.stepCard}>
-                  <div style={styles.stepHeaderRow}>
-                    <div style={styles.stepTitleGroup}>
-                      <span style={styles.stepNumber}>1</span>
-                      <div>
-                        <h2 style={styles.stepTitle}>Servicio Seleccionado</h2>
-                        <p style={styles.stepDesc}>Revisa o cambia el servicio que deseas agendar</p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setChangingService(!changingService)}
-                      style={styles.btnChangeService}
-                    >
-                      <RefreshCw size={14} />
-                      <span>{changingService ? 'Cerrar lista' : 'Cambiar'}</span>
-                    </button>
-                  </div>
-
-                  {selectedServicio && !changingService && (
-                    <div style={styles.selectedServiceSummary}>
-                      <div style={styles.serviceThumbBox}>
-                        {selectedServicio.imagen_url ? (
-                          <img
-                            src={selectedServicio.imagen_url}
-                            alt={selectedServicio.nombre}
-                            style={styles.serviceThumbImg}
-                          />
-                        ) : (
-                          <ImageIcon size={22} color="#2563eb" />
-                        )}
-                      </div>
-
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={styles.summaryServiceName}>{selectedServicio.nombre}</div>
-                        <div style={styles.summaryServiceMeta}>
-                          <span>{selectedServicio.categoria || 'Servicio'}</span>
-                          <span>&bull;</span>
-                          <span>{selectedServicio.duracion_minutos} min</span>
-                        </div>
-                      </div>
-
-                      <div style={styles.summaryServicePrice}>
-                        {formatPrecioCOP(
-                          (selectedServicio as any).precio ?? selectedServicio.precio_referencial
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {changingService && (
-                    <div style={styles.serviceSelectorList}>
-                      {servicios.map((srv) => {
-                        const isCurrent = selectedServicio?.id === srv.id;
-                        const precio = (srv as any).precio ?? srv.precio_referencial;
-                        return (
-                          <div
-                            key={srv.id}
-                            onClick={() => handleChangeService(srv)}
-                            className="booking-item-card"
-                            style={{
-                              ...styles.serviceOptionItem,
-                              ...(isCurrent ? styles.serviceOptionItemActive : {}),
-                            }}
-                          >
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 14.5 }}>
-                                {srv.nombre}
-                              </div>
-                              <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>
-                                {srv.duracion_minutos} min &bull; {formatPrecioCOP(precio)}
-                              </div>
-                            </div>
-                            {isCurrent && (
-                              <div style={styles.checkBadge}>
-                                <Check size={14} color="#ffffff" />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-
-                {/* BLOQUE 2: SELECCIÓN DE BARBERO */}
-                <section style={styles.stepCard}>
-                  <div style={styles.stepHeaderRow}>
-                    <div style={styles.stepTitleGroup}>
-                      <span style={styles.stepNumber}>2</span>
-                      <div>
-                        <h2 style={styles.stepTitle}>Selecciona tu Barbero</h2>
-                        <p style={styles.stepDesc}>Elige al profesional que atenderá tu turno</p>
-                      </div>
+              <section style={styles.stepCard}>
+                <div style={styles.stepHeaderRow}>
+                  <div style={styles.stepTitleGroup}>
+                    <span style={styles.stepNumber}>1</span>
+                    <div>
+                      <h1 style={styles.stepTitle}>{activeStepMeta.title}</h1>
+                      <p style={styles.stepDesc}>{activeStepMeta.subtitle}</p>
                     </div>
                   </div>
-
-                  <div style={styles.barberosGrid}>
-                    {barberos.map((b) => {
-                      const isSelected = selectedBarbero?.id === b.id;
-                      return (
-                        <div
-                          key={b.id}
-                          onClick={() => setSelectedBarbero(b)}
-                          style={{
-                            ...styles.barberoCard,
-                            ...(isSelected ? styles.barberoCardActive : {}),
-                          }}
-                        >
-                          <div style={styles.barberoAvatar}>
-                            {b.foto_url ? (
-                              <img
-                                src={b.foto_url}
-                                alt={b.nombre_completo}
-                                style={styles.avatarImg}
-                              />
-                            ) : (
-                              <User size={20} color="#2563eb" />
-                            )}
-                          </div>
-
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={styles.barberoName}>{b.nombre_completo}</div>
-                            <div style={styles.barberoRole}>
-                              {b.rol === 'OWNER' ? 'Master Barber' : 'Barbero Profesional'}
-                            </div>
-                          </div>
-
-                          <div
-                            style={{
-                              ...styles.radioDot,
-                              ...(isSelected ? styles.radioDotActive : {}),
-                            }}
-                          >
-                            {isSelected && <Check size={12} color="#ffffff" />}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* ACCIÓN PANTALLA 1: CONTINUAR AL SIGUIENTE PASO */}
-                <div style={styles.submitFooterBox}>
-                  <button
-                    type="button"
-                    disabled={!canContinueStep1}
-                    onClick={handleGoToStep2}
-                    style={{
-                      ...styles.btnSubmitFinal,
-                      ...(!canContinueStep1 ? styles.btnDisabled : {}),
-                    }}
-                  >
-                    <span>Continuar al Siguiente Paso</span>
-                    <ArrowRight size={19} />
-                  </button>
-                </div>
-              </>
-            )}
-
-            {/* ================================================================= */}
-            {/* PANTALLA 2: FECHA, HORARIO Y DATOS DE CONTACTO                    */}
-            {/* ================================================================= */}
-            {currentStep === 2 && (
-              <>
-                {/* BOTÓN SECUNDARIO DISCRETO PARA VOLVER AL PASO 1 SIN PERDER DATOS */}
-                <div style={styles.step2TopNavRow}>
-                  <button
-                    type="button"
-                    onClick={handleBackToStep1}
-                    style={styles.btnBackStep}
-                  >
-                    <span>← Volver a elegir barbero</span>
-                  </button>
-
-                  {selectedServicio && selectedBarbero && (
-                    <div style={styles.step2MiniContext}>
-                      <span>{selectedServicio.nombre}</span>
-                      <span>&bull;</span>
-                      <strong style={{ color: '#2563eb' }}>{selectedBarbero.nombre_completo}</strong>
-                    </div>
-                  )}
                 </div>
 
-                {/* BLOQUE 3: SELECTOR DE FECHA Y BLOQUES DE HORAS LIBRES */}
-                <section style={styles.stepCard}>
-                  <div style={styles.stepHeaderRow}>
-                    <div style={styles.stepTitleGroup}>
-                      <span style={styles.stepNumber}>3</span>
-                      <div>
-                        <h2 style={styles.stepTitle}>Fecha y Horario Disponible</h2>
-                        <p style={styles.stepDesc}>
-                          Selecciona el día y uno de los bloques libres en tiempo real
-                        </p>
-                      </div>
+                {/* Buscador rápido y filtro de categorías compacto */}
+                {servicios.length > 3 && (
+                  <div style={styles.step1FilterWrap}>
+                    <div style={styles.searchBoxCompact}>
+                      <Search size={16} color="#94a3b8" style={styles.searchBoxIcon} />
+                      <input
+                        type="text"
+                        placeholder="Buscar corte o servicio..."
+                        value={serviceSearch}
+                        onChange={(e) => setServiceSearch(e.target.value)}
+                        style={styles.searchBoxInput}
+                      />
                     </div>
-                  </div>
 
-                  <div style={styles.fieldGroup}>
-                    <label style={styles.inputLabel}>
-                      <Calendar size={14} color="#2563eb" />
-                      <span>Fecha de la Cita *</span>
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      min={todayStr}
-                      value={fecha}
-                      onChange={(e) => setFecha(e.target.value)}
-                      className="booking-input"
-                      style={styles.darkInput}
-                    />
-                  </div>
-
-                  <div style={{ ...styles.fieldGroup, marginTop: 16 }}>
-                    <label style={styles.inputLabel}>
-                      <Clock size={14} color="#2563eb" />
-                      <span>Bloques de Hora Libres *</span>
-                    </label>
-
-                    {loadingHoras ? (
-                      <div style={styles.loadingSlotsBox}>
-                        <Loader2 size={18} className="spinning" color="#2563eb" />
-                        <span style={{ fontSize: 13.5, color: '#94a3b8' }}>
-                          Verificando horarios libres del barbero...
-                        </span>
-                      </div>
-                    ) : horasDisponibles.length === 0 ? (
-                      <div style={styles.noSlotsBox}>
-                        <AlertCircle size={18} color="#f59e0b" style={{ flexShrink: 0 }} />
-                        <span>
-                          No hay bloques disponibles para esta fecha. Selecciona otro día o barbero.
-                        </span>
-                      </div>
-                    ) : (
-                      <div style={styles.slotsGrid}>
-                        {horasDisponibles.map((hora) => {
-                          const isSelected = selectedHora === hora;
+                    {categoriasServicio.length > 2 && (
+                      <div style={styles.categoryPillsScroll}>
+                        {categoriasServicio.map((cat) => {
+                          const active = selectedCategory === cat;
                           return (
                             <button
-                              key={hora}
+                              key={cat}
                               type="button"
-                              onClick={() => setSelectedHora(hora)}
+                              onClick={() => setSelectedCategory(cat)}
                               style={{
-                                ...styles.slotButton,
-                                ...(isSelected ? styles.slotButtonActive : {}),
+                                ...styles.categoryChip,
+                                ...(active ? styles.categoryChipActive : {}),
                               }}
                             >
-                              {hora}
+                              {cat === 'TODOS' ? 'Todos' : cat}
                             </button>
                           );
                         })}
                       </div>
                     )}
                   </div>
-                </section>
+                )}
 
-                {/* BLOQUE 4: FORMULARIO DE CONTACTO SIMPLIFICADO */}
-                <section style={styles.stepCard}>
-                  <div style={styles.stepHeaderRow}>
-                    <div style={styles.stepTitleGroup}>
-                      <span style={styles.stepNumber}>4</span>
-                      <div>
-                        <h2 style={styles.stepTitle}>Tus Datos de Contacto</h2>
-                        <p style={styles.stepDesc}>
-                          Enviaremos tu enlace de confirmación al correo ingresado
-                        </p>
+                <div style={styles.serviceSelectorList}>
+                  {serviciosFiltrados.map((srv) => {
+                    const isCurrent = String(selectedServicio?.id) === String(srv.id);
+                    const precio = (srv as any).precio ?? srv.precio_referencial;
+                    return (
+                      <div
+                        key={srv.id}
+                        onClick={() => handleSelectService(srv)}
+                        style={{
+                          ...styles.serviceOptionItem,
+                          ...(isCurrent ? styles.serviceOptionItemActive : {}),
+                        }}
+                      >
+                        <div style={styles.serviceThumbBox}>
+                          {srv.imagen_url ? (
+                            <img
+                              src={srv.imagen_url}
+                              alt={srv.nombre}
+                              style={styles.serviceThumbImg}
+                            />
+                          ) : (
+                            <ImageIcon size={22} color="#2563eb" />
+                          )}
+                        </div>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 700, color: '#0f172a', fontSize: 15 }}>
+                              {srv.nombre}
+                            </span>
+                            {srv.popular && (
+                              <span style={styles.popularMiniBadge}>
+                                <Sparkles size={10} /> Popular
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 3 }}>
+                            <span>{srv.categoria || 'Servicio'}</span>
+                            <span> &bull; </span>
+                            <span>{srv.duracion_minutos} min</span>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={styles.summaryServicePrice}>{formatPrecioCOP(precio)}</div>
+                          <div
+                            style={{
+                              ...styles.radioDot,
+                              ...(isCurrent ? styles.radioDotActive : {}),
+                            }}
+                          >
+                            {isCurrent && <Check size={12} color="#ffffff" />}
+                          </div>
+                        </div>
                       </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* ================================================================= */}
+            {/* PASO 2 DE 4: SELECCIÓN DE BARBERO                                 */}
+            {/* ================================================================= */}
+            {currentStep === 2 && (
+              <section style={styles.stepCard}>
+                <div style={styles.stepHeaderRow}>
+                  <div style={styles.stepTitleGroup}>
+                    <span style={styles.stepNumber}>2</span>
+                    <div>
+                      <h1 style={styles.stepTitle}>{activeStepMeta.title}</h1>
+                      <p style={styles.stepDesc}>{activeStepMeta.subtitle}</p>
                     </div>
                   </div>
+                </div>
 
-                  <div style={styles.contactFieldsStack}>
-                    {/* Fila 1: Nombre completo (Ancho completo) */}
-                    <div style={styles.fieldGroup}>
-                      <label style={styles.inputLabel}>Nombre Completo *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Ingresa tu nombre completo"
-                        value={clienteNombre}
-                        onChange={(e) => setClienteNombre(e.target.value)}
-                        className="booking-input"
-                        style={styles.darkInput}
-                      />
-                    </div>
+                <div style={styles.barberosGrid}>
+                  {barberos.map((b) => {
+                    const isSelected = String(selectedBarbero?.id) === String(b.id);
+                    return (
+                      <div
+                        key={b.id}
+                        onClick={() => setSelectedBarbero(b)}
+                        style={{
+                          ...styles.barberoCard,
+                          ...(isSelected ? styles.barberoCardActive : {}),
+                        }}
+                      >
+                        <div style={styles.barberoAvatar}>
+                          {b.foto_url ? (
+                            <img
+                              src={b.foto_url}
+                              alt={b.nombre_completo}
+                              style={styles.avatarImg}
+                            />
+                          ) : (
+                            <User size={20} color="#2563eb" />
+                          )}
+                        </div>
 
-                    {/* Fila 2: Correo electrónico (Ancho completo) */}
-                    <div style={styles.fieldGroup}>
-                      <label style={styles.inputLabel}>Correo Electrónico *</label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="tucorreo@ejemplo.com"
-                        value={clienteCorreo}
-                        onChange={(e) => setClienteCorreo(e.target.value)}
-                        className="booking-input"
-                        style={styles.darkInput}
-                      />
-                    </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={styles.barberoName}>{b.nombre_completo}</div>
+                          <div style={styles.barberoRole}>
+                            {b.rol === 'OWNER' ? 'Master Barber' : 'Barbero Profesional'}
+                          </div>
+                        </div>
 
-                    {/* Fila 3: Teléfono celular (Ancho completo con selector de país a la izquierda e input a la derecha) */}
-                    <div style={styles.fieldGroup}>
-                      <label style={styles.inputLabel}>Teléfono celular *</label>
-                      <div style={styles.phoneInputRow}>
-                        <select
-                          aria-label="Indicativo de país"
-                          value={codigoPais}
-                          onChange={(e) => setCodigoPais(e.target.value)}
-                          className="booking-input"
-                          style={styles.countrySelect}
+                        <div
+                          style={{
+                            ...styles.radioDot,
+                            ...(isSelected ? styles.radioDotActive : {}),
+                          }}
                         >
-                          {CODIGOS_PAIS.map((item) => (
-                            <option key={item.codigo} value={item.codigo}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="tel"
-                          inputMode="numeric"
-                          pattern="[0-9]{10}"
-                          maxLength={10}
-                          required
-                          placeholder="3001234567"
-                          value={clienteTelefono}
-                          onChange={(e) =>
-                            setClienteTelefono(e.target.value.replace(/\D/g, '').slice(0, 10))
-                          }
-                          className="booking-input"
-                          style={{ ...styles.darkInput, flex: 1, minWidth: 0 }}
-                        />
+                          {isSelected && <Check size={12} color="#ffffff" />}
+                        </div>
                       </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* ================================================================= */}
+            {/* PASO 3 DE 4: ELECCIÓN DE FECHA Y HORA (SLOT DE DISPONIBILIDAD)    */}
+            {/* ================================================================= */}
+            {currentStep === 3 && (
+              <section style={styles.stepCard}>
+                <div style={styles.stepHeaderRow}>
+                  <div style={styles.stepTitleGroup}>
+                    <span style={styles.stepNumber}>3</span>
+                    <div>
+                      <h1 style={styles.stepTitle}>{activeStepMeta.title}</h1>
+                      <p style={styles.stepDesc}>{activeStepMeta.subtitle}</p>
                     </div>
                   </div>
-                </section>
+                </div>
 
-                {/* ACCIÓN FINAL PANTALLA 2: CONFIRMAR SOLICITUD DE CITA */}
-                <div style={styles.submitFooterBox}>
+                {/* Atajos rápidos de fecha para móviles + selector calendario */}
+                <div style={styles.fieldGroup}>
+                  <label style={styles.inputLabel}>
+                    <Calendar size={14} color="#2563eb" />
+                    <span>Fecha de la Cita *</span>
+                  </label>
+
+                  <div style={styles.quickDateRow}>
+                    {[
+                      { label: 'Hoy', val: todayStr },
+                      { label: 'Mañana', val: tomorrowStr },
+                      { label: 'Pasado mañana', val: dayAfterStr },
+                    ].map((d) => {
+                      const active = fecha === d.val;
+                      return (
+                        <button
+                          key={d.val}
+                          type="button"
+                          onClick={() => setFecha(d.val)}
+                          style={{
+                            ...styles.quickDateBtn,
+                            ...(active ? styles.quickDateBtnActive : {}),
+                          }}
+                        >
+                          {d.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <input
+                    type="date"
+                    required
+                    min={todayStr}
+                    value={fecha}
+                    onChange={(e) => setFecha(e.target.value)}
+                    className="booking-input"
+                    style={styles.darkInput}
+                  />
+                </div>
+
+                <div style={{ ...styles.fieldGroup, marginTop: 18 }}>
+                  <label style={styles.inputLabel}>
+                    <Clock size={14} color="#2563eb" />
+                    <span>Bloques de Hora Libres *</span>
+                  </label>
+
+                  {loadingHoras ? (
+                    <div style={styles.loadingSlotsBox}>
+                      <Loader2 size={18} className="spinning" color="#2563eb" />
+                      <span style={{ fontSize: 13.5, color: '#64748b' }}>
+                        Verificando horarios libres del barbero...
+                      </span>
+                    </div>
+                  ) : horasDisponibles.length === 0 ? (
+                    <div style={styles.noSlotsBox}>
+                      <AlertCircle size={18} color="#f59e0b" style={{ flexShrink: 0 }} />
+                      <span>
+                        No hay bloques disponibles para esta fecha. Prueba con otro día o cambia de
+                        barbero.
+                      </span>
+                    </div>
+                  ) : (
+                    <div style={styles.slotsGrid}>
+                      {horasDisponibles.map((hora) => {
+                        const isSelected = selectedHora === hora;
+                        return (
+                          <button
+                            key={hora}
+                            type="button"
+                            onClick={() => setSelectedHora(hora)}
+                            style={{
+                              ...styles.slotButton,
+                              ...(isSelected ? styles.slotButtonActive : {}),
+                            }}
+                          >
+                            {hora}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* ================================================================= */}
+            {/* PASO 4 DE 4: DATOS DE CONTACTO (NOMBRE, CORREO Y TELÉFONO +57)    */}
+            {/* ================================================================= */}
+            {currentStep === 4 && (
+              <section style={styles.stepCard}>
+                <div style={styles.stepHeaderRow}>
+                  <div style={styles.stepTitleGroup}>
+                    <span style={styles.stepNumber}>4</span>
+                    <div>
+                      <h1 style={styles.stepTitle}>Tus Datos de Contacto</h1>
+                      <p style={styles.stepDesc}>
+                        Enviaremos tu enlace de confirmación al correo ingresado
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={styles.contactFieldsStack}>
+                  {/* Fila 1: Nombre completo (100% ancho) */}
+                  <div style={styles.fieldGroup}>
+                    <label style={styles.inputLabel}>Nombre Completo *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ingresa tu nombre completo"
+                      value={clienteNombre}
+                      onChange={(e) => setClienteNombre(e.target.value)}
+                      className="booking-input"
+                      style={styles.darkInput}
+                    />
+                  </div>
+
+                  {/* Fila 2: Correo electrónico (100% ancho) */}
+                  <div style={styles.fieldGroup}>
+                    <label style={styles.inputLabel}>Correo Electrónico *</label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="tucorreo@ejemplo.com"
+                      value={clienteCorreo}
+                      onChange={(e) => setClienteCorreo(e.target.value)}
+                      className="booking-input"
+                      style={styles.darkInput}
+                    />
+                  </div>
+
+                  {/* Fila 3: Teléfono celular (Abajo del correo, selector +57 a la izquierda e input a la derecha) */}
+                  <div style={styles.fieldGroup}>
+                    <label style={styles.inputLabel}>Teléfono celular *</label>
+                    <div style={styles.phoneInputRow}>
+                      <select
+                        aria-label="Indicativo de país"
+                        value={codigoPais}
+                        onChange={(e) => setCodigoPais(e.target.value)}
+                        className="booking-input"
+                        style={styles.countrySelect}
+                      >
+                        {CODIGOS_PAIS.map((item) => (
+                          <option key={item.codigo} value={item.codigo}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        pattern="[0-9]{10}"
+                        maxLength={10}
+                        required
+                        placeholder="3001234567"
+                        value={clienteTelefono}
+                        onChange={(e) =>
+                          setClienteTelefono(e.target.value.replace(/\D/g, '').slice(0, 10))
+                        }
+                        className="booking-input"
+                        style={{ ...styles.darkInput, flex: 1, minWidth: 0 }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* ================================================================= */}
+            {/* BARRA DE ACCIÓN FLOTANTE / STICKY PARA NAVEGACIÓN DEL WIZARD      */}
+            {/* ================================================================= */}
+            <div style={styles.stickyActionDock}>
+              {currentStep < 4 ? (
+                <div style={styles.wizardNavRow}>
+                  {currentStep > 1 && (
+                    <button
+                      type="button"
+                      onClick={handlePrevStep}
+                      style={styles.btnWizardBack}
+                    >
+                      <ArrowLeft size={17} />
+                      <span>Atrás</span>
+                    </button>
+                  )}
+
                   <button
-                    type="submit"
-                    disabled={submitting || !selectedServicio || !selectedBarbero || !selectedHora}
+                    type="button"
+                    disabled={!canAdvanceFromStep(currentStep)}
+                    onClick={handleNextStep}
                     style={{
-                      ...styles.btnSubmitFinal,
-                      ...(submitting || !selectedHora ? styles.btnDisabled : {}),
+                      ...styles.btnWizardNext,
+                      ...(!canAdvanceFromStep(currentStep) ? styles.btnDisabled : {}),
                     }}
                   >
-                    {submitting ? (
-                      <>
-                        <Loader2 size={20} className="spinning" />
-                        <span>Procesando Solicitud...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send size={19} />
-                        <span>Confirmar Solicitud de Cita</span>
-                      </>
-                    )}
+                    <span>
+                      {currentStep === 1 && 'Siguiente: Elegir Barbero'}
+                      {currentStep === 2 && 'Siguiente: Fecha y Hora'}
+                      {currentStep === 3 && 'Siguiente: Tus Datos'}
+                    </span>
+                    <ArrowRight size={18} />
                   </button>
+                </div>
+              ) : (
+                <div style={styles.submitFooterBox}>
+                  <div style={styles.step4ActionsRow}>
+                    <button
+                      type="button"
+                      onClick={handlePrevStep}
+                      style={styles.btnWizardBack}
+                    >
+                      <ArrowLeft size={17} />
+                      <span>Atrás</span>
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={
+                        submitting || !selectedServicio || !selectedBarbero || !selectedHora
+                      }
+                      style={{
+                        ...styles.btnSubmitFinal,
+                        ...(submitting || !selectedHora ? styles.btnDisabled : {}),
+                      }}
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 size={20} className="spinning" />
+                          <span>Procesando Solicitud...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send size={19} />
+                          <span>Confirmar Solicitud de Cita</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
 
                   <p style={styles.disclaimerText}>
                     Al confirmar, tu cita quedará en estado <strong>PENDIENTE</strong> y recibirás un
                     correo automático en tu correo para validarla.
                   </p>
                 </div>
-              </>
-            )}
+              )}
+            </div>
           </form>
         )}
       </main>
@@ -880,7 +1094,8 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     color: '#0f172a',
-    fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily:
+      "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   },
   loadingContainer: {
     minHeight: '100vh',
@@ -919,7 +1134,7 @@ const styles: Record<string, React.CSSProperties> = {
   topHeaderInner: {
     maxWidth: 680,
     margin: '0 auto',
-    padding: '14px 20px',
+    padding: '12px 16px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -928,13 +1143,13 @@ const styles: Record<string, React.CSSProperties> = {
   backButton: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     color: '#334155',
     backgroundColor: '#ffffff',
     border: '1px solid #cbd5e1',
     borderRadius: 8,
-    padding: '8px 14px',
-    fontSize: 13.5,
+    padding: '7px 12px',
+    fontSize: 13,
     fontWeight: 600,
     textDecoration: 'none',
     boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
@@ -942,11 +1157,11 @@ const styles: Record<string, React.CSSProperties> = {
   tenantMiniBrand: {
     display: 'flex',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
   },
   miniLogoBox: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     backgroundColor: '#eff6ff',
     border: '1px solid #bfdbfe',
@@ -962,12 +1177,12 @@ const styles: Record<string, React.CSSProperties> = {
     objectFit: 'cover',
   },
   miniLogoInitials: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: 800,
     color: '#2563eb',
   },
   miniBrandName: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: 700,
     color: '#0f172a',
   },
@@ -975,93 +1190,148 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: 680,
     width: '100%',
     margin: '0 auto',
-    padding: '32px 18px 64px',
+    padding: '18px 16px 40px',
     flex: 1,
-  },
-  pageHeadingBox: {
-    marginBottom: 6,
-  },
-  stepperIndicatorRow: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  stepBadgePill: {
-    fontSize: 12,
-    fontWeight: 600,
-    padding: '6px 14px',
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
-    border: '1px solid #e2e8f0',
-    color: '#64748b',
-  },
-  stepBadgePillActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#bfdbfe',
-    color: '#2563eb',
-    fontWeight: 700,
-  },
-  stepBadgePillDone: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#bbf7d0',
-    color: '#16a34a',
-  },
-  flowTitle: {
-    fontSize: 'clamp(1.5rem, 3.5vw, 1.85rem)',
-    fontWeight: 800,
-    color: '#0f172a',
-    margin: 0,
-    letterSpacing: '-0.02em',
-  },
-  flowSubtitle: {
-    fontSize: 14,
-    color: '#64748b',
-    margin: '6px 0 0',
-    lineHeight: 1.5,
-  },
-  step2TopNavRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  btnBackStep: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#ffffff',
-    color: '#2563eb',
-    border: '1px solid #bfdbfe',
-    borderRadius: 8,
-    padding: '8px 14px',
-    fontSize: 13,
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  step2MiniContext: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 6,
-    fontSize: 12.5,
-    color: '#334155',
-    backgroundColor: '#eff6ff',
-    border: '1px solid #bfdbfe',
-    borderRadius: 999,
-    padding: '6px 14px',
+    boxSizing: 'border-box',
   },
   stepsStack: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 20,
+    gap: 16,
+  },
+  wizardProgressCard: {
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: 14,
+    padding: '14px 16px',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.03)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 10,
+  },
+  wizardProgressTopRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  stepCounterBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    color: '#2563eb',
+    fontSize: 12,
+    fontWeight: 800,
+    padding: '4px 11px',
+    borderRadius: 999,
+    letterSpacing: '0.01em',
+  },
+  stepProgressPercent: {
+    fontSize: 12,
+    fontWeight: 600,
+    color: '#64748b',
+  },
+  progressBarTrack: {
+    width: '100%',
+    height: 6,
+    backgroundColor: '#e2e8f0',
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: '#2563eb',
+    borderRadius: 999,
+    transition: 'width 0.25s ease',
+  },
+  wizardTabsGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, 1fr)',
+    gap: 6,
+  },
+  wizardTabBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    padding: '7px 6px',
+    borderRadius: 8,
+    border: '1px solid #e2e8f0',
+    backgroundColor: '#f8fafc',
+    color: '#64748b',
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  },
+  wizardTabBtnActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
+    color: '#1d4ed8',
+    fontWeight: 700,
+  },
+  wizardTabBtnDone: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
+    color: '#15803d',
+  },
+  wizardTabBtnLocked: {
+    opacity: 0.5,
+    cursor: 'not-allowed',
+  },
+  wizardTabCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#e2e8f0',
+    color: '#475569',
+    fontSize: 10.5,
+    fontWeight: 800,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  wizardTabCircleActive: {
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+  },
+  wizardTabCircleDone: {
+    backgroundColor: '#16a34a',
+    color: '#ffffff',
+  },
+  wizardTabLabel: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  liveSummaryStrip: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingTop: 6,
+    borderTop: '1px dashed #e2e8f0',
+  },
+  summaryChipBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 5,
+    padding: '4px 10px',
+    borderRadius: 999,
+    backgroundColor: '#f8fafc',
+    border: '1px solid #cbd5e1',
+    color: '#334155',
+    fontSize: 11.5,
+    fontWeight: 600,
+    cursor: 'pointer',
   },
   stepCard: {
     backgroundColor: '#ffffff',
     border: '1px solid #e2e8f0',
     borderRadius: 14,
-    padding: '24px 22px',
+    padding: '20px 18px',
     boxShadow: '0 1px 4px rgba(0, 0, 0, 0.04)',
   },
   stepHeaderRow: {
@@ -1101,31 +1371,60 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#64748b',
     margin: '2px 0 0',
   },
-  btnChangeService: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#eff6ff',
-    color: '#2563eb',
-    border: '1px solid #bfdbfe',
-    borderRadius: 8,
-    padding: '7px 12px',
-    fontSize: 12.5,
-    fontWeight: 600,
-    cursor: 'pointer',
+  step1FilterWrap: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 10,
+    marginBottom: 14,
   },
-  selectedServiceSummary: {
+  searchBoxCompact: {
+    position: 'relative',
+    width: '100%',
+  },
+  searchBoxIcon: {
+    position: 'absolute',
+    left: 12,
+    top: '50%',
+    transform: 'translateY(-50%)',
+    pointerEvents: 'none',
+  },
+  searchBoxInput: {
+    width: '100%',
+    padding: '10px 12px 10px 36px',
+    borderRadius: 8,
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#f8fafc',
+    fontSize: 13.5,
+    color: '#0f172a',
+    outline: 'none',
+    boxSizing: 'border-box',
+  },
+  categoryPillsScroll: {
     display: 'flex',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: '#f8faff',
-    border: '1.5px solid #2563eb',
-    borderRadius: 10,
-    padding: '14px 16px',
+    gap: 6,
+    overflowX: 'auto',
+    paddingBottom: 2,
+  },
+  categoryChip: {
+    padding: '5px 12px',
+    borderRadius: 999,
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
+    color: '#475569',
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  },
+  categoryChipActive: {
+    backgroundColor: '#2563eb',
+    borderColor: '#2563eb',
+    color: '#ffffff',
   },
   serviceThumbBox: {
-    width: 52,
-    height: 52,
+    width: 48,
+    height: 48,
     borderRadius: 8,
     backgroundColor: '#eff6ff',
     border: '1px solid #bfdbfe',
@@ -1140,21 +1439,19 @@ const styles: Record<string, React.CSSProperties> = {
     height: '100%',
     objectFit: 'cover',
   },
-  summaryServiceName: {
-    fontSize: 15.5,
-    fontWeight: 700,
-    color: '#0f172a',
-  },
-  summaryServiceMeta: {
-    display: 'flex',
+  popularMiniBadge: {
+    display: 'inline-flex',
     alignItems: 'center',
-    gap: 6,
-    fontSize: 12.5,
-    color: '#64748b',
-    marginTop: 3,
+    gap: 3,
+    backgroundColor: '#fef3c7',
+    color: '#b45309',
+    fontSize: 10.5,
+    fontWeight: 700,
+    padding: '2px 7px',
+    borderRadius: 999,
   },
   summaryServicePrice: {
-    fontSize: 16,
+    fontSize: 14.5,
     fontWeight: 800,
     color: '#2563eb',
     whiteSpace: 'nowrap',
@@ -1162,7 +1459,7 @@ const styles: Record<string, React.CSSProperties> = {
   serviceSelectorList: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 8,
+    gap: 10,
   },
   serviceOptionItem: {
     display: 'flex',
@@ -1179,15 +1476,7 @@ const styles: Record<string, React.CSSProperties> = {
   serviceOptionItemActive: {
     backgroundColor: '#eff6ff',
     borderColor: '#2563eb',
-  },
-  checkBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#2563eb',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
+    boxShadow: '0 0 0 1px #2563eb',
   },
   barberosGrid: {
     display: 'grid',
@@ -1256,7 +1545,30 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: 7,
-    flex: 1,
+    width: '100%',
+  },
+  quickDateRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    marginBottom: 4,
+  },
+  quickDateBtn: {
+    padding: '7px 13px',
+    borderRadius: 8,
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#f8fafc',
+    color: '#334155',
+    fontSize: 12.5,
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  quickDateBtnActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
+    color: '#2563eb',
+    fontWeight: 700,
   },
   inputLabel: {
     display: 'flex',
@@ -1319,8 +1631,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   slotsGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))',
-    gap: 10,
+    gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
+    gap: 8,
   },
   slotButton: {
     padding: '11px 8px',
@@ -1344,24 +1656,72 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     gap: 14,
+    width: '100%',
   },
-  twoColumnsMobileStack: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-    gap: 14,
+  stickyActionDock: {
+    position: 'sticky',
+    bottom: 12,
+    zIndex: 30,
+    backgroundColor: 'rgba(248, 250, 252, 0.92)',
+    backdropFilter: 'blur(8px)',
+    paddingTop: 6,
+  },
+  wizardNavRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    width: '100%',
+  },
+  step4ActionsRow: {
+    display: 'flex',
+    alignItems: 'stretch',
+    gap: 10,
+    width: '100%',
+  },
+  btnWizardBack: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#ffffff',
+    color: '#334155',
+    border: '1px solid #cbd5e1',
+    borderRadius: 10,
+    padding: '14px 16px',
+    fontSize: 14,
+    fontWeight: 700,
+    cursor: 'pointer',
+    flexShrink: 0,
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)',
+  },
+  btnWizardNext: {
+    flex: 1,
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: 10,
+    padding: '15px 20px',
+    fontSize: 15,
+    fontWeight: 700,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
   },
   submitFooterBox: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 12,
-    marginTop: 6,
+    gap: 10,
   },
   btnSubmitFinal: {
+    flex: 1,
     width: '100%',
     backgroundColor: '#2563eb',
     color: '#ffffff',
     border: 'none',
-    borderRadius: 8,
+    borderRadius: 10,
     padding: '15px 22px',
     fontSize: 15.5,
     fontWeight: 700,
@@ -1503,7 +1863,7 @@ const styles: Record<string, React.CSSProperties> = {
   footer: {
     borderTop: '1px solid #e2e8f0',
     backgroundColor: '#ffffff',
-    padding: '24px 20px',
+    padding: '20px 18px',
   },
   footerInner: {
     maxWidth: 680,
@@ -1512,7 +1872,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 14,
+    gap: 12,
   },
   footerBrand: {
     display: 'flex',
@@ -1520,8 +1880,8 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 10,
   },
   footerLogoBox: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 8,
     backgroundColor: '#eff6ff',
     border: '1px solid #bfdbfe',
