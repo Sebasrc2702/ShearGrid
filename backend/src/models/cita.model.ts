@@ -211,7 +211,7 @@ export class CitaModel {
     notas?: string;
     estado?: string;
     tipo_evento?: 'CITA_CLIENTE' | 'BLOQUEO_MANUAL';
-  }, db: Consultor): Promise<CitaDTO> {
+  }, db: Consultor = pool): Promise<CitaDTO> {
     // Se ejecuta dentro de la transacción de conAgendaBloqueada (db es el cliente de esa transacción)
     const { rows } = await db.query(`
       INSERT INTO citas (

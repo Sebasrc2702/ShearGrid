@@ -17,6 +17,10 @@ import {
   Edit3,
   UserCheck,
   Upload,
+  Search,
+  Check,
+  X,
+  ChevronDown,
 } from 'lucide-react';
 
 export const AdminTenantsPage: React.FC = () => {
@@ -27,6 +31,8 @@ export const AdminTenantsPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
   const [adminMode, setAdminMode] = useState<'none' | 'existing' | 'new'>('new');
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [isUserComboOpen, setIsUserComboOpen] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
@@ -88,6 +94,8 @@ export const AdminTenantsPage: React.FC = () => {
     setLogoFile(null);
     setBannerFile(null);
     setAdminMode('new');
+    setUserSearchQuery('');
+    setIsUserComboOpen(false);
     setTenantForm({
       nombre_comercial: '',
       slug_url: '',
@@ -109,6 +117,12 @@ export const AdminTenantsPage: React.FC = () => {
     setLogoFile(null);
     setBannerFile(null);
     setAdminMode(t.admin_id ? 'existing' : 'none');
+    const initialSearchLabel =
+      t.admin_nombre || t.admin_correo
+        ? `${t.admin_nombre || ''} ${t.admin_correo ? `(${t.admin_correo})` : ''}`.trim()
+        : '';
+    setUserSearchQuery(initialSearchLabel);
+    setIsUserComboOpen(false);
     setTenantForm({
       nombre_comercial: t.nombre_comercial || '',
       slug_url: t.slug_url || '',
@@ -132,6 +146,8 @@ export const AdminTenantsPage: React.FC = () => {
     setUploadingLogo(false);
     setBannerFile(null);
     setUploadingBanner(false);
+    setUserSearchQuery('');
+    setIsUserComboOpen(false);
   };
 
   /**
@@ -218,7 +234,8 @@ export const AdminTenantsPage: React.FC = () => {
       };
 
       if (adminMode === 'existing' && tenantForm.admin_usuario_id) {
-        payload.admin_usuario_id = tenantForm.admin_usuario_id;
+        payload.admin_usuario_id = String(tenantForm.admin_usuario_id);
+        payload.usuario_id = String(tenantForm.admin_usuario_id);
       } else if (adminMode === 'new' && tenantForm.admin_correo && tenantForm.admin_nombre) {
         payload.admin_nombre = tenantForm.admin_nombre.trim();
         payload.admin_correo = tenantForm.admin_correo.trim().toLowerCase();
@@ -655,7 +672,7 @@ export const AdminTenantsPage: React.FC = () => {
                 />
               </label>
               <input
-                type="url"
+                type="text"
                 placeholder="O pega URL pública de imagen (https://...)"
                 value={tenantForm.logo_url}
                 onChange={(e) => {
@@ -724,7 +741,7 @@ export const AdminTenantsPage: React.FC = () => {
                 />
               </label>
               <input
-                type="url"
+                type="text"
                 placeholder="O pega URL pública de imagen (https://...)"
                 value={tenantForm.banner_url}
                 onChange={(e) => {
@@ -809,20 +826,210 @@ export const AdminTenantsPage: React.FC = () => {
             </div>
 
             {adminMode === 'existing' && (
-              <div>
-                <label style={styles.label}>Seleccionar Usuario Registrado</label>
-                <select
-                  value={tenantForm.admin_usuario_id}
-                  onChange={(e) => setTenantForm({ ...tenantForm, admin_usuario_id: e.target.value })}
-                  style={styles.input}
-                >
-                  <option value="">-- Selecciona un usuario para asignarlo como OWNER --</option>
-                  {usuarios.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {u.nombre_completo || u.nombre} ({u.correo || u.email})
-                    </option>
-                  ))}
-                </select>
+              <div style={{ position: 'relative' }}>
+                <label style={styles.label}>Seleccionar Usuario Registrado (Búsqueda por Nombre o Correo)</label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <Search
+                    size={16}
+                    color="#64748b"
+                    style={{ position: 'absolute', left: 12, pointerEvents: 'none' }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Escribe el nombre o correo del usuario para buscar..."
+                    value={userSearchQuery}
+                    onFocus={() => setIsUserComboOpen(true)}
+                    onChange={(e) => {
+                      setUserSearchQuery(e.target.value);
+                      setIsUserComboOpen(true);
+                      if (!e.target.value.trim()) {
+                        setTenantForm((prev) => ({ ...prev, admin_usuario_id: '' }));
+                      }
+                    }}
+                    style={{
+                      ...styles.input,
+                      paddingLeft: '2.25rem',
+                      paddingRight: '2.25rem',
+                      borderColor: tenantForm.admin_usuario_id ? '#2563eb' : '#cbd5e1',
+                    }}
+                  />
+                  {userSearchQuery || tenantForm.admin_usuario_id ? (
+                    <button
+                      type="button"
+                      title="Limpiar selección"
+                      onClick={() => {
+                        setUserSearchQuery('');
+                        setTenantForm((prev) => ({ ...prev, admin_usuario_id: '' }));
+                        setIsUserComboOpen(true);
+                      }}
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#64748b',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: 2,
+                      }}
+                    >
+                      <X size={15} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      title="Mostrar lista de usuarios"
+                      onClick={() => setIsUserComboOpen(!isUserComboOpen)}
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#64748b',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: 2,
+                      }}
+                    >
+                      <ChevronDown size={16} />
+                    </button>
+                  )}
+                </div>
+
+                {tenantForm.admin_usuario_id && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      fontSize: '0.78rem',
+                      color: '#1d4ed8',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      borderRadius: 6,
+                      padding: '4px 10px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Check size={13} color="#2563eb" />
+                    <span>
+                      Usuario seleccionado:{' '}
+                      {(() => {
+                        const sel = usuarios.find(
+                          (u) => String(u.id) === String(tenantForm.admin_usuario_id)
+                        );
+                        return sel
+                          ? `${sel.nombre_completo || sel.nombre} (${sel.correo || sel.email})`
+                          : userSearchQuery || tenantForm.admin_usuario_id;
+                      })()}
+                    </span>
+                  </div>
+                )}
+
+                {isUserComboOpen && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      maxHeight: 195,
+                      overflowY: 'auto',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.1)',
+                      zIndex: 50,
+                    }}
+                  >
+                    {(() => {
+                      const q = userSearchQuery.trim().toLowerCase();
+                      const filtered = usuarios.filter((u) => {
+                        if (!q) return true;
+                        const nombre = String(u.nombre_completo || u.nombre || '').toLowerCase();
+                        const correo = String(u.correo || u.email || '').toLowerCase();
+                        // Si el texto coincide exactamente con el formato seleccionado "Nombre (correo)", mostrar todos o coincidencias
+                        const fullLabel = `${nombre} (${correo})`;
+                        if (q === fullLabel) return true;
+                        return nombre.includes(q) || correo.includes(q);
+                      });
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div
+                            style={{
+                              padding: '12px 14px',
+                              fontSize: '0.82rem',
+                              color: '#64748b',
+                              textAlign: 'center',
+                            }}
+                          >
+                            No se encontraron usuarios que coincidan con "{userSearchQuery}".
+                          </div>
+                        );
+                      }
+
+                      return filtered.map((u) => {
+                        const isSelected = String(tenantForm.admin_usuario_id) === String(u.id);
+                        const nombreDisplay = u.nombre_completo || u.nombre || 'Usuario';
+                        const correoDisplay = u.correo || u.email || '';
+                        return (
+                          <div
+                            key={u.id}
+                            onClick={() => {
+                              setTenantForm((prev) => ({
+                                ...prev,
+                                admin_usuario_id: String(u.id),
+                              }));
+                              setUserSearchQuery(`${nombreDisplay} (${correoDisplay})`);
+                              setIsUserComboOpen(false);
+                            }}
+                            style={{
+                              padding: '9px 12px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 10,
+                              cursor: 'pointer',
+                              borderBottom: '1px solid #f1f5f9',
+                              backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontSize: '0.84rem',
+                                  fontWeight: isSelected ? 700 : 600,
+                                  color: '#0f172a',
+                                }}
+                              >
+                                {nombreDisplay}
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                {correoDisplay}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span
+                                style={{
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: 999,
+                                  backgroundColor: '#f1f5f9',
+                                  color: '#475569',
+                                }}
+                              >
+                                {u.rol_nombre || u.rol || 'BARBER'}
+                              </span>
+                              {isSelected && <Check size={15} color="#2563eb" />}
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
               </div>
             )}
 

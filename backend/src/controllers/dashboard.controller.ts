@@ -73,6 +73,41 @@ export class DashboardController {
       }
 
       // =========================================================================
+      // VALIDACIÓN MULTI-TENANT ESTRICTA PARA ROLES DE SUCURSAL (OWNER / BARBER)
+      // =========================================================================
+      if (!tenantId) {
+        if (userRole === 'OWNER' || userRole === 'ADMIN') {
+          res.status(200).json({
+            success: true,
+            rol: userRole,
+            sinBarberia: true,
+            data: {
+              sinBarberia: true,
+              kpis: {
+                citasHoy: 0,
+                citasConfirmadas: 0,
+                serviciosActivos: 0,
+                barberosActivos: 0,
+                ingresosEstimadosHoy: 0,
+                estadoCuentaTenant: 'PENDIENTE_REGISTRO',
+                nombreTenant: 'Sin barbería registrada',
+              },
+              barberosList: [],
+              citasProximas: [],
+              serviciosPopulares: [],
+            },
+          });
+          return;
+        }
+
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
+
+      // =========================================================================
       // 2. CASO BARBER: PANEL INDIVIDUAL PRIVADO DEL PROFESIONAL
       // =========================================================================
       if (userRole === 'BARBER') {
@@ -82,8 +117,8 @@ export class DashboardController {
         let barberoInfo: any = { google_calendar_connected: false, estado: 'ACTIVO' };
         if (barberoId) {
           const uRes = await pool.query(
-            'SELECT nombre_completo, correo, estado, google_calendar_connected FROM usuarios WHERE id = $1',
-            [barberoId]
+            'SELECT nombre_completo, correo, estado, google_calendar_connected FROM usuarios WHERE id = $1 AND tenant_id = $2',
+            [barberoId, tenantId]
           );
           if (uRes.rows[0]) barberoInfo = uRes.rows[0];
         }
@@ -95,8 +130,7 @@ export class DashboardController {
           if (tRes.rows[0]) tenantInfo = tRes.rows[0];
         }
 
-        // Métricas de citas hoy exclusivas del barbero:
-        // Los ingresos estimados se calculan estrictamente sobre citas confirmadas
+        // Métricas de citas hoy exclusivas del barbero y de su tenant:
         const { rows: cHRows } = await pool.query(
           `
             SELECT 
@@ -106,16 +140,17 @@ export class DashboardController {
             FROM citas c
             LEFT JOIN servicios s ON c.servicio_id = s.id
             WHERE c.barbero_id = $1::uuid
+              AND c.tenant_id = $2::uuid
               AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
               AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
           `,
-          [barberoId]
+          [barberoId, tenantId]
         );
         const citasHoy = cHRows[0]?.total_hoy || 0;
         const citasConfirmadas = cHRows[0]?.confirmadas || 0;
         const ingresosEstimadosHoy = parseFloat(cHRows[0]?.ingresos_estimados || '0');
 
-        // Agenda de citas de hoy exclusivas del barbero
+        // Agenda de citas de hoy exclusivas del barbero y de su tenant
         const { rows: citasHoyList } = await pool.query(
           `
             SELECT 
@@ -126,11 +161,12 @@ export class DashboardController {
             FROM citas c
             LEFT JOIN servicios s ON c.servicio_id = s.id
             WHERE c.barbero_id = $1::uuid
+              AND c.tenant_id = $2::uuid
               AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
               AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
             ORDER BY c.hora_inicio ASC
           `,
-          [barberoId]
+          [barberoId, tenantId]
         );
 
         res.status(200).json({

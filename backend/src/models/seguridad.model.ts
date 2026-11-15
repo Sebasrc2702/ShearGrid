@@ -4,9 +4,13 @@ import { hashPassword } from '../utils/hash';
 export interface Usuario {
   id: string;
   nombre: string;
+  nombre_completo?: string;
   email: string;
+  correo?: string;
   id_rol: number;
+  rol?: string;
   rol_nombre?: string;
+  tenant_id?: string | null;
   estado: string;
   google_calendar_connected?: boolean;
   created_at: string;
@@ -136,11 +140,11 @@ export class SeguridadModel {
     else if (rolId === 2) rolCodigo = 'OWNER';
     else if (rolId === 3) rolCodigo = 'BARBER';
 
-    // SUPERADMIN no pertenece a ninguna barbería; cualquier otro rol debe pertenecer a una concreta.
-    // Nunca se asigna una barbería "por defecto": quien llama debe indicarla.
+    // SUPERADMIN no pertenece a ninguna barbería; OWNER/ADMIN puede crearse sin barbería para autoregistrar la suya ("Registrar mi Barbería").
+    // Un BARBER siempre requiere pertenecer a una barbería concreta.
     const tenantId = rolCodigo === 'SUPERADMIN' ? null : (data.tenant_id || null);
-    if (rolCodigo !== 'SUPERADMIN' && !tenantId) {
-      throw new Error('No se puede crear un usuario sin una barbería asignada');
+    if (!['SUPERADMIN', 'OWNER', 'ADMIN'].includes(rolCodigo) && !tenantId) {
+      throw new Error('No se puede crear un barbero sin una barbería asignada');
     }
 
     const query = `

@@ -84,14 +84,18 @@ export class AuthService {
 
     // 4. Validaciones Multi-Tenant para roles no SUPERADMIN
     const esSuperAdmin = user.rol === 'SUPERADMIN';
+    const esOwnerOAdmin = ['OWNER', 'ADMIN'].includes((user.rol || '').toUpperCase());
     if (!esSuperAdmin) {
-      if (!user.tenant_id) {
+      // Un BARBER requiere obligatoriamente tener barbería asignada; un OWNER/ADMIN sin tenant_id puede iniciar sesión para autogestionar ("Registrar mi Barbería")
+      if (!user.tenant_id && !esOwnerOAdmin) {
         throw new AuthError(403, 'El usuario no tiene una barbería asignada');
       }
 
-      const estadoCuenta = (user.tenant_estado_cuenta || '').toUpperCase();
-      if (estadoCuenta === 'SUSPENDIDO' || estadoCuenta === 'PAUSADO') {
-        throw new AuthError(403, 'La barbería se encuentra temporalmente inactiva o suspendida');
+      if (user.tenant_id) {
+        const estadoCuenta = (user.tenant_estado_cuenta || '').toUpperCase();
+        if (estadoCuenta === 'SUSPENDIDO' || estadoCuenta === 'PAUSADO') {
+          throw new AuthError(403, 'La barbería se encuentra temporalmente inactiva o suspendida');
+        }
       }
     }
 

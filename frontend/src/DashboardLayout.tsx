@@ -21,6 +21,7 @@ import {
 import { api } from './services/api';
 import { ModuloSistema, OpcionSistema } from './types';
 import { useAuth } from './context/AuthContext';
+import { RegistrarMiBarberiaModal } from './components/RegistrarMiBarberiaModal';
 
 export interface DashboardLayoutProps {
   children?: React.ReactNode;
@@ -188,8 +189,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
 
   const isSuperadmin = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'SUPERADMIN';
   const isBarber = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'BARBER';
+  const isOwnerOrAdmin = ['OWNER', 'ADMIN'].includes((currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase());
+  const isOwnerWithoutTenant = isOwnerOrAdmin && !currentUser?.tenant_id;
+  const [isRegisterBarberiaModalOpen, setIsRegisterBarberiaModalOpen] = useState(false);
 
-  // Menú dinámico y adaptado por rol
+  // Menú dinámico y adaptado por rol y estado de onboarding del Owner
   const modulosVisibles: ModuloSistema[] = useMemo(() => {
     if (isBarber) {
       return modulos
@@ -212,8 +216,28 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           return m;
         });
     }
+
+    // Si es OWNER/ADMIN y aún NO tiene barbería registrada, mostrar "Registrar mi Barbería" en Configuración.
+    // Una vez que registra su barbería (currentUser.tenant_id existe), desaparece permanentemente y queda fijo "Perfil de Barbería".
+    if (isOwnerWithoutTenant) {
+      return modulos.map((m: ModuloSistema) => {
+        if (m.codigo === 'MOD_NEGOCIO') {
+          return {
+            ...m,
+            opciones: m.opciones.map((o: OpcionSistema) => {
+              if (o.ruta.includes('/perfil')) {
+                return { ...o, nombre: 'Registrar mi Barbería' };
+              }
+              return o;
+            }),
+          };
+        }
+        return m;
+      });
+    }
+
     return modulos;
-  }, [modulos, isBarber]);
+  }, [modulos, isBarber, isOwnerWithoutTenant]);
 
   const allowedRoutes = modulosVisibles.flatMap((m: ModuloSistema) => m.opciones.map((o: OpcionSistema) => o.ruta));
   
@@ -295,6 +319,37 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             <LayoutDashboard size={16} style={{ minWidth: '16px' }} />
             <span style={styles.optionLabel}>Panel General</span>
           </NavLink>
+
+          {/* Opción de Onboarding Único para Owner sin barbería asociada */}
+          {isOwnerWithoutTenant && (
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarOpen(false);
+                setIsRegisterBarberiaModalOpen(true);
+              }}
+              style={{
+                width: '100%',
+                marginTop: '0.6rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem',
+                padding: '0.65rem 0.9rem',
+                borderRadius: '10px',
+                border: '1px solid rgba(59, 130, 246, 0.5)',
+                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                color: '#ffffff',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)',
+                textAlign: 'left',
+              }}
+            >
+              <PlusCircle size={16} style={{ minWidth: '16px' }} />
+              <span style={{ flex: 1 }}>Registrar mi Barbería</span>
+            </button>
+          )}
         </div>
 
         {/* Navegación Jerárquica por Módulos y Sub-opciones */}
@@ -318,13 +373,20 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                     {modulo.opciones.map((opcion) => {
                       const OpIcon = getOpcionIcon(opcion.ruta);
                       const isOptionActive = isRouteActive(opcion.ruta);
+                      const isOnboardingPerfilOption =
+                        isOwnerWithoutTenant && opcion.ruta.includes('/negocio/perfil');
 
                       return (
                         <li key={opcion.id} style={styles.optionItem}>
                           <NavLink
                             to={opcion.ruta}
                             end={true}
-                            onClick={() => setSidebarOpen(false)}
+                            onClick={() => {
+                              setSidebarOpen(false);
+                              if (isOnboardingPerfilOption) {
+                                setIsRegisterBarberiaModalOpen(true);
+                              }
+                            }}
                             style={() => ({
                               ...styles.optionLink,
                               ...(isOptionActive ? styles.optionLinkActive : {}),
@@ -555,6 +617,19 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL: Autoregistro único de barbería para Owner sin tenant */}
+      {isOwnerWithoutTenant && (
+        <RegistrarMiBarberiaModal
+          isOpen={isRegisterBarberiaModalOpen}
+          onClose={() => setIsRegisterBarberiaModalOpen(false)}
+          onSuccess={(createdTenant) => {
+            setWelcomeToast(
+              `¡Tu barbería "${createdTenant.nombre_comercial}" ha sido creada y activada! Ya puedes administrarla desde Perfil de Barbería.`
+            );
+          }}
+        />
       )}
     </div>
   );
