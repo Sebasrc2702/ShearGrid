@@ -98,7 +98,7 @@ export class AdminModel {
   static async updateTenantEstado(id: string, estado_cuenta: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO') {
     const { rows } = await pool.query(`
       UPDATE tenants
-      SET estado_cuenta = $1, updated_at = clock_timestamp()
+      SET estado_cuenta = $1::estado_cuenta_enum, updated_at = clock_timestamp()
       WHERE id = $2
       RETURNING id, nombre_comercial, slug_url, estado_cuenta, updated_at
     `, [estado_cuenta, id]);
@@ -296,7 +296,7 @@ export class AdminModel {
 
       const { rows } = await client.query(
         `INSERT INTO tenants (nombre_comercial, slug_url, direccion, telefono, descripcion, logo_url, banner_url, estado_cuenta)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, 'ACTIVO'))
+         VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::estado_cuenta_enum, 'ACTIVO'::estado_cuenta_enum))
          RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at`,
         [
           nombreLimpio,
@@ -352,7 +352,7 @@ export class AdminModel {
              descripcion = $5,
              logo_url = CASE WHEN $6::boolean THEN $7 ELSE logo_url END,
              banner_url = CASE WHEN $8::boolean THEN $9 ELSE banner_url END,
-             estado_cuenta = COALESCE($10, estado_cuenta),
+             estado_cuenta = COALESCE($10::estado_cuenta_enum, estado_cuenta),
              updated_at = clock_timestamp()
          WHERE id = $11::uuid
          RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at`,

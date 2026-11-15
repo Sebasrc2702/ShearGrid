@@ -71,7 +71,7 @@ export const AdminUsuariosPage: React.FC = () => {
       contrasena: '',
       rol: 'BARBER',
       id_rol: 3,
-      tenant_id: tenants[0]?.id || '',
+      tenant_id: '',
     });
     setIsModalOpen(true);
   };
@@ -111,7 +111,7 @@ export const AdminUsuariosPage: React.FC = () => {
           ...(form.contrasena.trim() ? { contrasena: form.contrasena.trim() } : {}),
           rol: safeRol,
           id_rol: idRolMap[safeRol] || 3,
-          ...(form.tenant_id ? { tenant_id: form.tenant_id } : {}),
+          tenant_id: form.tenant_id ? form.tenant_id : null,
         });
         setSuccessMsg('Datos del usuario actualizados correctamente.');
       } else {
@@ -121,9 +121,9 @@ export const AdminUsuariosPage: React.FC = () => {
           contrasena: form.contrasena,
           rol: safeRol,
           id_rol: idRolMap[safeRol] || 3,
-          ...(form.tenant_id ? { tenant_id: form.tenant_id } : {}),
+          tenant_id: form.tenant_id ? form.tenant_id : null,
         });
-        setSuccessMsg('Usuario registrado con éxito en la barbería.');
+        setSuccessMsg('Usuario registrado con éxito en la plataforma.');
       }
 
       handleCloseModal();
@@ -176,8 +176,8 @@ export const AdminUsuariosPage: React.FC = () => {
                     fontWeight: 600,
                   }}
                 >
-                  <Building2 size={13} color={u.tenant_id ? '#2563eb' : '#d97706'} />
-                  {(u.tenant_id && tenantMap[u.tenant_id]) || 'Pendiente de autoregistro'}
+                  <Building2 size={13} color={u.tenant_id ? '#2563eb' : '#64748b'} />
+                  {(u.tenant_id && tenantMap[u.tenant_id]) || 'Sin barbería (Independiente)'}
                 </span>
               ),
             },
@@ -337,30 +337,33 @@ export const AdminUsuariosPage: React.FC = () => {
             />
           </div>
 
-          {tenants.length > 0 && (
-            <div>
-              <label style={styles.label}>
-                Barbería Asignada (Tenant) {form.rol === 'OWNER' ? '(Opcional para Autoregistro)' : '*'}
-              </label>
-              <select
-                required={form.rol !== 'OWNER'}
-                value={form.tenant_id}
-                onChange={(e) => setForm({ ...form, tenant_id: e.target.value })}
-                style={styles.input}
-              >
-                <option value="">
-                  {form.rol === 'OWNER'
-                    ? '-- Sin barbería asignada (El Owner registrará su propia barbería) --'
-                    : '-- Seleccionar barbería --'}
-                </option>
-                {tenants.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nombre_comercial} (/{t.slug_url})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div>
+            <label style={styles.label}>
+              Barbería Asignada (Opcional &bull; Dejar vacío si es independiente o sin asignar)
+            </label>
+            <SearchableSelect
+              required={false}
+              allowAllOption={true}
+              allOptionLabel="Sin barbería asignada (Independiente / Sin asignar)"
+              value={form.tenant_id}
+              onChange={(val) =>
+                setForm({
+                  ...form,
+                  tenant_id: val && val !== 'todas' ? String(val) : '',
+                })
+              }
+              placeholder="Escribe para buscar barbería o deja sin asignar..."
+              emptyMessage="No se encontraron barberías que coincidan con tu búsqueda"
+              options={tenants.map((t) => ({
+                id: t.id,
+                value: t.id,
+                label: t.nombre_comercial,
+                subLabel: `/${t.slug_url}${t.direccion ? ` • ${t.direccion}` : ''}`,
+                badge: t.estado_cuenta || 'ACTIVO',
+                badgeColor: (t.estado_cuenta || 'ACTIVO') === 'ACTIVO' ? 'green' : 'amber',
+              }))}
+            />
+          </div>
 
           <div style={styles.formRow}>
             <div style={{ flex: 1.2 }}>
@@ -373,10 +376,6 @@ export const AdminUsuariosPage: React.FC = () => {
                   setForm({
                     ...form,
                     rol: nextRol,
-                    tenant_id:
-                      editingUserId === null && nextRol === 'OWNER'
-                        ? ''
-                        : form.tenant_id || (nextRol === 'BARBER' ? tenants[0]?.id || '' : ''),
                   });
                 }}
                 placeholder="Buscar o seleccionar rol..."
