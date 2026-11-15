@@ -23,6 +23,10 @@ export const AdminUsuariosPage: React.FC = () => {
     rol: 'BARBER',
     id_rol: 3,
     tenant_id: '',
+    tipo_comision: 'PORCENTAJE',
+    porcentaje_barbero: 60,
+    porcentaje_negocio: 40,
+    alquiler_silla_fijo: 0,
   });
 
   const fetchData = async () => {
@@ -72,6 +76,10 @@ export const AdminUsuariosPage: React.FC = () => {
       rol: 'BARBER',
       id_rol: 3,
       tenant_id: '',
+      tipo_comision: 'PORCENTAJE',
+      porcentaje_barbero: 60,
+      porcentaje_negocio: 40,
+      alquiler_silla_fijo: 0,
     });
     setIsModalOpen(true);
   };
@@ -86,6 +94,10 @@ export const AdminUsuariosPage: React.FC = () => {
       rol: currentRol,
       id_rol: currentRol === 'OWNER' ? 2 : 3,
       tenant_id: u.tenant_id || '',
+      tipo_comision: u.tipo_comision || 'PORCENTAJE',
+      porcentaje_barbero: u.porcentaje_barbero !== undefined ? Number(u.porcentaje_barbero) : 60,
+      porcentaje_negocio: u.porcentaje_negocio !== undefined ? Number(u.porcentaje_negocio) : 40,
+      alquiler_silla_fijo: u.alquiler_silla_fijo !== undefined ? Number(u.alquiler_silla_fijo) : 0,
     });
     setIsModalOpen(true);
   };
@@ -93,7 +105,18 @@ export const AdminUsuariosPage: React.FC = () => {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingUserId(null);
-    setForm({ nombre: '', email: '', contrasena: '', rol: 'BARBER', id_rol: 3, tenant_id: '' });
+    setForm({
+      nombre: '',
+      email: '',
+      contrasena: '',
+      rol: 'BARBER',
+      id_rol: 3,
+      tenant_id: '',
+      tipo_comision: 'PORCENTAJE',
+      porcentaje_barbero: 60,
+      porcentaje_negocio: 40,
+      alquiler_silla_fijo: 0,
+    });
   };
 
   const handleSaveUser = async (e: React.FormEvent) => {
@@ -112,6 +135,10 @@ export const AdminUsuariosPage: React.FC = () => {
           rol: safeRol,
           id_rol: idRolMap[safeRol] || 3,
           tenant_id: form.tenant_id ? form.tenant_id : null,
+          tipo_comision: form.tipo_comision,
+          porcentaje_barbero: form.porcentaje_barbero,
+          porcentaje_negocio: form.porcentaje_negocio,
+          alquiler_silla_fijo: form.alquiler_silla_fijo,
         });
         setSuccessMsg('Datos del usuario actualizados correctamente.');
       } else {
@@ -122,6 +149,10 @@ export const AdminUsuariosPage: React.FC = () => {
           rol: safeRol,
           id_rol: idRolMap[safeRol] || 3,
           tenant_id: form.tenant_id ? form.tenant_id : null,
+          tipo_comision: form.tipo_comision,
+          porcentaje_barbero: form.porcentaje_barbero,
+          porcentaje_negocio: form.porcentaje_negocio,
+          alquiler_silla_fijo: form.alquiler_silla_fijo,
         });
         setSuccessMsg('Usuario registrado con éxito en la plataforma.');
       }
@@ -187,6 +218,24 @@ export const AdminUsuariosPage: React.FC = () => {
         key: 'rol',
         header: 'Rol de Sistema',
         render: (u) => <span style={styles.roleBadge}>{u.rol || u.rol_nombre}</span>,
+      },
+      {
+        key: 'comision',
+        header: 'Esquema de Comisión',
+        render: (u) => {
+          if (u.tipo_comision === 'ALQUILER_FIJO') {
+            return (
+              <span style={{ fontSize: '0.82rem', color: '#1e40af', fontWeight: 600 }}>
+                Alquiler: ${(Number(u.alquiler_silla_fijo) || 0).toLocaleString('es-CO')}
+              </span>
+            );
+          }
+          return (
+            <span style={{ fontSize: '0.82rem', color: '#15803d', fontWeight: 600 }}>
+              {u.porcentaje_barbero ?? 60}% Barbero / {u.porcentaje_negocio ?? 40}% Local
+            </span>
+          );
+        },
       },
       {
         key: 'estado',
@@ -402,6 +451,142 @@ export const AdminUsuariosPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Configuración de Compensación y Comisión */}
+          <div style={styles.compensacionBox}>
+            <div style={styles.compensacionHeader}>
+              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>
+                Esquema de Compensación (Caja y Liquidación)
+              </span>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                Define la repartición de ingresos por servicio
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, tipo_comision: 'PORCENTAJE' })}
+                style={{
+                  ...styles.esquemaTabBtn,
+                  backgroundColor: form.tipo_comision === 'PORCENTAJE' ? '#eff6ff' : '#f8fafc',
+                  borderColor: form.tipo_comision === 'PORCENTAJE' ? '#2563eb' : '#cbd5e1',
+                  color: form.tipo_comision === 'PORCENTAJE' ? '#1d4ed8' : '#475569',
+                  fontWeight: form.tipo_comision === 'PORCENTAJE' ? 700 : 500,
+                }}
+              >
+                Porcentaje de Comisión (%)
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, tipo_comision: 'ALQUILER_FIJO' })}
+                style={{
+                  ...styles.esquemaTabBtn,
+                  backgroundColor: form.tipo_comision === 'ALQUILER_FIJO' ? '#eff6ff' : '#f8fafc',
+                  borderColor: form.tipo_comision === 'ALQUILER_FIJO' ? '#2563eb' : '#cbd5e1',
+                  color: form.tipo_comision === 'ALQUILER_FIJO' ? '#1d4ed8' : '#475569',
+                  fontWeight: form.tipo_comision === 'ALQUILER_FIJO' ? 700 : 500,
+                }}
+              >
+                Alquiler de Silla Fijo (COP)
+              </button>
+            </div>
+
+            {form.tipo_comision === 'PORCENTAJE' ? (
+              <div style={{ marginTop: '0.75rem' }}>
+                {/* Presets rápidos */}
+                <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Preajustes:</span>
+                  {[
+                    { b: 60, n: 40 },
+                    { b: 50, n: 50 },
+                    { b: 70, n: 30 },
+                    { b: 80, n: 20 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.b}
+                      type="button"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          porcentaje_barbero: preset.b,
+                          porcentaje_negocio: preset.n,
+                        })
+                      }
+                      style={{
+                        ...styles.presetPill,
+                        backgroundColor:
+                          form.porcentaje_barbero === preset.b ? '#2563eb' : '#f1f5f9',
+                        color: form.porcentaje_barbero === preset.b ? '#ffffff' : '#334155',
+                      }}
+                    >
+                      {preset.b}/{preset.n}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={styles.formRow}>
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.label}>% Para el Barbero</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={form.porcentaje_barbero}
+                      onChange={(e) => {
+                        const val = Math.min(100, Math.max(0, Number(e.target.value)));
+                        setForm({
+                          ...form,
+                          porcentaje_barbero: val,
+                          porcentaje_negocio: 100 - val,
+                        });
+                      }}
+                      style={styles.input}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label style={styles.label}>% Para la Barbería / Local</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={form.porcentaje_negocio}
+                      onChange={(e) => {
+                        const val = Math.min(100, Math.max(0, Number(e.target.value)));
+                        setForm({
+                          ...form,
+                          porcentaje_negocio: val,
+                          porcentaje_barbero: 100 - val,
+                        });
+                      }}
+                      style={styles.input}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginTop: '0.75rem' }}>
+                <label style={styles.label}>Canon de Alquiler de Silla (COP)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="10000"
+                  placeholder="Ej: 500000"
+                  value={form.alquiler_silla_fijo}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      alquiler_silla_fijo: Math.max(0, Number(e.target.value)),
+                    })
+                  }
+                  style={styles.input}
+                />
+                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                  En este esquema, el barbero retiene el 100% de los servicios y asume un canon periódico fijo.
+                </span>
+              </div>
+            )}
+          </div>
+
           <div style={styles.modalFooter}>
             <button type="button" onClick={handleCloseModal} style={styles.cancelBtn}>
               Cancelar
@@ -588,5 +773,35 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 600,
     color: '#475569',
     cursor: 'pointer',
+  },
+  compensacionBox: {
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: '10px',
+    padding: '0.85rem',
+    marginTop: '0.25rem',
+  },
+  compensacionHeader: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.15rem',
+    marginBottom: '0.35rem',
+  },
+  esquemaTabBtn: {
+    flex: 1,
+    padding: '0.45rem 0.65rem',
+    borderRadius: '6px',
+    border: '1px solid',
+    cursor: 'pointer',
+    fontSize: '0.78rem',
+    transition: 'all 0.15s ease',
+  },
+  presetPill: {
+    padding: '0.2rem 0.5rem',
+    borderRadius: '4px',
+    border: 'none',
+    cursor: 'pointer',
+    fontSize: '0.72rem',
+    fontWeight: 600,
   },
 };

@@ -16,7 +16,8 @@ import {
   X, 
   ChevronRight, 
   CheckCircle2, 
-  LogOut
+  LogOut,
+  DollarSign
 } from 'lucide-react';
 import { api } from './services/api';
 import { ModuloSistema, OpcionSistema } from './types';
@@ -62,10 +63,19 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
     ]
   },
   {
+    id: 5,
+    nombre: 'Finanzas & Caja',
+    codigo: 'MOD_FINANZAS',
+    orden: 4,
+    opciones: [
+      { id: 12, id_modulo: 5, nombre: 'Caja y Liquidación', ruta: '/caja' },
+    ]
+  },
+  {
     id: 2,
     nombre: 'Configuración',
     codigo: 'MOD_NEGOCIO',
-    orden: 4,
+    orden: 5,
     opciones: [
       { id: 8, id_modulo: 2, nombre: 'Perfil de Barbería', ruta: '/negocio/perfil' },
       { id: 9, id_modulo: 2, nombre: 'Horarios y Turnos', ruta: '/negocio/horarios' },
@@ -154,6 +164,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         return Scissors;
       case 'MOD_AGENDA':
         return Calendar;
+      case 'MOD_FINANZAS':
+        return DollarSign;
       case 'MOD_NEGOCIO':
         return Settings;
       default:
@@ -168,6 +180,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     if (ruta.includes('nuevo') || ruta.includes('nueva')) return PlusCircle;
     if (ruta.includes('servicios')) return Scissors;
     if (ruta.includes('agenda')) return Calendar;
+    if (ruta.includes('caja')) return DollarSign;
     if (ruta.includes('bloqueo')) return PauseCircle;
     if (ruta.includes('horarios')) return Clock;
     if (ruta.includes('perfil') || ruta.includes('negocio')) return Building2;
@@ -184,6 +197,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       !current.includes('/categorias')
     )
       return true;
+    if (opcionRuta === '/caja' && current.startsWith('/caja')) return true;
     return false;
   };
 
@@ -246,6 +260,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     location.pathname === '/dashboard' ||
     location.pathname === '/' ||
     location.pathname === '/mi-horario' ||
+    location.pathname === '/caja' ||
+    location.pathname.startsWith('/caja') ||
     allowedRoutes.some((r: string) => isRouteActive(r));
 
   const activeOption = modulosVisibles

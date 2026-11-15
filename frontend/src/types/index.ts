@@ -30,6 +30,10 @@ export interface Usuario {
   foto_url?: string | null;
   tenant_id?: string | null;
   google_calendar_connected?: boolean;
+  tipo_comision?: 'PORCENTAJE' | 'ALQUILER_FIJO' | string;
+  porcentaje_barbero?: number;
+  porcentaje_negocio?: number;
+  alquiler_silla_fijo?: number;
   estado: string;
   created_at?: string;
   token?: string;
@@ -67,6 +71,8 @@ export interface HorarioBarbero {
   dia_semana: number;
   hora_inicio: string;
   hora_fin: string;
+  pausa_inicio?: string | null;
+  pausa_fin?: string | null;
   barbero_nombre?: string;
 }
 
@@ -178,3 +184,56 @@ export interface OpcionDetalle {
   ruta: string;
   activo: boolean;
 }
+
+export interface TransaccionCaja {
+  id: string;
+  tenant_id: string;
+  cita_id?: string | null;
+  barbero_id: string;
+  barbero_nombre?: string;
+  servicio_id?: string | null;
+  servicio_nombre?: string;
+  cliente_nombre: string;
+  monto_total: number;
+  metodo_pago: 'EFECTIVO' | 'NEQUI' | 'DAVIPLATA' | 'BRE_B' | 'DATAFONO' | string;
+  esquema_comision: string;
+  porcentaje_barbero: number;
+  monto_barbero: number;
+  monto_negocio: number;
+  estado: string;
+  notas?: string | null;
+  fecha: string;
+  created_at: string;
+}
+
+export interface ResumenMetodoPago {
+  metodo: string;
+  label: string;
+  total: number;
+  cantidad: number;
+}
+
+export interface LiquidacionBarbero {
+  barbero_id: string;
+  barbero_nombre: string;
+  tipo_comision: string;
+  porcentaje_barbero: number;
+  porcentaje_negocio: number;
+  alquiler_silla_fijo: number;
+  total_servicios: number;
+  total_facturado: number;
+  total_a_pagar_barbero: number;
+  ganancia_neta_negocio: number;
+}
+
+export interface ResumenCajaDiario {
+  fecha: string;
+  total_general: number;
+  total_efectivo: number;
+  total_digital: number;
+  total_datafono: number;
+  cantidad_transacciones: number;
+  desglose_metodos: ResumenMetodoPago[];
+  liquidaciones_barberos: LiquidacionBarbero[];
+}
+

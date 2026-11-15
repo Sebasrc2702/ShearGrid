@@ -10,7 +10,9 @@ import {
   CategoriaServicio,
   Cita,
   HorarioBarbero,
-  DashboardResumen
+  DashboardResumen,
+  TransaccionCaja,
+  ResumenCajaDiario
 } from '../types';
 
 const API_BASE_URL: string = (() => {
@@ -465,7 +467,9 @@ export const api = {
     return { data: json.data, banner_url: json.banner_url, message: json.message };
   },
 
-  async saveHorario(horario: Partial<HorarioBarbero>): Promise<{ data: HorarioBarbero; message: string }> {
+  async saveHorario(
+    horario: Partial<HorarioBarbero> & { dias_semana?: number[] }
+  ): Promise<{ data: HorarioBarbero | HorarioBarbero[]; message: string }> {
     const res = await fetchWithAuth(`${API_BASE_URL}/negocio/horarios`, {
       method: 'POST',
       body: JSON.stringify(horario),
@@ -814,6 +818,10 @@ export const api = {
         id_rol: usuario.id_rol,
         tenant_id: usuario.tenant_id,
         estado: usuario.estado ? usuario.estado.toUpperCase() : undefined,
+        tipo_comision: usuario.tipo_comision,
+        porcentaje_barbero: usuario.porcentaje_barbero,
+        porcentaje_negocio: usuario.porcentaje_negocio,
+        alquiler_silla_fijo: usuario.alquiler_silla_fijo,
       }),
     });
     const json = await res.json();
@@ -874,7 +882,11 @@ export const api = {
         contrasena: contrasena,
         id_rol: usuario.id_rol,
         tenant_id: usuario.tenant_id,
-        rol: usuario.rol || 'BARBER'
+        rol: usuario.rol || 'BARBER',
+        tipo_comision: usuario.tipo_comision,
+        porcentaje_barbero: usuario.porcentaje_barbero,
+        porcentaje_negocio: usuario.porcentaje_negocio,
+        alquiler_silla_fijo: usuario.alquiler_silla_fijo,
       }),
     });
     const json = await res.json();
@@ -884,7 +896,18 @@ export const api = {
     return { data: json.data, message: json.message };
   },
 
-  async createBloqueoManual(barberoId: string, data: { fecha: string; hora_inicio: string; hora_fin: string; notas?: string }): Promise<any> {
+  async createBloqueoManual(
+    barberoId: string,
+    data: {
+      tipo?: 'PUNTUAL' | 'RECURRENTE';
+      fecha?: string;
+      dias_semana?: number[];
+      semanas?: number;
+      hora_inicio: string;
+      hora_fin: string;
+      notas?: string;
+    }
+  ): Promise<any> {
     const res = await fetchWithAuth(`${API_BASE_URL}/barberos/${barberoId}/bloqueo`, {
       method: 'POST',
       body: JSON.stringify(data),
@@ -981,5 +1004,68 @@ export const api = {
       throw new Error(json.message || 'Error al validar el enlace de confirmación');
     }
     return json;
+  },
+
+  async getCajaTransacciones(filtros?: {
+    fecha?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    barberoId?: string;
+    metodoPago?: string;
+    limit?: number;
+  }): Promise<TransaccionCaja[]> {
+    const params = new URLSearchParams();
+    if (filtros?.fecha) params.append('fecha', filtros.fecha);
+    if (filtros?.fechaInicio) params.append('fechaInicio', filtros.fechaInicio);
+    if (filtros?.fechaFin) params.append('fechaFin', filtros.fechaFin);
+    if (filtros?.barberoId) params.append('barberoId', filtros.barberoId);
+    if (filtros?.metodoPago) params.append('metodoPago', filtros.metodoPago);
+    if (filtros?.limit) params.append('limit', String(filtros.limit));
+
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${API_BASE_URL}/caja/transacciones${qs}`, {
+      headers: getAuthHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al obtener transacciones de caja');
+    }
+    return json.data || [];
+  },
+
+  async createCajaTransaccion(data: {
+    cita_id?: string | null;
+    barbero_id: string;
+    servicio_id?: string | null;
+    cliente_nombre: string;
+    monto_total: number;
+    metodo_pago: string;
+    notas?: string | null;
+    monto_barbero?: number;
+    monto_negocio?: number;
+    fecha?: string;
+  }): Promise<TransaccionCaja> {
+    const res = await fetch(`${API_BASE_URL}/caja/transacciones`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al registrar cobro en caja');
+    }
+    return json.data;
+  },
+
+  async getCajaResumenDiario(fecha?: string): Promise<ResumenCajaDiario> {
+    const qs = fecha ? `?fecha=${fecha}` : '';
+    const res = await fetch(`${API_BASE_URL}/caja/resumen${qs}`, {
+      headers: getAuthHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al obtener resumen de caja');
+    }
+    return json.data;
   }
 };

@@ -18,6 +18,7 @@ import dashboardRoutes from './routes/dashboard.routes';
 import seguridadRoutes from './routes/seguridad.routes';
 import publicRoutes from './routes/public.routes';
 import barberoRoutes from './routes/barbero.routes';
+import cajaRoutes from './routes/caja.routes';
 
 const app: Application = express();
 
@@ -82,6 +83,8 @@ app.use('/api/v1/public', publicRoutes);
 app.use('/api/v1/barberos', barberoRoutes);
 app.use('/api/barberos', barberoRoutes);
 app.use('/barberos', barberoRoutes);
+app.use('/api/v1/caja', cajaRoutes);
+app.use('/api/caja', cajaRoutes);
 
 // Manejo de errores de CORS o payload malformado
 app.use((err: any, _req: Request, res: Response, next: NextFunction) => {

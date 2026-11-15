@@ -3,6 +3,7 @@ import { pool } from '../config/db';
 import {
   AgendaError,
   MENSAJE_SOLAPE,
+  ahoraEnBogota,
   calcularDisponibilidad,
   conAgendaBloqueada,
   conSegundos,
@@ -158,18 +159,131 @@ export class BarberoController {
   }
 
   /**
-   * Registra un bloqueo manual en la agenda (ej. cita médica, imprevistos, descansos excepcionales)
+   * Registra un bloqueo manual en la agenda (ej. cita médica, imprevistos, descansos excepcionales, o almuerzo recurrente)
    * POST /api/v1/barberos/:id/bloqueo
    */
   static async createBloqueoManual(req: Request, res: Response): Promise<void> {
     try {
       const { id: barberoId } = req.params;
-      const { fecha, hora_inicio, hora_fin, notas } = req.body;
+      const { tipo, fecha, dias_semana, semanas, hora_inicio, hora_fin, notas } = req.body;
 
+      const esRecurrente =
+        String(tipo || '').toUpperCase() === 'RECURRENTE' ||
+        (Array.isArray(dias_semana) && dias_semana.length > 0);
+
+      // =========================================================================
+      // 1. CASO RECURRENTE: BLOQUEO MASIVO POR DÍAS DE LA SEMANA (EJ. ALMUERZO)
+      // =========================================================================
+      if (esRecurrente) {
+        if (!barberoId || !hora_inicio || !hora_fin) {
+          res.status(400).json({
+            success: false,
+            message: 'Debe especificar barbero (:id), hora_inicio y hora_fin para la pausa recurrente.',
+          });
+          return;
+        }
+
+        if (!esHoraValida(hora_inicio) || !esHoraValida(hora_fin)) {
+          res.status(400).json({
+            success: false,
+            message: 'La hora de inicio u hora de fin no tienen un formato válido (HH:MM).',
+          });
+          return;
+        }
+
+        if (toMinutes(hora_inicio) >= toMinutes(hora_fin)) {
+          res.status(400).json({
+            success: false,
+            message: 'La hora de inicio debe ser anterior a la hora de fin.',
+          });
+          return;
+        }
+
+        const diasArray: number[] = Array.isArray(dias_semana)
+          ? dias_semana.map(Number).filter((d) => d >= 1 && d <= 7)
+          : [1, 2, 3, 4, 5];
+
+        if (diasArray.length === 0) {
+          res.status(400).json({
+            success: false,
+            message: 'Debe seleccionar al menos un día de la semana (Lunes a Domingo) para la pausa recurrente.',
+          });
+          return;
+        }
+
+        const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
+        const esBarbero = req.user?.rol?.toUpperCase() === 'BARBER';
+
+        if (esBarbero && String(barberoId) !== String(req.user?.sub)) {
+          res.status(403).json({
+            success: false,
+            message: 'Solo puedes registrar pausas o bloqueos en tu propia agenda.',
+          });
+          return;
+        }
+
+        const { rows: barberoRows } = await pool.query(
+          "SELECT tenant_id FROM usuarios WHERE id = $1 AND UPPER(estado) = 'ACTIVO'",
+          [barberoId]
+        );
+
+        if (barberoRows.length === 0) {
+          res.status(404).json({ success: false, message: 'Barbero no encontrado o inactivo.' });
+          return;
+        }
+
+        const barberoTenantId = barberoRows[0].tenant_id;
+        const jwtTenantId = req.user?.tenantId;
+
+        if (!esSuperAdmin && (!jwtTenantId || String(barberoTenantId) !== String(jwtTenantId))) {
+          res.status(403).json({
+            success: false,
+            message: 'Aislamiento Multi-Tenant: no tiene autorización para registrar bloqueos sobre este barbero.',
+          });
+          return;
+        }
+
+        const tenantId = esSuperAdmin ? barberoTenantId : jwtTenantId;
+        const horaIniFormatted = conSegundos(hora_inicio);
+        const horaFinFormatted = conSegundos(hora_fin);
+        const motivo = notas && String(notas).trim() ? String(notas).trim() : 'Almuerzo / Pausa Recurrente';
+
+        // 1. Actualizar pausa recurrente fija en horarios_barbero para los días seleccionados
+        const diasNormalizados = Array.from(
+          new Set(diasArray.flatMap((d) => (d === 7 ? [7, 0] : [d])))
+        );
+        await pool.query(
+          `UPDATE horarios_barbero
+           SET pausa_inicio = $1, pausa_fin = $2
+           WHERE usuario_id = $3
+             AND dia_semana = ANY($4::int[])
+             AND ($5::uuid IS NULL OR tenant_id = $5::uuid)`,
+          [hora_inicio, hora_fin, barberoId, diasNormalizados, tenantId]
+        );
+
+        // Ya NO se generan masivamente registros en citas ni en pausas_bloqueos_horario.
+        // La disponibilidad se calcula en tiempo real restando la pausa fija de horarios_barbero.
+        res.status(201).json({
+          success: true,
+          message: `Franja de descanso/almuerzo recurrente guardada como regla de horario para ${diasNormalizados.length} día(s). No satura la base de datos con filas de citas.`,
+          data: {
+            barbero_id: barberoId,
+            dias_semana: diasNormalizados,
+            pausa_inicio: hora_inicio,
+            pausa_fin: hora_fin,
+            notas: motivo,
+          },
+        });
+        return;
+      }
+
+      // =========================================================================
+      // 2. CASO PUNTUAL: BLOQUEO ESPECÍFICO PARA UNA SOLA FECHA
+      // =========================================================================
       if (!barberoId || !fecha || !hora_inicio || !hora_fin) {
         res.status(400).json({
           success: false,
-          message: 'Debe especificar barbero (:id), fecha, hora_inicio y hora_fin para el bloqueo'
+          message: 'Debe especificar barbero (:id), fecha, hora_inicio y hora_fin para el bloqueo',
         });
         return;
       }

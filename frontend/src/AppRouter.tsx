@@ -17,7 +17,8 @@ import {
   AuthPage,
   PublicBookingPage,
   BookingFlowPage,
-  PublicConfirmPage
+  PublicConfirmPage,
+  CajaPage
 } from './pages';
 import { useAuth } from './context/AuthContext';
 
@@ -73,6 +74,11 @@ export const AppRouter: React.FC = () => {
           <Route path="agenda" element={<AgendaPage />} />
           <Route path="agenda/nueva" element={<CitaFormPage />} />
           <Route path="dashboard/agenda" element={<Navigate to="/agenda" replace />} />
+          
+          {/* Módulo Finanzas: Caja y Liquidación Diaria */}
+          <Route path="caja" element={<CajaPage />} />
+          <Route path="finanzas" element={<Navigate to="/caja" replace />} />
+          <Route path="dashboard/caja" element={<Navigate to="/caja" replace />} />
           
           {/* Módulo 4: Configuración de Barbería y Disponibilidad Personal */}
           <Route path="mi-horario" element={<HorariosPage />} />

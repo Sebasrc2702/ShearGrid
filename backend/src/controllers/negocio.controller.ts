@@ -420,21 +420,29 @@ export class NegocioController {
         targetUsuarioId = String(req.user?.sub);
       }
 
-      const { dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin } = req.body;
-      if (!targetUsuarioId || dia_semana === undefined || !hora_inicio || !hora_fin) {
+      const { dia_semana, dias_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin } = req.body;
+      const diasArray: number[] =
+        Array.isArray(dias_semana) && dias_semana.length > 0
+          ? dias_semana.map(Number)
+          : dia_semana !== undefined
+          ? [Number(dia_semana)]
+          : [];
+
+      if (!targetUsuarioId || diasArray.length === 0 || !hora_inicio || !hora_fin) {
         res.status(400).json({
           success: false,
-          message: 'Todos los campos de horario son requeridos',
+          message: 'Debe especificar el profesional, al menos un día y las horas de inicio y fin.',
         });
         return;
       }
 
-      // dia_semana: 1 = lunes … 6 = sábado; el domingo se guarda como 7 (o 0 en datos antiguos)
-      const dia = Number(dia_semana);
-      if (!Number.isInteger(dia) || dia < 0 || dia > 7) {
-        res.status(400).json({ success: false, message: 'El día de la semana no es válido.' });
-        return;
+      for (const dia of diasArray) {
+        if (!Number.isInteger(dia) || dia < 0 || dia > 7) {
+          res.status(400).json({ success: false, message: `El día ${dia} de la semana no es válido.` });
+          return;
+        }
       }
+
       if (!esHoraValida(hora_inicio) || !esHoraValida(hora_fin) || toMinutes(hora_inicio) >= toMinutes(hora_fin)) {
         res.status(400).json({
           success: false,
@@ -452,22 +460,28 @@ export class NegocioController {
         if (!pausaValida) {
           res.status(400).json({
             success: false,
-            message: 'La pausa debe tener inicio y fin, y estar dentro de la jornada.',
+            message: 'La franja de descanso o almuerzo debe tener inicio y fin, y situarse dentro de la jornada laboral.',
           });
           return;
         }
       }
 
-      const horario = await NegocioModel.saveHorario(tenantId, {
-        usuario_id: targetUsuarioId,
-        dia_semana: dia,
-        hora_inicio,
-        hora_fin,
-        pausa_inicio: pausa_inicio || null,
-        pausa_fin: pausa_fin || null,
-      });
+      const resultados = [];
+      for (const dia of diasArray) {
+        const horario = await NegocioModel.saveHorario(tenantId, {
+          usuario_id: targetUsuarioId,
+          dia_semana: dia,
+          hora_inicio,
+          hora_fin,
+          pausa_inicio: pausa_inicio || null,
+          pausa_fin: pausa_fin || null,
+        });
+        if (horario) {
+          resultados.push(horario);
+        }
+      }
 
-      if (!horario) {
+      if (resultados.length === 0) {
         res.status(404).json({
           success: false,
           message: 'El profesional indicado no pertenece a tu barbería.',
@@ -477,8 +491,8 @@ export class NegocioController {
 
       res.status(201).json({
         success: true,
-        message: 'Horario guardado correctamente',
-        data: horario,
+        message: `Jornada guardada correctamente para ${resultados.length} día(s).`,
+        data: resultados.length === 1 ? resultados[0] : resultados,
       });
     } catch (error) {
       console.error('❌ [NegocioController.saveHorario] Error:', error);

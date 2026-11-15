@@ -13,6 +13,10 @@ export interface Usuario {
   tenant_id?: string | null;
   estado: string;
   google_calendar_connected?: boolean;
+  tipo_comision?: string;
+  porcentaje_barbero?: number;
+  porcentaje_negocio?: number;
+  alquiler_silla_fijo?: number;
   created_at: string;
 }
 
@@ -59,6 +63,10 @@ export class SeguridadModel {
         u.tenant_id,
         LOWER(u.estado) AS estado,
         COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,
+        COALESCE(u.tipo_comision, 'PORCENTAJE') AS tipo_comision,
+        COALESCE(u.porcentaje_barbero, 60.00)::float AS porcentaje_barbero,
+        COALESCE(u.porcentaje_negocio, 40.00)::float AS porcentaje_negocio,
+        COALESCE(u.alquiler_silla_fijo, 0)::float AS alquiler_silla_fijo,
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
@@ -87,6 +95,10 @@ export class SeguridadModel {
         COALESCE(r.nombre, u.rol) AS rol_nombre,
         LOWER(u.estado) AS estado,
         COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,
+        COALESCE(u.tipo_comision, 'PORCENTAJE') AS tipo_comision,
+        COALESCE(u.porcentaje_barbero, 60.00)::float AS porcentaje_barbero,
+        COALESCE(u.porcentaje_negocio, 40.00)::float AS porcentaje_negocio,
+        COALESCE(u.alquiler_silla_fijo, 0)::float AS alquiler_silla_fijo,
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
@@ -129,6 +141,10 @@ export class SeguridadModel {
     rol?: string;
     tenant_id?: string | null;
     estado?: string;
+    tipo_comision?: string;
+    porcentaje_barbero?: number;
+    porcentaje_negocio?: number;
+    alquiler_silla_fijo?: number;
   }): Promise<Usuario> {
     // Se guarda sin espacios al inicio o al final, igual que la compara el inicio de sesión
     const hashedPassword = hashPassword(data.password.trim());
@@ -142,6 +158,10 @@ export class SeguridadModel {
 
     // SUPERADMIN no pertenece a ninguna barbería; OWNER/ADMIN y BARBER pueden crearse con o sin barbería asignada (barbero independiente o autoregistro).
     const tenantId = rolCodigo === 'SUPERADMIN' ? null : (data.tenant_id || null);
+    const tipoComision = data.tipo_comision || 'PORCENTAJE';
+    const porcentajeBarbero = data.porcentaje_barbero !== undefined ? Number(data.porcentaje_barbero) : 60.0;
+    const porcentajeNegocio = data.porcentaje_negocio !== undefined ? Number(data.porcentaje_negocio) : (100 - porcentajeBarbero);
+    const alquilerSillaFijo = data.alquiler_silla_fijo !== undefined ? Number(data.alquiler_silla_fijo) : 0.0;
 
     const query = `
       INSERT INTO usuarios (
@@ -151,9 +171,13 @@ export class SeguridadModel {
         id_rol,
         rol,
         estado,
-        tenant_id
+        tenant_id,
+        tipo_comision,
+        porcentaje_barbero,
+        porcentaje_negocio,
+        alquiler_silla_fijo
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       RETURNING id::text AS id;
     `;
     const values = [
@@ -163,7 +187,11 @@ export class SeguridadModel {
       rolId,
       rolCodigo,
       estado,
-      tenantId
+      tenantId,
+      tipoComision,
+      porcentajeBarbero,
+      porcentajeNegocio,
+      alquilerSillaFijo,
     ];
     const result = await pool.query(query, values);
     const createdId = result.rows[0].id;
@@ -183,6 +211,10 @@ export class SeguridadModel {
       id_rol?: number;
       estado?: string;
       new_tenant_id?: string | null;
+      tipo_comision?: string;
+      porcentaje_barbero?: number;
+      porcentaje_negocio?: number;
+      alquiler_silla_fijo?: number;
     },
     tenantId?: string | null
   ): Promise<Usuario | null> {
@@ -212,6 +244,10 @@ export class SeguridadModel {
       tenantId || null,
       data.new_tenant_id !== undefined ? data.new_tenant_id || null : null,
       data.new_tenant_id !== undefined,
+      data.tipo_comision !== undefined ? data.tipo_comision : null,
+      data.porcentaje_barbero !== undefined ? Number(data.porcentaje_barbero) : null,
+      data.porcentaje_negocio !== undefined ? Number(data.porcentaje_negocio) : null,
+      data.alquiler_silla_fijo !== undefined ? Number(data.alquiler_silla_fijo) : null,
     ];
 
     const query = `
@@ -223,6 +259,10 @@ export class SeguridadModel {
           rol = COALESCE($5, rol),
           estado = COALESCE($6, estado),
           tenant_id = CASE WHEN $10::boolean THEN $9::uuid ELSE tenant_id END,
+          tipo_comision = COALESCE($11, tipo_comision),
+          porcentaje_barbero = COALESCE($12, porcentaje_barbero),
+          porcentaje_negocio = COALESCE($13, porcentaje_negocio),
+          alquiler_silla_fijo = COALESCE($14, alquiler_silla_fijo),
           updated_at = clock_timestamp()
       WHERE id::text = $7::text
         AND (
