@@ -1076,14 +1076,6 @@ export const HorariosPage: React.FC = () => {
                     </button>
                   ))}
                 </div>
-
-                <div style={styles.infoBanner}>
-                  <Info size={16} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
-                  <span style={{ fontSize: '0.78rem', color: '#0369a1', lineHeight: '1.35' }}>
-                    <strong>Regla de horario limpia:</strong> El motor de reservas restará este tiempo de tu
-                    disponibilidad automáticamente. No satura la base de datos con filas de citas repetitivas.
-                  </span>
-                </div>
               </>
             )}
           </div>
@@ -1188,7 +1180,7 @@ export const HorariosPage: React.FC = () => {
           <div style={styles.infoBanner}>
             <Info size={16} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
             <span style={{ fontSize: '0.78rem', color: '#0369a1', lineHeight: '1.35' }}>
-              <strong>Nota:</strong> Para el almuerzo o descansos fijos semanales, utiliza <em>"Configurar Mi Horario de Jornada"</em> para que se aplique como regla fija y no sature tu tabla de excepciones.
+              <strong>Nota:</strong> Para el horario de almuerzo o descansos fijos de cada semana, configúralos en <em>"Asignar Jornada Semanal"</em>.
             </span>
           </div>
 
