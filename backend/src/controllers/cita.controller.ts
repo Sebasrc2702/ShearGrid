@@ -44,8 +44,14 @@ function esRolBarbero(req: Request): boolean {
   return (req.user?.rol || '').toUpperCase() === 'BARBER';
 }
 
+function esSuperAdminReq(req: Request): boolean {
+  return (req.user?.rol || '').toUpperCase() === 'SUPERADMIN';
+}
+
 function tenantDeConsulta(req: Request): string | null {
-  return (req.user?.rol || '').toUpperCase() === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId || null);
+  return esSuperAdminReq(req)
+    ? req.tenantId || (req.query?.tenant_id as string) || null
+    : req.tenantId || req.user?.tenantId || null;
 }
 
 function responderErrorDeAgenda(res: Response, error: unknown, contexto: string, mensaje500: string): void {
@@ -65,6 +71,14 @@ export class CitaController {
   static async getAll(req: Request, res: Response): Promise<void> {
     try {
       const tenantId = tenantDeConsulta(req);
+      if (!esSuperAdminReq(req) && !tenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
+
       const { fecha, barbero_id, estado } = req.query as { fecha?: string; barbero_id?: string; estado?: string };
 
       // Si el rol es BARBER, aislar estrictamente por su propio ID
@@ -261,6 +275,14 @@ export class CitaController {
       const estado = String(req.body?.estado || '').toUpperCase();
       const tenantId = tenantDeConsulta(req);
 
+      if (!esSuperAdminReq(req) && !tenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
+
       if (!ESTADOS_CITA.includes(estado)) {
         res.status(400).json({ success: false, message: `Debe proporcionar un estado válido: ${ESTADOS_CITA.join(', ')}.` });
         return;
@@ -355,6 +377,14 @@ export class CitaController {
     try {
       const id = req.params.id;
       const tenantId = tenantDeConsulta(req);
+
+      if (!esSuperAdminReq(req) && !tenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
 
       if (esRolBarbero(req)) {
         const existente = await CitaModel.findById(id, tenantId);

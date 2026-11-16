@@ -141,10 +141,10 @@ export function tenantContext(req: Request, res: Response, next: NextFunction): 
   if (!esSuperAdmin) {
     const jwtTenantId = req.user.tenantId;
     if (!jwtTenantId) {
-      res.status(403).json({
-        success: false,
-        message: 'El usuario autenticado no posee un tenant asignado en su token de sesión',
-      });
+      // Permitir a usuarios sin barbería asignada (OWNER en onboarding o BARBER independiente) operar con tenantId = null
+      req.tenantId = null;
+      delete req.headers['x-tenant-id'];
+      next();
       return;
     }
 

@@ -10,7 +10,9 @@ import {
   CategoriaServicio,
   Cita,
   HorarioBarbero,
-  DashboardResumen
+  DashboardResumen,
+  TransaccionCaja,
+  ResumenCajaDiario
 } from '../types';
 
 const API_BASE_URL: string = (() => {
@@ -351,13 +353,76 @@ export const api = {
   // GESTIÓN DE BARBERÍA Y NEGOCIO
   // ==========================================
 
-  async getNegocio(): Promise<{ data: Tenant; horarios: HorarioBarbero[]; barberos: Usuario[] }> {
+  async getNegocio(): Promise<{ data: Tenant | null; sinBarberia?: boolean; horarios: HorarioBarbero[]; barberos: Usuario[] }> {
     const res = await fetchWithAuth(`${API_BASE_URL}/negocio`);
     if (!res.ok) {
       throw new Error(`Error HTTP ${res.status}: No se pudo consultar la información del negocio`);
     }
     const json = await res.json();
-    return { data: json.data, horarios: json.horarios || [], barberos: json.barberos || [] };
+    return {
+      data: json.data || null,
+      sinBarberia: Boolean(json.sinBarberia || !json.data),
+      horarios: json.horarios || [],
+      barberos: json.barberos || [],
+    };
+  },
+
+  async registrarMiBarberia(datos: {
+    nombre_comercial: string;
+    slug_url: string;
+    direccion?: string;
+    telefono?: string;
+    descripcion?: string;
+    logo_url?: string | null;
+    banner_url?: string | null;
+  }): Promise<{ data: Tenant; token?: string; usuario?: Usuario; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/registrar-barberia`, {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al registrar tu barbería');
+    }
+    if (json.token) {
+      localStorage.setItem('sg_auth_token', json.token);
+    }
+    return {
+      data: json.data,
+      token: json.token,
+      usuario: json.usuario,
+      message: json.message || '¡Tu barbería ha sido registrada exitosamente!',
+    };
+  },
+
+  async uploadNegocioOnboardingLogo(file: File): Promise<{ logo_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/upload/logo`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el logo a Supabase Storage');
+    }
+    return { logo_url: json.logo_url, message: json.message };
+  },
+
+  async uploadNegocioOnboardingBanner(file: File): Promise<{ banner_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('banner', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/upload/banner`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el banner a Supabase Storage');
+    }
+    return { banner_url: json.banner_url, message: json.message };
   },
 
   async updateNegocio(datos: Partial<Tenant>): Promise<{ data: Tenant; message: string }> {
@@ -402,7 +467,9 @@ export const api = {
     return { data: json.data, banner_url: json.banner_url, message: json.message };
   },
 
-  async saveHorario(horario: Partial<HorarioBarbero>): Promise<{ data: HorarioBarbero; message: string }> {
+  async saveHorario(
+    horario: Partial<HorarioBarbero> & { dias_semana?: number[] }
+  ): Promise<{ data: HorarioBarbero | HorarioBarbero[]; message: string }> {
     const res = await fetchWithAuth(`${API_BASE_URL}/negocio/horarios`, {
       method: 'POST',
       body: JSON.stringify(horario),
@@ -511,6 +578,7 @@ export const api = {
     telefono?: string;
     descripcion?: string;
     logo_url?: string | null;
+    banner_url?: string | null;
     estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
     admin_usuario_id?: string | null;
     admin_nombre?: string | null;
@@ -537,6 +605,7 @@ export const api = {
       telefono?: string;
       descripcion?: string;
       logo_url?: string | null;
+      banner_url?: string | null;
       estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
       admin_usuario_id?: string | null;
       admin_nombre?: string | null;
@@ -568,6 +637,36 @@ export const api = {
       throw new Error(json.message || 'Error al subir el logo de la barbería');
     }
     return { data: json.data, logo_url: json.logo_url, message: json.message };
+  },
+
+  async uploadAdminLogoFile(file: File): Promise<{ logo_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('logo', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/upload/logo`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el logo a Supabase Storage');
+    }
+    return { logo_url: json.logo_url, message: json.message };
+  },
+
+  async uploadAdminBannerFile(file: File): Promise<{ banner_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('banner', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/admin/upload/banner`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir el banner a Supabase Storage');
+    }
+    return { banner_url: json.banner_url, message: json.message };
   },
 
   // ==========================================
@@ -719,6 +818,10 @@ export const api = {
         id_rol: usuario.id_rol,
         tenant_id: usuario.tenant_id,
         estado: usuario.estado ? usuario.estado.toUpperCase() : undefined,
+        tipo_comision: usuario.tipo_comision,
+        porcentaje_barbero: usuario.porcentaje_barbero,
+        porcentaje_negocio: usuario.porcentaje_negocio,
+        alquiler_silla_fijo: usuario.alquiler_silla_fijo,
       }),
     });
     const json = await res.json();
@@ -779,7 +882,11 @@ export const api = {
         contrasena: contrasena,
         id_rol: usuario.id_rol,
         tenant_id: usuario.tenant_id,
-        rol: usuario.rol || 'BARBER'
+        rol: usuario.rol || 'BARBER',
+        tipo_comision: usuario.tipo_comision,
+        porcentaje_barbero: usuario.porcentaje_barbero,
+        porcentaje_negocio: usuario.porcentaje_negocio,
+        alquiler_silla_fijo: usuario.alquiler_silla_fijo,
       }),
     });
     const json = await res.json();
@@ -789,7 +896,18 @@ export const api = {
     return { data: json.data, message: json.message };
   },
 
-  async createBloqueoManual(barberoId: string, data: { fecha: string; hora_inicio: string; hora_fin: string; notas?: string }): Promise<any> {
+  async createBloqueoManual(
+    barberoId: string,
+    data: {
+      tipo?: 'PUNTUAL' | 'RECURRENTE';
+      fecha?: string;
+      dias_semana?: number[];
+      semanas?: number;
+      hora_inicio: string;
+      hora_fin: string;
+      notas?: string;
+    }
+  ): Promise<any> {
     const res = await fetchWithAuth(`${API_BASE_URL}/barberos/${barberoId}/bloqueo`, {
       method: 'POST',
       body: JSON.stringify(data),
@@ -886,5 +1004,68 @@ export const api = {
       throw new Error(json.message || 'Error al validar el enlace de confirmación');
     }
     return json;
+  },
+
+  async getCajaTransacciones(filtros?: {
+    fecha?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    barberoId?: string;
+    metodoPago?: string;
+    limit?: number;
+  }): Promise<TransaccionCaja[]> {
+    const params = new URLSearchParams();
+    if (filtros?.fecha) params.append('fecha', filtros.fecha);
+    if (filtros?.fechaInicio) params.append('fechaInicio', filtros.fechaInicio);
+    if (filtros?.fechaFin) params.append('fechaFin', filtros.fechaFin);
+    if (filtros?.barberoId) params.append('barberoId', filtros.barberoId);
+    if (filtros?.metodoPago) params.append('metodoPago', filtros.metodoPago);
+    if (filtros?.limit) params.append('limit', String(filtros.limit));
+
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${API_BASE_URL}/caja/transacciones${qs}`, {
+      headers: getAuthHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al obtener transacciones de caja');
+    }
+    return json.data || [];
+  },
+
+  async createCajaTransaccion(data: {
+    cita_id?: string | null;
+    barbero_id: string;
+    servicio_id?: string | null;
+    cliente_nombre: string;
+    monto_total: number;
+    metodo_pago: string;
+    notas?: string | null;
+    monto_barbero?: number;
+    monto_negocio?: number;
+    fecha?: string;
+  }): Promise<TransaccionCaja> {
+    const res = await fetch(`${API_BASE_URL}/caja/transacciones`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al registrar cobro en caja');
+    }
+    return json.data;
+  },
+
+  async getCajaResumenDiario(fecha?: string): Promise<ResumenCajaDiario> {
+    const qs = fecha ? `?fecha=${fecha}` : '';
+    const res = await fetch(`${API_BASE_URL}/caja/resumen${qs}`, {
+      headers: getAuthHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al obtener resumen de caja');
+    }
+    return json.data;
   }
 };

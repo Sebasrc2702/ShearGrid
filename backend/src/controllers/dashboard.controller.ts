@@ -73,30 +73,63 @@ export class DashboardController {
       }
 
       // =========================================================================
+      // VALIDACIÓN MULTI-TENANT ESTRICTA PARA ROLES DE SUCURSAL (OWNER / BARBER)
+      // =========================================================================
+      if (!tenantId && (userRole === 'OWNER' || userRole === 'ADMIN')) {
+        res.status(200).json({
+          success: true,
+          rol: userRole,
+          sinBarberia: true,
+          data: {
+            sinBarberia: true,
+            kpis: {
+              citasHoy: 0,
+              citasConfirmadas: 0,
+              serviciosActivos: 0,
+              barberosActivos: 0,
+              ingresosEstimadosHoy: 0,
+              estadoCuentaTenant: 'PENDIENTE_REGISTRO',
+              nombreTenant: 'Sin barbería registrada',
+            },
+            barberosList: [],
+            citasProximas: [],
+            serviciosPopulares: [],
+          },
+        });
+        return;
+      }
+
+      // =========================================================================
       // 2. CASO BARBER: PANEL INDIVIDUAL PRIVADO DEL PROFESIONAL
       // =========================================================================
       if (userRole === 'BARBER') {
         const barberoId = currentUserId;
 
-        // Obtener estado personal y Google Calendar del barbero
+        // Obtener estado personal y Google Calendar del barbero (con o sin barbería asignada)
         let barberoInfo: any = { google_calendar_connected: false, estado: 'ACTIVO' };
         if (barberoId) {
-          const uRes = await pool.query(
-            'SELECT nombre_completo, correo, estado, google_calendar_connected FROM usuarios WHERE id = $1',
-            [barberoId]
-          );
+          const uRes = tenantId
+            ? await pool.query(
+                'SELECT nombre_completo, correo, estado, google_calendar_connected FROM usuarios WHERE id = $1 AND tenant_id = $2',
+                [barberoId, tenantId]
+              )
+            : await pool.query(
+                'SELECT nombre_completo, correo, estado, google_calendar_connected FROM usuarios WHERE id = $1',
+                [barberoId]
+              );
           if (uRes.rows[0]) barberoInfo = uRes.rows[0];
         }
 
-        // Nombre de la barbería
-        let tenantInfo: any = { nombre_comercial: 'BarberFlow Studio' };
+        // Nombre de la barbería (o Barbero Independiente si no tiene tenant_id)
+        let tenantInfo: any = {
+          nombre_comercial: tenantId ? 'BarberFlow Studio' : 'Barbero Independiente',
+        };
         if (tenantId) {
           const tRes = await pool.query('SELECT nombre_comercial FROM tenants WHERE id = $1', [tenantId]);
           if (tRes.rows[0]) tenantInfo = tRes.rows[0];
         }
 
         // Métricas de citas hoy exclusivas del barbero:
-        // Los ingresos estimados se calculan estrictamente sobre citas confirmadas
         const { rows: cHRows } = await pool.query(
           `
             SELECT 
@@ -106,10 +139,11 @@ export class DashboardController {
             FROM citas c
             LEFT JOIN servicios s ON c.servicio_id = s.id
             WHERE c.barbero_id = $1::uuid
+              AND ($2::uuid IS NULL OR c.tenant_id = $2::uuid)
               AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
               AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
           `,
-          [barberoId]
+          [barberoId, tenantId || null]
         );
         const citasHoy = cHRows[0]?.total_hoy || 0;
         const citasConfirmadas = cHRows[0]?.confirmadas || 0;
@@ -126,11 +160,12 @@ export class DashboardController {
             FROM citas c
             LEFT JOIN servicios s ON c.servicio_id = s.id
             WHERE c.barbero_id = $1::uuid
+              AND ($2::uuid IS NULL OR c.tenant_id = $2::uuid)
               AND c.fecha = (now() AT TIME ZONE 'America/Bogota')::date
               AND COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') = 'CITA_CLIENTE'
             ORDER BY c.hora_inicio ASC
           `,
-          [barberoId]
+          [barberoId, tenantId || null]
         );
 
         res.status(200).json({

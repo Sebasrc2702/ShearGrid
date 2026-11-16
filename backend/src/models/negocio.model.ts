@@ -62,6 +62,7 @@ export class NegocioModel {
       SELECT 
         h.id, h.tenant_id, h.usuario_id, h.dia_semana, 
         h.hora_inicio::text, h.hora_fin::text,
+        h.pausa_inicio::text, h.pausa_fin::text,
         u.nombre_completo AS barbero_nombre
       FROM horarios_barbero h
       LEFT JOIN usuarios u ON h.usuario_id = u.id
@@ -91,6 +92,12 @@ export class NegocioModel {
     }
     const targetTenantId = tenantId;
 
+    // Eliminar registro previo para el mismo barbero y día para evitar duplicados en la jornada
+    await pool.query(
+      'DELETE FROM horarios_barbero WHERE tenant_id = $1 AND usuario_id = $2 AND dia_semana = $3',
+      [targetTenantId, data.usuario_id, data.dia_semana]
+    );
+
     const { rows } = await pool.query(`
       INSERT INTO horarios_barbero (tenant_id, usuario_id, dia_semana, hora_inicio, hora_fin, pausa_inicio, pausa_fin)
       VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -110,7 +117,11 @@ export class NegocioModel {
   static async getBarberos(tenantId: string, barberoId?: string) {
     const { rows } = await pool.query(`
       SELECT id, nombre_completo, correo, rol, foto_url, estado,
-             COALESCE(google_calendar_connected, false) AS google_calendar_connected
+             COALESCE(google_calendar_connected, false) AS google_calendar_connected,
+             COALESCE(tipo_comision, 'PORCENTAJE') AS tipo_comision,
+             COALESCE(porcentaje_barbero, 60.00)::float AS porcentaje_barbero,
+             COALESCE(porcentaje_negocio, 40.00)::float AS porcentaje_negocio,
+             COALESCE(alquiler_silla_fijo, 0)::float AS alquiler_silla_fijo
       FROM usuarios
       WHERE tenant_id = $1
         AND (rol = 'BARBER' OR rol = 'OWNER')

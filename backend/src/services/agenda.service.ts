@@ -148,6 +148,15 @@ export async function calcularDisponibilidad(
         ? { inicio: toMinutes(jornada.pausa_inicio), fin: toMinutes(jornada.pausa_fin) }
         : null;
 
+    if (pausa && !ocupados.some((o) => o.inicio === pausa.inicio && o.fin === pausa.fin)) {
+      ocupados.push({
+        inicio: pausa.inicio,
+        fin: pausa.fin,
+        tipo: 'BLOQUEO',
+        motivo: 'Almuerzo / Descanso de jornada',
+      });
+    }
+
     for (let inicio = inicioJornada; inicio + duracion <= finJornada; inicio += PASO_MINUTOS) {
       const fin = inicio + duracion;
       if (esHoy && inicio <= ahora.minutos + MARGEN_MINUTOS_HOY) continue;

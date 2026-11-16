@@ -78,7 +78,8 @@ export class SeguridadController {
         rol = 'BARBER';
       }
 
-      // REGLA MULTI-TENANT: Si el creador no es SUPERADMIN, forzar obligatoriamente el tenant_id de su sesión
+      // REGLA MULTI-TENANT: Si el creador no es SUPERADMIN, forzar obligatoriamente el tenant_id de su sesión.
+      // Si el creador ES SUPERADMIN, el campo tenant_id es opcional: puede asignarse a una barbería o quedar null (barbero independiente / owner sin barbería).
       if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
         const creatorTenant = req.user?.tenantId || req.tenantId;
         if (!creatorTenant) {
@@ -89,21 +90,8 @@ export class SeguridadController {
           return;
         }
         tenant_id = creatorTenant;
-      } else if (!tenant_id) {
-        // El panel del SUPERADMIN todavía no permite elegir la barbería del usuario nuevo:
-        // se conserva la asignación a la primera barbería activa solo para este rol.
-        const { rows } = await pool.query(
-          "SELECT id FROM tenants WHERE estado_cuenta = 'ACTIVO' ORDER BY created_at ASC LIMIT 1"
-        );
-        tenant_id = rows[0]?.id || null;
-      }
-
-      if (!tenant_id) {
-        res.status(400).json({
-          success: false,
-          message: 'Debe indicar la barbería a la que pertenecerá el usuario.',
-        });
-        return;
+      } else {
+        tenant_id = tenant_id ? String(tenant_id).trim() || null : null;
       }
 
       const existing = await SeguridadModel.getUsuarioByEmail(email);
@@ -111,6 +99,8 @@ export class SeguridadController {
         res.status(409).json({ success: false, message: 'Ya existe un usuario registrado con este correo electrónico' });
         return;
       }
+
+      const { tipo_comision, porcentaje_barbero, porcentaje_negocio, alquiler_silla_fijo } = req.body;
 
       const nuevo = await SeguridadModel.createUsuario({
         nombre,
@@ -120,6 +110,10 @@ export class SeguridadController {
         rol,
         tenant_id,
         estado,
+        tipo_comision,
+        porcentaje_barbero,
+        porcentaje_negocio,
+        alquiler_silla_fijo,
       });
 
       res.status(201).json({
@@ -146,12 +140,20 @@ export class SeguridadController {
       }
 
       const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
-      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
+      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || req.tenantId || null);
+
+      if (!esSuperAdmin && !targetTenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
 
       const nombre = req.body.nombre || req.body.nombre_completo;
       const email = req.body.email || req.body.correo;
       const password = req.body.password || req.body.contrasena;
-      const { id_rol, estado, tenant_id } = req.body;
+      const { id_rol, estado, tenant_id, tipo_comision, porcentaje_barbero, porcentaje_negocio, alquiler_silla_fijo } = req.body;
       const rolNumerico = id_rol ? parseInt(id_rol, 10) : undefined;
 
       // Impedir escalamiento de privilegios a SUPERADMIN si quien edita no es SUPERADMIN
@@ -191,6 +193,10 @@ export class SeguridadController {
           id_rol: rolNumerico,
           estado: estadoNuevo,
           ...(esSuperAdmin && tenant_id !== undefined ? { new_tenant_id: tenant_id } : {}),
+          ...(tipo_comision !== undefined ? { tipo_comision } : {}),
+          ...(porcentaje_barbero !== undefined ? { porcentaje_barbero: Number(porcentaje_barbero) } : {}),
+          ...(porcentaje_negocio !== undefined ? { porcentaje_negocio: Number(porcentaje_negocio) } : {}),
+          ...(alquiler_silla_fijo !== undefined ? { alquiler_silla_fijo: Number(alquiler_silla_fijo) } : {}),
         },
         targetTenantId
       );
@@ -237,7 +243,15 @@ export class SeguridadController {
       }
 
       const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
-      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
+      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || req.tenantId || null);
+
+      if (!esSuperAdmin && !targetTenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
 
       const actualizado = await SeguridadModel.updateUsuario(id, { estado }, targetTenantId);
       if (!actualizado) {
@@ -276,7 +290,15 @@ export class SeguridadController {
       }
 
       const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
-      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || null);
+      const targetTenantId = esSuperAdmin ? null : (req.user?.tenantId || req.tenantId || null);
+
+      if (!esSuperAdmin && !targetTenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
 
       const deleted = await SeguridadModel.deleteUsuario(id, targetTenantId);
       if (!deleted) {

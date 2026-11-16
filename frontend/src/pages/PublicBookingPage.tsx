@@ -216,6 +216,16 @@ export const PublicBookingPage: React.FC = () => {
                   </strong>
                 </span>
               </div>
+              {servicios.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/${slug}/reservar`)}
+                  style={styles.btnQuickWizardCta}
+                >
+                  <CalendarPlus size={17} />
+                  <span>Agendar Cita Rápida (Paso a Paso)</span>
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -607,6 +617,22 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#2563eb',
     fontWeight: 800,
     fontSize: 15,
+  },
+  btnQuickWizardCta: {
+    marginTop: 6,
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: 10,
+    padding: '11px 18px',
+    fontSize: 13.5,
+    fontWeight: 700,
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    boxShadow: '0 4px 12px rgba(37, 99, 235, 0.28)',
   },
   catalogSection: {
     display: 'flex',

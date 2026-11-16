@@ -57,17 +57,29 @@ export class ServicioController {
         imagen_url: publicImagenUrl,
         data: { imagen_url: publicImagenUrl },
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [ServicioController.uploadImagen] Error:', error);
       res.status(500).json({
         success: false,
-        message: 'Error interno al subir la imagen del servicio.',
+        message: error?.message || 'Error interno al subir la imagen del servicio.',
       });
     }
   }
   static async getAll(req: Request, res: Response): Promise<void> {
     try {
-      const tenantId = req.user?.rol === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId);
+      const esSuperAdmin = (req.user?.rol || '').toUpperCase() === 'SUPERADMIN';
+      const tenantId = esSuperAdmin
+        ? req.tenantId || (req.query.tenant_id as string) || null
+        : req.tenantId || req.user?.tenantId || null;
+
+      if (!esSuperAdmin && !tenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
+
       const servicios = await ServicioModel.findByTenant(tenantId);
       res.status(200).json({ success: true, data: servicios });
     } catch (error) {
@@ -130,7 +142,18 @@ export class ServicioController {
   static async update(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id;
-      const tenantId = req.user?.rol === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId);
+      const esSuperAdmin = (req.user?.rol || '').toUpperCase() === 'SUPERADMIN';
+      const tenantId = esSuperAdmin
+        ? req.tenantId || (req.body?.tenant_id as string) || null
+        : req.tenantId || req.user?.tenantId || null;
+
+      if (!esSuperAdmin && !tenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
 
       const actualizado = await ServicioModel.update(id, req.body, tenantId);
       if (!actualizado) {
@@ -152,7 +175,18 @@ export class ServicioController {
   static async delete(req: Request, res: Response): Promise<void> {
     try {
       const id = req.params.id;
-      const tenantId = req.user?.rol === 'SUPERADMIN' ? null : (req.tenantId || req.user?.tenantId);
+      const esSuperAdmin = (req.user?.rol || '').toUpperCase() === 'SUPERADMIN';
+      const tenantId = esSuperAdmin
+        ? req.tenantId || null
+        : req.tenantId || req.user?.tenantId || null;
+
+      if (!esSuperAdmin && !tenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
 
       const eliminado = await ServicioModel.delete(id, tenantId);
       if (!eliminado) {

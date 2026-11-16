@@ -154,9 +154,18 @@ export class CategoriaServicioController {
    */
   static async toggleActivo(req: Request, res: Response): Promise<void> {
     try {
+      const esSuperAdmin = (req.user?.rol || '').toUpperCase() === 'SUPERADMIN';
       const tenantId = await resolveTenantId(req);
       const id = parseInt(req.params.id, 10);
       const { activo } = req.body;
+
+      if (!esSuperAdmin && !tenantId) {
+        res.status(403).json({
+          success: false,
+          message: 'Aislamiento Multi-Tenant: El usuario no cuenta con una barbería asignada.',
+        });
+        return;
+      }
 
       if (!id || Number.isNaN(id)) {
         res.status(400).json({ success: false, message: 'ID de categoría inválido.' });

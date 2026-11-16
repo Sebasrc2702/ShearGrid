@@ -17,6 +17,10 @@ import {
   Edit3,
   UserCheck,
   Upload,
+  Search,
+  Check,
+  X,
+  ChevronDown,
 } from 'lucide-react';
 
 export const AdminTenantsPage: React.FC = () => {
@@ -27,7 +31,12 @@ export const AdminTenantsPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
   const [adminMode, setAdminMode] = useState<'none' | 'existing' | 'new'>('new');
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [isUserComboOpen, setIsUserComboOpen] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -38,6 +47,7 @@ export const AdminTenantsPage: React.FC = () => {
     telefono: '',
     descripcion: '',
     logo_url: '',
+    banner_url: '',
     admin_usuario_id: '',
     admin_nombre: '',
     admin_correo: '',
@@ -82,7 +92,10 @@ export const AdminTenantsPage: React.FC = () => {
   const handleOpenCreateModal = () => {
     setEditingTenantId(null);
     setLogoFile(null);
+    setBannerFile(null);
     setAdminMode('new');
+    setUserSearchQuery('');
+    setIsUserComboOpen(false);
     setTenantForm({
       nombre_comercial: '',
       slug_url: '',
@@ -90,6 +103,7 @@ export const AdminTenantsPage: React.FC = () => {
       telefono: '',
       descripcion: '',
       logo_url: '',
+      banner_url: '',
       admin_usuario_id: '',
       admin_nombre: '',
       admin_correo: '',
@@ -101,7 +115,14 @@ export const AdminTenantsPage: React.FC = () => {
   const handleOpenEditModal = (t: any) => {
     setEditingTenantId(t.id);
     setLogoFile(null);
+    setBannerFile(null);
     setAdminMode(t.admin_id ? 'existing' : 'none');
+    const initialSearchLabel =
+      t.admin_nombre || t.admin_correo
+        ? `${t.admin_nombre || ''} ${t.admin_correo ? `(${t.admin_correo})` : ''}`.trim()
+        : '';
+    setUserSearchQuery(initialSearchLabel);
+    setIsUserComboOpen(false);
     setTenantForm({
       nombre_comercial: t.nombre_comercial || '',
       slug_url: t.slug_url || '',
@@ -109,6 +130,7 @@ export const AdminTenantsPage: React.FC = () => {
       telefono: t.telefono || '',
       descripcion: t.descripcion || '',
       logo_url: t.logo_url || '',
+      banner_url: t.banner_url || '',
       admin_usuario_id: t.admin_id ? String(t.admin_id) : '',
       admin_nombre: t.admin_nombre || '',
       admin_correo: t.admin_correo || '',
@@ -121,6 +143,61 @@ export const AdminTenantsPage: React.FC = () => {
     setIsModalOpen(false);
     setEditingTenantId(null);
     setLogoFile(null);
+    setUploadingLogo(false);
+    setBannerFile(null);
+    setUploadingBanner(false);
+    setUserSearchQuery('');
+    setIsUserComboOpen(false);
+  };
+
+  /**
+   * Sube síncronamente el archivo seleccionado a Supabase Storage y asigna la URL pública
+   * resultante en tenantForm.logo_url para pintarla de inmediato en el modal y guardarla en BD.
+   */
+  const handleSelectLogoFile = async (file: File | null) => {
+    if (!file) {
+      setLogoFile(null);
+      return;
+    }
+    setErrorMsg(null);
+    setLogoFile(file);
+    setUploadingLogo(true);
+    try {
+      const uploadRes = await api.uploadAdminLogoFile(file);
+      if (uploadRes.logo_url) {
+        setTenantForm((prev) => ({ ...prev, logo_url: uploadRes.logo_url }));
+        setLogoFile(null);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo subir el archivo de logo a Supabase Storage.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  /**
+   * Sube síncronamente el archivo de banner seleccionado a Supabase Storage y asigna la URL pública
+   * resultante en tenantForm.banner_url para pintarla de inmediato en el modal y guardarla en BD.
+   */
+  const handleSelectBannerFile = async (file: File | null) => {
+    if (!file) {
+      setBannerFile(null);
+      return;
+    }
+    setErrorMsg(null);
+    setBannerFile(file);
+    setUploadingBanner(true);
+    try {
+      const uploadRes = await api.uploadAdminBannerFile(file);
+      if (uploadRes.banner_url) {
+        setTenantForm((prev) => ({ ...prev, banner_url: uploadRes.banner_url }));
+        setBannerFile(null);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo subir el archivo de banner a Supabase Storage.');
+    } finally {
+      setUploadingBanner(false);
+    }
   };
 
   const handleSaveTenant = async (e: React.FormEvent) => {
@@ -128,17 +205,37 @@ export const AdminTenantsPage: React.FC = () => {
     setErrorMsg(null);
     setSubmitting(true);
     try {
+      let finalLogoUrl = tenantForm.logo_url.trim() || null;
+      let finalBannerUrl = tenantForm.banner_url.trim() || null;
+
+      // Si quedó un archivo pendiente de subir, lo subimos de forma síncrona antes de guardar en BD
+      if (logoFile) {
+        setUploadingLogo(true);
+        const uploadRes = await api.uploadAdminLogoFile(logoFile);
+        finalLogoUrl = uploadRes.logo_url || finalLogoUrl;
+        setUploadingLogo(false);
+      }
+
+      if (bannerFile) {
+        setUploadingBanner(true);
+        const uploadRes = await api.uploadAdminBannerFile(bannerFile);
+        finalBannerUrl = uploadRes.banner_url || finalBannerUrl;
+        setUploadingBanner(false);
+      }
+
       const payload: any = {
         nombre_comercial: tenantForm.nombre_comercial.trim(),
         slug_url: tenantForm.slug_url.trim().toLowerCase(),
         direccion: tenantForm.direccion.trim(),
         telefono: tenantForm.telefono.trim(),
         descripcion: tenantForm.descripcion.trim(),
-        logo_url: tenantForm.logo_url.trim() || null,
+        logo_url: finalLogoUrl,
+        banner_url: finalBannerUrl,
       };
 
       if (adminMode === 'existing' && tenantForm.admin_usuario_id) {
-        payload.admin_usuario_id = tenantForm.admin_usuario_id;
+        payload.admin_usuario_id = String(tenantForm.admin_usuario_id);
+        payload.usuario_id = String(tenantForm.admin_usuario_id);
       } else if (adminMode === 'new' && tenantForm.admin_correo && tenantForm.admin_nombre) {
         payload.admin_nombre = tenantForm.admin_nombre.trim();
         payload.admin_correo = tenantForm.admin_correo.trim().toLowerCase();
@@ -147,18 +244,10 @@ export const AdminTenantsPage: React.FC = () => {
         }
       }
 
-      let savedTenantId = editingTenantId;
-
       if (editingTenantId) {
-        const res = await api.updateTenant(editingTenantId, payload);
-        savedTenantId = res.data?.id || editingTenantId;
+        await api.updateTenant(editingTenantId, payload);
       } else {
-        const res = await api.createTenant(payload);
-        savedTenantId = res.data?.id || null;
-      }
-
-      if (logoFile && savedTenantId) {
-        await api.uploadAdminTenantLogo(savedTenantId, logoFile);
+        await api.createTenant(payload);
       }
 
       setSuccessMsg(
@@ -168,8 +257,9 @@ export const AdminTenantsPage: React.FC = () => {
       );
       handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
-      fetchData();
+      await fetchData();
     } catch (err: any) {
+      setUploadingLogo(false);
       setErrorMsg(err.message || 'Error al guardar la barbería');
     } finally {
       setSubmitting(false);
@@ -526,40 +616,154 @@ export const AdminTenantsPage: React.FC = () => {
           </div>
 
           <div>
-            <label style={styles.label}>Logo de la Barbería (Supabase Storage / Archivo)</label>
-            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+            <label style={styles.label}>Logo de la Barbería</label>
+            <div
+              style={{
+                display: 'flex',
+                gap: '0.75rem',
+                alignItems: 'center',
+                padding: '0.6rem 0.75rem',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                backgroundColor: '#f8fafc',
+              }}
+            >
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 10,
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: '#ffffff',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                title="Vista previa del logo"
+              >
+                {tenantForm.logo_url.trim() ? (
+                  <img
+                    src={tenantForm.logo_url.trim()}
+                    alt="Logo preview"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <Building2 size={20} color="#94a3b8" />
+                )}
+              </div>
               <label
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.55rem 0.9rem',
+                  gap: '0.45rem',
+                  padding: '0.55rem 0.95rem',
                   borderRadius: '8px',
                   border: '1px dashed #94a3b8',
-                  backgroundColor: '#f8fafc',
+                  backgroundColor: uploadingLogo ? '#eff6ff' : '#ffffff',
                   color: '#334155',
                   fontSize: '0.82rem',
                   fontWeight: 600,
-                  cursor: 'pointer',
+                  cursor: uploadingLogo ? 'wait' : 'pointer',
                   flexShrink: 0,
                 }}
               >
                 <Upload size={15} color="#2563eb" />
-                {logoFile ? logoFile.name : 'Subir archivo de logo'}
+                {uploadingLogo
+                  ? 'Subiendo a Supabase...'
+                  : logoFile
+                  ? logoFile.name
+                  : 'Subir archivo de logo'}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
+                  disabled={uploadingLogo}
+                  onChange={(e) => handleSelectLogoFile(e.target.files?.[0] || null)}
                   style={{ display: 'none' }}
                 />
               </label>
-              <input
-                type="url"
-                placeholder="O pega URL pública de imagen..."
-                value={tenantForm.logo_url}
-                onChange={(e) => setTenantForm({ ...tenantForm, logo_url: e.target.value })}
-                style={{ ...styles.input, flex: 1 }}
-              />
+              {tenantForm.logo_url.trim() && (
+                <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>
+                  ✓ Imagen cargada
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label style={styles.label}>Banner de la Barbería</label>
+            <div
+              style={{
+                display: 'flex',
+                gap: '0.75rem',
+                alignItems: 'center',
+                padding: '0.6rem 0.75rem',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                backgroundColor: '#f8fafc',
+              }}
+            >
+              <div
+                style={{
+                  width: 68,
+                  height: 44,
+                  borderRadius: 10,
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: '#ffffff',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                title="Vista previa del banner"
+              >
+                {tenantForm.banner_url.trim() ? (
+                  <img
+                    src={tenantForm.banner_url.trim()}
+                    alt="Banner preview"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <Building2 size={20} color="#94a3b8" />
+                )}
+              </div>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.55rem 0.95rem',
+                  borderRadius: '8px',
+                  border: '1px dashed #94a3b8',
+                  backgroundColor: uploadingBanner ? '#eff6ff' : '#ffffff',
+                  color: '#334155',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: uploadingBanner ? 'wait' : 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <Upload size={15} color="#2563eb" />
+                {uploadingBanner
+                  ? 'Subiendo a Supabase...'
+                  : bannerFile
+                  ? bannerFile.name
+                  : 'Subir archivo de banner'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={uploadingBanner}
+                  onChange={(e) => handleSelectBannerFile(e.target.files?.[0] || null)}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              {tenantForm.banner_url.trim() && (
+                <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>
+                  ✓ Imagen cargada
+                </span>
+              )}
             </div>
           </div>
 
@@ -636,20 +840,210 @@ export const AdminTenantsPage: React.FC = () => {
             </div>
 
             {adminMode === 'existing' && (
-              <div>
-                <label style={styles.label}>Seleccionar Usuario Registrado</label>
-                <select
-                  value={tenantForm.admin_usuario_id}
-                  onChange={(e) => setTenantForm({ ...tenantForm, admin_usuario_id: e.target.value })}
-                  style={styles.input}
-                >
-                  <option value="">-- Selecciona un usuario para asignarlo como OWNER --</option>
-                  {usuarios.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {u.nombre_completo || u.nombre} ({u.correo || u.email})
-                    </option>
-                  ))}
-                </select>
+              <div style={{ position: 'relative' }}>
+                <label style={styles.label}>Seleccionar Usuario Registrado (Búsqueda por Nombre o Correo)</label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <Search
+                    size={16}
+                    color="#64748b"
+                    style={{ position: 'absolute', left: 12, pointerEvents: 'none' }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Escribe el nombre o correo del usuario para buscar..."
+                    value={userSearchQuery}
+                    onFocus={() => setIsUserComboOpen(true)}
+                    onChange={(e) => {
+                      setUserSearchQuery(e.target.value);
+                      setIsUserComboOpen(true);
+                      if (!e.target.value.trim()) {
+                        setTenantForm((prev) => ({ ...prev, admin_usuario_id: '' }));
+                      }
+                    }}
+                    style={{
+                      ...styles.input,
+                      paddingLeft: '2.25rem',
+                      paddingRight: '2.25rem',
+                      borderColor: tenantForm.admin_usuario_id ? '#2563eb' : '#cbd5e1',
+                    }}
+                  />
+                  {userSearchQuery || tenantForm.admin_usuario_id ? (
+                    <button
+                      type="button"
+                      title="Limpiar selección"
+                      onClick={() => {
+                        setUserSearchQuery('');
+                        setTenantForm((prev) => ({ ...prev, admin_usuario_id: '' }));
+                        setIsUserComboOpen(true);
+                      }}
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#64748b',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: 2,
+                      }}
+                    >
+                      <X size={15} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      title="Mostrar lista de usuarios"
+                      onClick={() => setIsUserComboOpen(!isUserComboOpen)}
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#64748b',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: 2,
+                      }}
+                    >
+                      <ChevronDown size={16} />
+                    </button>
+                  )}
+                </div>
+
+                {tenantForm.admin_usuario_id && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      fontSize: '0.78rem',
+                      color: '#1d4ed8',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      borderRadius: 6,
+                      padding: '4px 10px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Check size={13} color="#2563eb" />
+                    <span>
+                      Usuario seleccionado:{' '}
+                      {(() => {
+                        const sel = usuarios.find(
+                          (u) => String(u.id) === String(tenantForm.admin_usuario_id)
+                        );
+                        return sel
+                          ? `${sel.nombre_completo || sel.nombre} (${sel.correo || sel.email})`
+                          : userSearchQuery || tenantForm.admin_usuario_id;
+                      })()}
+                    </span>
+                  </div>
+                )}
+
+                {isUserComboOpen && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      maxHeight: 195,
+                      overflowY: 'auto',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.1)',
+                      zIndex: 50,
+                    }}
+                  >
+                    {(() => {
+                      const q = userSearchQuery.trim().toLowerCase();
+                      const filtered = usuarios.filter((u) => {
+                        if (!q) return true;
+                        const nombre = String(u.nombre_completo || u.nombre || '').toLowerCase();
+                        const correo = String(u.correo || u.email || '').toLowerCase();
+                        // Si el texto coincide exactamente con el formato seleccionado "Nombre (correo)", mostrar todos o coincidencias
+                        const fullLabel = `${nombre} (${correo})`;
+                        if (q === fullLabel) return true;
+                        return nombre.includes(q) || correo.includes(q);
+                      });
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div
+                            style={{
+                              padding: '12px 14px',
+                              fontSize: '0.82rem',
+                              color: '#64748b',
+                              textAlign: 'center',
+                            }}
+                          >
+                            No se encontraron usuarios que coincidan con "{userSearchQuery}".
+                          </div>
+                        );
+                      }
+
+                      return filtered.map((u) => {
+                        const isSelected = String(tenantForm.admin_usuario_id) === String(u.id);
+                        const nombreDisplay = u.nombre_completo || u.nombre || 'Usuario';
+                        const correoDisplay = u.correo || u.email || '';
+                        return (
+                          <div
+                            key={u.id}
+                            onClick={() => {
+                              setTenantForm((prev) => ({
+                                ...prev,
+                                admin_usuario_id: String(u.id),
+                              }));
+                              setUserSearchQuery(`${nombreDisplay} (${correoDisplay})`);
+                              setIsUserComboOpen(false);
+                            }}
+                            style={{
+                              padding: '9px 12px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 10,
+                              cursor: 'pointer',
+                              borderBottom: '1px solid #f1f5f9',
+                              backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontSize: '0.84rem',
+                                  fontWeight: isSelected ? 700 : 600,
+                                  color: '#0f172a',
+                                }}
+                              >
+                                {nombreDisplay}
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                {correoDisplay}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span
+                                style={{
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: 999,
+                                  backgroundColor: '#f1f5f9',
+                                  color: '#475569',
+                                }}
+                              >
+                                {u.rol_nombre || u.rol || 'BARBER'}
+                              </span>
+                              {isSelected && <Check size={15} color="#2563eb" />}
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
               </div>
             )}
 

@@ -84,11 +84,7 @@ export class AuthService {
 
     // 4. Validaciones Multi-Tenant para roles no SUPERADMIN
     const esSuperAdmin = user.rol === 'SUPERADMIN';
-    if (!esSuperAdmin) {
-      if (!user.tenant_id) {
-        throw new AuthError(403, 'El usuario no tiene una barbería asignada');
-      }
-
+    if (!esSuperAdmin && user.tenant_id) {
       const estadoCuenta = (user.tenant_estado_cuenta || '').toUpperCase();
       if (estadoCuenta === 'SUSPENDIDO' || estadoCuenta === 'PAUSADO') {
         throw new AuthError(403, 'La barbería se encuentra temporalmente inactiva o suspendida');

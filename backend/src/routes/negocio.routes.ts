@@ -17,7 +17,19 @@ const canManageHorarios = (req: any, res: any, next: any) => {
   return requirePermission('MOD_NEGOCIO', 'crear')(req, res, next);
 };
 
+// Middleware para autorizar a administradores / owners (autoregistro y gestión de negocio)
+const canManageNegocio = (req: any, res: any, next: any) => {
+  const rol = (req.user?.rol || '').toUpperCase();
+  if (['SUPERADMIN', 'ADMIN', 'OWNER'].includes(rol)) {
+    return next();
+  }
+  return requirePermission('MOD_NEGOCIO', 'editar')(req, res, next);
+};
+
 router.get('/', NegocioController.getInfo);
+router.post('/registrar-barberia', canManageNegocio, NegocioController.registrarMiBarberia);
+router.post('/upload/logo', canManageNegocio, uploadLogoMiddleware, NegocioController.uploadOnboardingLogo);
+router.post('/upload/banner', canManageNegocio, uploadBannerMiddleware, NegocioController.uploadOnboardingBanner);
 router.put('/', requirePermission('MOD_NEGOCIO', 'editar'), uploadLogoMiddleware, NegocioController.updateInfo);
 router.post('/logo', requirePermission('MOD_NEGOCIO', 'editar'), uploadLogoMiddleware, NegocioController.uploadLogo);
 router.post('/banner', requirePermission('MOD_NEGOCIO', 'editar'), uploadBannerMiddleware, NegocioController.uploadBanner);

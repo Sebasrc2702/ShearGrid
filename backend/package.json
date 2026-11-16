@@ -14,7 +14,8 @@
     "test:stress": "tsx src/tests/stressTest.ts",
     "test:trazabilidad": "tsx src/tests/trazabilidadGananciasTest.ts",
     "test:conversion": "tsx src/tests/factorConversionTest.ts",
-    "test:fraccionada": "tsx src/tests/ventaFraccionadaTest.ts"
+    "test:fraccionada": "tsx src/tests/ventaFraccionadaTest.ts",
+    "test:multitenant": "tsx tests/multiTenantIsolation.test.ts"
   },
   "keywords": [
     "inventory",

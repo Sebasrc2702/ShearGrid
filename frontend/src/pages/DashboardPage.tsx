@@ -21,11 +21,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
-  MessageCircle
+  MessageCircle,
+  PlusCircle,
 } from 'lucide-react';
 import { crearEnlaceWhatsApp, mensajeCita } from '../utils/whatsapp';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { RegistrarMiBarberiaModal } from '../components/RegistrarMiBarberiaModal';
 
 /** Botón que abre WhatsApp con el cliente de la cita y un mensaje ya escrito. */
 const BotonContactar: React.FC<{
@@ -78,6 +80,8 @@ export const DashboardPage: React.FC = () => {
   const isSuperAdmin = rol === 'SUPERADMIN';
   const isBarber = rol === 'BARBER';
   const isAdminOrOwner = ['ADMIN', 'OWNER'].includes(rol);
+  const isOwnerWithoutTenant = isAdminOrOwner && !currentUser?.tenant_id;
+  const [isRegisterBarberiaModalOpen, setIsRegisterBarberiaModalOpen] = useState(false);
 
   // Estados de paginación y búsqueda para ADMIN / OWNER
   const [agendaPage, setAgendaPage] = useState(1);
@@ -117,6 +121,13 @@ export const DashboardPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+    const handleTenantRegistered = () => {
+      fetchData();
+    };
+    window.addEventListener('barberflow:tenant-registered', handleTenantRegistered);
+    return () => {
+      window.removeEventListener('barberflow:tenant-registered', handleTenantRegistered);
+    };
   }, []);
 
   const formatCurrency = (amount: number) => {
@@ -765,6 +776,78 @@ export const DashboardPage: React.FC = () => {
       {/* ===================================================================== */}
       {isAdminOrOwner && (
         <>
+          {isOwnerWithoutTenant && (
+            <div
+              style={{
+                backgroundColor: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                borderRadius: '14px',
+                padding: '1.5rem 1.75rem',
+                marginBottom: '1.5rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '1rem',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.08)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, minWidth: '260px' }}>
+                <div
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: '12px',
+                    backgroundColor: '#dbeafe',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Building2 size={24} color="#2563eb" />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#1e3a8a' }}>
+                    ¡Bienvenido! Registra tu barbería para activar tu sucursal
+                  </h3>
+                  <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.86rem', color: '#1e40af', lineHeight: 1.45 }}>
+                    Tu cuenta de Administrador (Owner) aún no tiene una barbería asociada. Haz clic en el botón para crear tu barbería y vincularla automáticamente.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRegisterBarberiaModalOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.75rem 1.35rem',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: '#2563eb',
+                  color: '#ffffff',
+                  fontSize: '0.9rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+                }}
+              >
+                <PlusCircle size={17} />
+                Registrar mi Barbería
+              </button>
+
+              <RegistrarMiBarberiaModal
+                isOpen={isRegisterBarberiaModalOpen}
+                onClose={() => setIsRegisterBarberiaModalOpen(false)}
+                onSuccess={() => {
+                  fetchData();
+                }}
+              />
+            </div>
+          )}
+
           <div style={styles.kpiGrid}>
             <div style={styles.kpiCard}>
               <div style={styles.kpiHeader}>
