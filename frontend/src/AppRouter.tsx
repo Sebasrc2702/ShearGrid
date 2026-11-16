@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardLayout } from './DashboardLayout';
 import { 
   DashboardPage, 
@@ -37,16 +37,10 @@ const GoToLanding: React.FC = () => {
 
 const ProtectedLayout: React.FC = () => {
   const { currentUser, logout } = useAuth();
-  const location = useLocation();
 
   if (!currentUser || (currentUser.estado || '').toLowerCase() !== 'activo') {
     if (currentUser && (currentUser.estado || '').toLowerCase() !== 'activo') {
       logout();
-    }
-    // Un visitante sin sesión que entra a la raíz ve la página de presentación;
-    // en cualquier otra ruta protegida se le pide iniciar sesión.
-    if (location.pathname === '/') {
-      return <GoToLanding />;
     }
     return <Navigate to="/login" replace />;
   }
@@ -58,6 +52,9 @@ export const AppRouter: React.FC = () => {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Ruta Raíz: Landing Page pública por defecto */}
+        <Route path="/" element={<GoToLanding />} />
+
         {/* Ruta Pública: Autenticación */}
         <Route path="/login" element={<AuthPage />} />
 
@@ -69,9 +66,7 @@ export const AppRouter: React.FC = () => {
         <Route path="/:slug" element={<PublicBookingPage />} />
 
         {/* Rutas Protegidas bajo DashboardLayout */}
-        <Route path="/" element={<ProtectedLayout />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-          
+        <Route element={<ProtectedLayout />}>
           {/* Panel Principal */}
           <Route path="dashboard" element={<DashboardPage />} />
           

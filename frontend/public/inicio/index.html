@@ -1,541 +1,2530 @@
 <!doctype html>
 <html lang="es" data-type="software" data-radius="soft" data-ground="sand" data-buttons="tonal" data-motion>
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BarberFlow: agenda en línea para barberías en Colombia</title>
-<meta name="description" content="Tus clientes reservan desde el link de tu barbería, confirman por correo y la cita entra al Google Calendar del barbero.">
-<meta property="og:type" content="website">
-<meta property="og:title" content="BarberFlow: agenda en línea para barberías en Colombia">
-<meta property="og:description" content="Reservas desde el link de tu barbería, confirmación por correo y citas en Google Calendar.">
-<meta property="og:image" content="share.jpg">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#ffffff">
-<!-- <link rel="canonical" href="https://[dominio de BarberFlow]/"> : pendiente hasta tener el dominio -->
-<meta name="site-kind" content="software">
-<meta name="page-type" content="software">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wdth,wght@85..100,400..600&display=swap">
-<link rel="stylesheet" href="assets/system.css">
-<link rel="stylesheet" href="assets/ui/cards.css">
-<link rel="stylesheet" href="assets/motion/motion.css">
-<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
-<link rel="stylesheet" href="assets/layout/layout.css">
-<link rel="stylesheet" href="assets/icons/icon.css">
-<style>
-:root {
-  --p-bg: #ffffff; --p-surface: #f3f5f8; --p-ink: #111318; --p-muted: #5d6470;
-  --p-accent: #2563eb; --p-accent-ink: #ffffff; --p-action: #2563eb; --p-action-ink: #ffffff;
-  --p-inv-bg: #101217; --p-inv-surface: #181b22; --p-inv-ink: #f3f4f6; --p-inv-muted: #a3a9b4;
-  --p-inv-accent: #ffffff; --p-inv-accent-ink: #101217; --p-inv-action: #ffffff; --p-inv-action-ink: #101217;
-  --font-display: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
-  --font-text: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --display-weight: 500;
-  --display-tracking: -0.025em;
-  --ly-scale: 0.98;
-}
-</style>
-<link rel="stylesheet" href="assets/ui/base.css">
-<link rel="stylesheet" href="assets/ui/window/fragment.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BarberFlow: agenda en línea para barberías en Colombia</title>
+  <meta name="description"
+    content="Tus clientes reservan desde el link de tu barbería, confirman por correo y la cita entra al Google Calendar del barbero.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="BarberFlow: agenda en línea para barberías en Colombia">
+  <meta property="og:description"
+    content="Reservas desde el link de tu barbería, confirmación por correo y citas en Google Calendar.">
+  <meta property="og:image" content="share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#ffffff">
+  <!-- <link rel="canonical" href="https://[dominio de BarberFlow]/"> : pendiente hasta tener el dominio -->
+  <meta name="site-kind" content="software">
+  <meta name="page-type" content="software">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="assets/system.css">
+  <link rel="stylesheet" href="assets/ui/cards.css">
+  <link rel="stylesheet" href="assets/motion/motion.css">
+  <link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+  <link rel="stylesheet" href="assets/layout/layout.css">
+  <link rel="stylesheet" href="assets/icons/icon.css">
+  <style>
+    :root {
+      --p-bg: #ffffff;
+      --p-surface: #f3f5f8;
+      --p-ink: #111318;
+      --p-muted: #5d6470;
+      --p-accent: #2563eb;
+      --p-accent-ink: #ffffff;
+      --p-action: #2563eb;
+      --p-action-ink: #ffffff;
+      --p-inv-bg: #101217;
+      --p-inv-surface: #181b22;
+      --p-inv-ink: #f3f4f6;
+      --p-inv-muted: #a3a9b4;
+      --p-inv-accent: #ffffff;
+      --p-inv-accent-ink: #101217;
+      --p-inv-action: #ffffff;
+      --p-inv-action-ink: #101217;
+      --font-display: "Plus Jakarta Sans", "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+      --font-text: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+      --display-weight: 700;
+      --display-tracking: -0.03em;
+      --ly-scale: 1;
+    }
+  </style>
+  <link rel="stylesheet" href="assets/ui/base.css">
+  <link rel="stylesheet" href="assets/ui/window/fragment.css">
 
-<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+  <link rel="stylesheet" href="assets/ui/notify/fragment.css">
 
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
-<script src="assets/backgrounds/backgrounds.js"></script>
-<style>
-  /* app-frame (sections-library.md, app-frame) */
-  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
-  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
-  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
-  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
-  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
-  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
-  @media (max-width: 1023px) {
-    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .app > .app__pane--list { max-height: 252px; }
-    .app > .app__pane--list::after { display: none; }
-    .app .ui-win__side { display: none; }
-    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
-    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
-  }
-  @media (max-width: 639px) {
-    .app.ui { grid-template-rows: minmax(0, 1fr); }
-    .app > .app__pane--list { display: none; }
-    .app > .app__pane + .app__pane { border-top: 0; }
-  }
+  <script>document.documentElement.classList.add('m-enter'); setTimeout(() => document.documentElement.classList.add('m-enter-done'), 700)</script>
+  <script src="assets/backgrounds/backgrounds.js"></script>
+  <style>
+    /* app-frame (sections-library.md, app-frame) */
+    .app.ui {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      margin-top: var(--s-7);
+      background: var(--u-bg);
+      border: 1px solid var(--u-border);
+      border-radius: var(--u-r);
+      box-shadow: var(--u-shadow);
+    }
 
-  /* card groups */
-  #funciones .panel { --p-h: 300px; }
-  #reserva .panel { --p-h: 300px; }
-  @media (max-width: 639px) { #funciones .panel { --p-h: 200px; } #reserva .panel { --p-h: 296px; } }
+    .app>.app__pane {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
 
-  /* inside the visuals: BarberFlow's own screens drawn as live HTML */
-  .bf { font-family: var(--font-text); font-size: 13px; line-height: 1.4; color: var(--u-ink, #111318); }
-  .bf-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--u-line, #e5e7eb); }
-  .bf-head b { font-weight: 500; font-size: 14px; }
-  .bf-head small { margin-left: auto; color: var(--u-muted, #5d6470); font-size: 12px; }
-  .bf-logo { width: 28px; height: 28px; border-radius: 8px; background: #111318; color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 500; flex: none; }
-  .bf-body { padding: 14px 16px; display: grid; gap: 12px; }
-  .bf-label { font-size: 12px; color: var(--u-muted, #5d6470); }
-  .bf-svc { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--u-border, #e3e5ea); border-radius: 10px; }
-  .bf-svc.is-on { border-color: var(--p-accent); box-shadow: inset 0 0 0 1px var(--p-accent); }
-  .bf-svc span { color: var(--u-muted, #5d6470); font-size: 12px; }
-  .bf-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .bf-slot { text-align: center; padding: 8px 0; border: 1px solid var(--u-border, #e3e5ea); border-radius: 8px; font-size: 12px; }
-  .bf-slot.is-off { color: color-mix(in oklab, var(--u-ink, #111) 35%, transparent); text-decoration: line-through; background: var(--u-fill, #f6f7f9); }
-  .bf-slot.is-on { background: var(--p-accent); border-color: var(--p-accent); color: #fff; }
-  .bf-btn { display: block; text-align: center; padding: 10px 12px; border-radius: 10px; background: #111318; color: #fff; font-weight: 500; font-size: 13px; }
-  .bf-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--u-line, #eceef2); }
-  .bf-row:last-child { border-bottom: 0; }
-  .bf-row b { font-weight: 500; }
-  .bf-row .bf-time { width: 92px; flex: none; font-variant-numeric: tabular-nums; }
-  .bf-row .bf-muted { color: var(--u-muted, #5d6470); font-size: 12px; }
-  .bf-pause { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--u-fill-2, #eef0f3); white-space: nowrap; }
-  .bf-mail { display: grid; gap: 10px; padding: 16px; }
-  .bf-mail__from { display: flex; align-items: center; gap: 10px; }
-  .bf-mail__from img { width: 28px; height: 22px; }
-  .bf-mail h4 { margin: 0; font-size: 15px; font-weight: 500; }
-  .bf-event { display: grid; gap: 4px; padding: 12px 14px; border-left: 3px solid var(--p-accent); background: var(--u-tint, #e8effd); border-radius: 8px; }
-  .bf-event b { font-weight: 500; }
-  .bf-wa { display: grid; gap: 10px; padding: 14px 16px; background: #efeae2; }
-  .bf-wa__msg { justify-self: end; max-width: 88%; padding: 8px 10px; border-radius: 10px 10px 2px 10px; background: #d9fdd3; color: #111b21; font-size: 13px; }
-  .bf .bf-muted, .bf .bf-label { color: #4a505b; }
-  .bf-linkframe { flex: 1 1 0; min-height: 260px; }
-  #panel .bf-row .bf-time { width: 136px; }
-  @media (min-width: 640px) and (max-width: 1279px) { #reserva { --h: 2 } }
-  @media (max-width: 359px) { #contacto .bf-linkframe { display: none; } }
-  @media (max-width: 639px) {
-    .app .bf-row:nth-child(n+6) { display: none; }
-    #contacto .bf-linkframe { min-height: max(260px, calc(200lvh - 1050px)); }
-    #reserva { --hm: 2; }
-    #faq .stack-4 > p, #faq .stack-4 > .link { display: none; }
-  }
-  .bf-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .bf-kpi { padding: 12px; border: 1px solid var(--u-border, #e3e5ea); border-radius: 10px; display: grid; gap: 4px; }
-  .bf-kpi strong { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .bf-chip { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--u-fill-2, #eef0f3); white-space: nowrap; }
-  .bf-chip.is-ok { background: #dcfce7; color: #166534; }
-  .bf-chip.is-wait { background: #fef3c7; color: #92400e; }
-  .bf-wa-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 9px; border-radius: 999px; background: #25d366; color: #fff; white-space: nowrap; }
-  .bf-wa-btn img { width: 14px; height: 14px; filter: brightness(0) invert(1); }
-  @media (max-width: 639px) {
-    #panel .bf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    #panel .bf-kpi:nth-child(3), #panel .bf-wa-btn, #panel .bf-row .bf-muted { display: none; }
-    #panel .bf-row .bf-time { width: auto; }
-  }
-  .bf-link { display: grid; gap: 12px; padding: 16px; }
-  .bf-url { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--u-border, #e3e5ea); border-radius: 10px; font-family: var(--font-mono); font-size: 13px; }
-  .bf-url svg { width: 14px; height: 14px; flex: none; }
-  .bf-shop { display: flex; align-items: center; gap: 12px; }
-  .bf-shop .bf-logo { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
-  .bf-shop b { display: block; font-size: 15px; font-weight: 500; }
-  .hero__media .stage { inset: 0; }
-  .hero__media { background: var(--ground-bg, #d9ccb7); }
-</style>
+    .app>.app__pane+.app__pane {
+      border-left: 1px solid var(--u-line);
+    }
+
+    .app>.app__pane>.ui-panel {
+      width: 100%;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .app>.app__pane::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 64px;
+      background: linear-gradient(transparent, var(--u-bg));
+      pointer-events: none;
+    }
+
+    @media (min-width: 1024px) and (max-width: 1279px) {
+      .app.ui {
+        grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      }
+    }
+
+    @media (max-width: 1023px) {
+      .app.ui {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+
+      .app>.app__pane--list {
+        max-height: 252px;
+      }
+
+      .app>.app__pane--list::after {
+        display: none;
+      }
+
+      .app .ui-win__side {
+        display: none;
+      }
+
+      .app .ui-win__body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .app>.app__pane+.app__pane {
+        border-left: 0;
+        border-top: 1px solid var(--u-line);
+      }
+    }
+
+    @media (max-width: 639px) {
+      .app.ui {
+        grid-template-rows: minmax(0, 1fr);
+      }
+
+      .app>.app__pane--list {
+        display: none;
+      }
+
+      .app>.app__pane+.app__pane {
+        border-top: 0;
+      }
+    }
+
+    /* card groups */
+    #funciones .panel {
+      --p-h: 300px;
+    }
+
+    #reserva .panel {
+      --p-h: 300px;
+    }
+
+    @media (max-width: 639px) {
+      #funciones .panel {
+        --p-h: 200px;
+      }
+
+      #reserva .panel {
+        --p-h: 296px;
+      }
+    }
+
+    /* inside the visuals: BarberFlow's own screens drawn as live HTML */
+    .bf {
+      font-family: var(--font-text);
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--u-ink, #111318);
+    }
+
+    .bf-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--u-line, #e5e7eb);
+    }
+
+    .bf-head b {
+      font-weight: 500;
+      font-size: 14px;
+    }
+
+    .bf-head small {
+      margin-left: auto;
+      color: var(--u-muted, #5d6470);
+      font-size: 12px;
+    }
+
+    .bf-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #111318;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 500;
+      flex: none;
+    }
+
+    .bf-body {
+      padding: 14px 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .bf-label {
+      font-size: 12px;
+      color: var(--u-muted, #5d6470);
+    }
+
+    .bf-svc {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--u-border, #e3e5ea);
+      border-radius: 10px;
+    }
+
+    .bf-svc.is-on {
+      border-color: var(--p-accent);
+      box-shadow: inset 0 0 0 1px var(--p-accent);
+    }
+
+    .bf-svc span {
+      color: var(--u-muted, #5d6470);
+      font-size: 12px;
+    }
+
+    .bf-slots {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .bf-slot {
+      text-align: center;
+      padding: 8px 0;
+      border: 1px solid var(--u-border, #e3e5ea);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .bf-slot.is-off {
+      color: color-mix(in oklab, var(--u-ink, #111) 35%, transparent);
+      text-decoration: line-through;
+      background: var(--u-fill, #f6f7f9);
+    }
+
+    .bf-slot.is-on {
+      background: var(--p-accent);
+      border-color: var(--p-accent);
+      color: #fff;
+    }
+
+    .bf-btn {
+      display: block;
+      text-align: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #111318;
+      color: #fff;
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    .bf-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--u-line, #eceef2);
+    }
+
+    .bf-row:last-child {
+      border-bottom: 0;
+    }
+
+    .bf-row b {
+      font-weight: 500;
+    }
+
+    .bf-row .bf-time {
+      width: 92px;
+      flex: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bf-row .bf-muted {
+      color: var(--u-muted, #5d6470);
+      font-size: 12px;
+    }
+
+    .bf-pause {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--u-fill-2, #eef0f3);
+      white-space: nowrap;
+    }
+
+    .bf-mail {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+    }
+
+    .bf-mail__from {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bf-mail__from img {
+      width: 28px;
+      height: 22px;
+    }
+
+    .bf-mail h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .bf-event {
+      display: grid;
+      gap: 4px;
+      padding: 12px 14px;
+      border-left: 3px solid var(--p-accent);
+      background: var(--u-tint, #e8effd);
+      border-radius: 8px;
+    }
+
+    .bf-event b {
+      font-weight: 500;
+    }
+
+    .bf-wa {
+      display: grid;
+      gap: 10px;
+      padding: 14px 16px;
+      background: #efeae2;
+    }
+
+    .bf-wa__msg {
+      justify-self: end;
+      max-width: 88%;
+      padding: 8px 10px;
+      border-radius: 10px 10px 2px 10px;
+      background: #d9fdd3;
+      color: #111b21;
+      font-size: 13px;
+    }
+
+    .bf .bf-muted,
+    .bf .bf-label {
+      color: #4a505b;
+    }
+
+    .bf-linkframe {
+      flex: 1 1 0;
+      min-height: 260px;
+    }
+
+    #panel .bf-row .bf-time {
+      width: 136px;
+    }
+
+    @media (min-width: 640px) and (max-width: 1279px) {
+      #reserva {
+        --h: 2
+      }
+    }
+
+    @media (max-width: 359px) {
+      #contacto .bf-linkframe {
+        display: none;
+      }
+    }
+
+    @media (max-width: 639px) {
+      .app .bf-row:nth-child(n+6) {
+        display: none;
+      }
+
+      #contacto .bf-linkframe {
+        min-height: max(260px, calc(200lvh - 1050px));
+      }
+
+      #reserva {
+        --hm: 2;
+      }
+
+      #faq .stack-4>p,
+      #faq .stack-4>.link {
+        display: none;
+      }
+    }
+
+    .bf-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .bf-kpi {
+      padding: 12px;
+      border: 1px solid var(--u-border, #e3e5ea);
+      border-radius: 10px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .bf-kpi strong {
+      font-size: 20px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bf-chip {
+      margin-left: auto;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--u-fill-2, #eef0f3);
+      white-space: nowrap;
+    }
+
+    .bf-chip.is-ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .bf-chip.is-wait {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .bf-wa-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #25d366;
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    .bf-wa-btn img {
+      width: 14px;
+      height: 14px;
+      filter: brightness(0) invert(1);
+    }
+
+    @media (max-width: 639px) {
+      #panel .bf-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #panel .bf-kpi:nth-child(3),
+      #panel .bf-wa-btn,
+      #panel .bf-row .bf-muted {
+        display: none;
+      }
+
+      #panel .bf-row .bf-time {
+        width: auto;
+      }
+    }
+
+    .bf-link {
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+    }
+
+    .bf-url {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--u-border, #e3e5ea);
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .bf-url svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+    }
+
+    .bf-shop {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bf-shop .bf-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 15px;
+    }
+
+    .bf-shop b {
+      display: block;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .hero__media .stage {
+      inset: 0;
+    }
+
+    .hero__media {
+      background: var(--ground-bg, #d9ccb7);
+    }
+
+    /* =========================================================
+     REDESIGN COMERCIAL Y OPTIMIZACIÓN DE ESPACIOS BARBERFLOW
+     ========================================================= */
+    html, body {
+      overflow-x: hidden !important;
+      width: 100% !important;
+      max-width: 100vw !important;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    img, svg, video, canvas {
+      max-width: 100%;
+      height: auto;
+    }
+
+    :root {
+      --padt: 68px;
+      --padb: 68px;
+      --head-gap: 32px;
+      --ly-head-gap: 32px;
+      --t-h1: clamp(34px, 3.2vw + 20px, 54px);
+      --t-h2: clamp(26px, 2vw + 18px, 38px);
+      --t-h3: 20px;
+    }
+
+    /* 1. Aislamiento Total de Secciones en Contenedores Independientes (py-16 md:py-24) */
+    main {
+      display: flex !important;
+      flex-direction: column !important;
+      position: relative !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow-x: clip !important;
+    }
+
+    main > section,
+    main > .section,
+    main > .hero,
+    main > :is(section, .section, .hero, .section--hero),
+    section.hero,
+    section#funciones,
+    section#reserva,
+    section#panel,
+    section#faq,
+    section#contacto {
+      display: block !important;
+      position: relative !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      padding-top: clamp(64px, 7vw, 96px) !important;   /* py-16 md:py-24 */
+      padding-bottom: clamp(64px, 7vw, 96px) !important;/* py-16 md:py-24 */
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      clear: both !important;
+      box-sizing: border-box !important;
+      overflow: visible !important;
+    }
+
+    /* Anulación total de alturas y grids forzados por system.css (g2, 100svh, 200svh) */
+    main > :is(section, .section).g2,
+    main > :is(section, .section).g2m,
+    main > :is(section, .section).g2 > :is(.wrap, .container),
+    main > :is(section, .section) > :is(.wrap, .container),
+    main > .hero > .wrap,
+    :is(.hero, .section--hero) > .wrap,
+    .hero > .wrap {
+      display: block !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      position: relative !important;
+      grid-template-rows: none !important;
+      grid-template-columns: none !important;
+      row-gap: 0 !important;
+    }
+
+    /* Contenedor .wrap perfectamente centrado con margen automático */
+    .wrap,
+    .container,
+    main > section > .wrap,
+    main > section > .container {
+      width: min(100% - 48px, 1200px) !important;
+      max-width: 1200px !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      box-sizing: border-box !important;
+      height: auto !important;
+      min-height: 0 !important;
+      position: relative !important;
+    }
+
+    @media (max-width: 640px) {
+      .wrap,
+      .container,
+      main > section > .wrap,
+      main > section > .container {
+        width: min(100% - 32px, 1200px) !important;
+      }
+    }
+
+    .fill,
+    .group,
+    .group>.fill,
+    main> :is(section, .section)>.wrap>.fill,
+    .frame,
+    .frame--fill {
+      flex: none !important;
+      height: auto !important;
+      min-height: 0 !important;
+    }
+
+    .stage,
+    .stage--fade-b,
+    .stage--fade-r,
+    .stage--fade-br,
+    .panel>.stage,
+    .frame>.stage {
+      position: static !important;
+      inset: auto !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      display: block !important;
+      -webkit-mask: none !important;
+      mask: none !important;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+      overflow: visible !important;
+    }
+
+    .stage>*,
+    .at-rise,
+    .at-corner,
+    .to-edge {
+      position: static !important;
+      inset: auto !important;
+      bottom: auto !important;
+      left: auto !important;
+      top: auto !important;
+      right: auto !important;
+      transform: none !important;
+    }
+
+    /* Separación de cabeceras de sección para que nunca se encimen */
+    .section-head,
+    main > .section .section-head,
+    #funciones .section-head {
+      margin-bottom: 36px !important;
+      position: relative !important;
+      z-index: 2 !important;
+      clear: both !important;
+    }
+
+    #funciones .wrap > .group {
+      display: block !important;
+      height: auto !important;
+      min-height: 0 !important;
+      margin-bottom: 28px !important;
+    }
+
+    #funciones .wrap > .group + .grid {
+      margin-top: 0 !important;
+    }
+
+    /* 2. Tipografía con jerarquía más fuerte y nítida */
+    h1,
+    h2,
+    h3,
+    .t-h1,
+    .t-h2 {
+      font-family: var(--font-display) !important;
+      font-weight: 700 !important;
+      color: #0f172a;
+    }
+
+    .footer--dark h2,
+    .footer--dark h3,
+    .footer--dark .nav__logo {
+      color: #ffffff !important;
+    }
+
+    p {
+      color: #475569;
+    }
+
+    .footer--dark p {
+      color: #cbd5e1;
+    }
+
+    /* 3. Hero Section independiente y con espaciado vertical completo */
+    main > section.hero,
+    main > section#hero,
+    .hero.hero--split,
+    .bf-hero-section {
+      padding-top: calc(var(--nav, 72px) + clamp(44px, 5.5vw, 76px)) !important;
+      padding-bottom: clamp(64px, 7vw, 96px) !important;
+      background:
+        radial-gradient(ellipse 70% 60% at 80% 15%, rgba(37, 99, 235, 0.12), transparent 60%),
+        radial-gradient(ellipse 50% 50% at 10% 85%, rgba(16, 185, 129, 0.08), transparent 60%),
+        linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%) !important;
+      border-bottom: 0 !important;
+      position: relative !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+    }
+
+    .hero-text.hero__grid {
+      align-items: center !important;
+      align-content: center !important;
+      row-gap: 36px !important;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 600;
+      width: fit-content;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+    }
+
+    .hero-badge__dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    }
+
+    .hero__text>*+* {
+      margin-top: 16px !important;
+    }
+
+    .hero__text>.btn-row {
+      margin-top: 24px !important;
+    }
+
+    .hero__lead {
+      color: #334155 !important;
+      font-size: 17px !important;
+      line-height: 1.6 !important;
+    }
+
+    /* Contenedor y Mockup Completo del Hero (100% visible sin cortes en Desktop y Móvil) */
+    .hero__media {
+      position: relative !important;
+      height: auto !important;
+      min-height: auto !important;
+      max-height: none !important;
+      padding: 32px 24px 64px !important;
+      border-radius: 22px !important;
+      background: linear-gradient(145deg, #dbeafe 0%, #e0e7ff 55%, #ede9fe 100%) !important;
+      border: 1px solid rgba(37, 99, 235, 0.16) !important;
+      box-shadow: 0 24px 48px -12px rgba(37, 99, 235, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+      overflow: visible !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      box-sizing: border-box !important;
+    }
+
+    .hero__mockup-wrapper {
+      position: relative !important;
+      width: 100% !important;
+      height: auto !important;
+      display: flex !important;
+      justify-content: center !important;
+      overflow: visible !important;
+    }
+
+    .hero__media .hero-mockup-card,
+    .hero__media .ui.ui-panel {
+      position: relative !important;
+      display: block !important;
+      width: 100% !important;
+      max-width: 400px !important;
+      height: auto !important;
+      min-height: auto !important;
+      max-height: none !important;
+      border-radius: 18px !important;
+      border: 1px solid rgba(15, 23, 42, 0.08) !important;
+      box-shadow: 0 20px 38px -10px rgba(15, 23, 42, 0.16) !important;
+      background: #ffffff !important;
+      overflow: visible !important;
+    }
+
+    .hero__media .ly-float {
+      position: absolute !important;
+      bottom: 18px !important;
+      right: 22px !important;
+      left: auto !important;
+      z-index: 10 !important;
+      border-radius: 14px !important;
+      box-shadow: 0 14px 28px -4px rgba(15, 23, 42, 0.18) !important;
+      border: 1px solid rgba(15, 23, 42, 0.08) !important;
+      background: #ffffff !important;
+    }
+
+    /* Divisor limpio y estético entre secciones */
+    .bf-section-divider-clean {
+      width: 100% !important;
+      height: 1px !important;
+      background: linear-gradient(90deg, transparent, rgba(37, 99, 235, 0.18) 20%, rgba(37, 99, 235, 0.18) 80%, transparent) !important;
+      margin: 0 !important;
+      position: relative !important;
+      z-index: 3 !important;
+      clear: both !important;
+    }
+
+    /* 4. Fondos alternados con vida y contraste entre secciones */
+    #agenda {
+      background: #ffffff;
+    }
+
+    main > section#funciones,
+    section#funciones.bf-features-section {
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+      border-top: 1px solid rgba(15, 23, 42, 0.05);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+      padding-top: clamp(64px, 7vw, 96px) !important;
+      padding-bottom: clamp(64px, 7vw, 96px) !important;
+      margin: 0 !important;
+      position: relative !important;
+      z-index: 1 !important;
+    }
+    
+    #reserva {
+      background: #ffffff;
+    }
+
+    #panel {
+      background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%) !important;
+      border-top: 1px solid rgba(37, 99, 235, 0.08);
+      border-bottom: 1px solid rgba(37, 99, 235, 0.08);
+    }
+
+    #faq {
+      background: #ffffff;
+    }
+
+    #contacto {
+      background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%) !important;
+      border-top: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    /* 5. Tarjetas modernas (rounded-2xl + drop-shadows + hover) */
+    .card {
+      border-radius: 18px !important;
+      background: #ffffff !important;
+      border: 1px solid rgba(15, 23, 42, 0.08) !important;
+      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.04), 0 12px 26px -6px rgba(15, 23, 42, 0.07) !important;
+      padding: 24px !important;
+      transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), box-shadow 0.25s cubic-bezier(.2, .8, .2, 1) !important;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 36px -8px rgba(37, 99, 235, 0.14), 0 8px 16px -4px rgba(15, 23, 42, 0.06) !important;
+    }
+
+    .card>h3 {
+      font-weight: 700 !important;
+      font-size: 19px !important;
+      color: #0f172a !important;
+    }
+
+    .card>p {
+      min-height: 0 !important;
+      color: #475569 !important;
+      font-size: 15px !important;
+      line-height: 1.55 !important;
+    }
+
+    /* Alineación limpia de Mockups dentro de las tarjetas sin cortes */
+    .card>.panel,
+    #funciones .panel,
+    #reserva .panel {
+      --p-h: auto !important;
+      min-height: 0 !important;
+      height: auto !important;
+      margin-top: 20px !important;
+      margin-bottom: 0 !important;
+      padding: 18px !important;
+      border-radius: 14px !important;
+      background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%) !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+
+    .panel .stage,
+    .panel .at-rise,
+    .panel .at-corner {
+      position: static !important;
+      inset: auto !important;
+      transform: none !important;
+      width: 100% !important;
+      height: auto !important;
+      display: flex !important;
+      justify-content: center !important;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+    }
+
+    .panel .ui {
+      width: 100% !important;
+      max-width: 100% !important;
+      border-radius: 12px !important;
+      border: 1px solid rgba(15, 23, 42, 0.08) !important;
+      box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.12) !important;
+      background: #ffffff !important;
+    }
+
+    /* Agenda App Mockup */
+    .app.ui {
+      display: grid !important;
+      margin-top: 28px !important;
+      border-radius: 18px !important;
+      border: 1px solid rgba(15, 23, 42, 0.1) !important;
+      box-shadow: 0 20px 44px -10px rgba(15, 23, 42, 0.12) !important;
+      height: auto !important;
+      max-height: 440px !important;
+      overflow: hidden !important;
+    }
+
+    /* Panel del dueño Mockup */
+    #panel .grid.fill {
+      align-items: center !important;
+      row-gap: 28px !important;
+    }
+
+    #panel .frame {
+      height: auto !important;
+      min-height: 0 !important;
+      padding: 24px !important;
+      border-radius: 20px !important;
+      background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%) !important;
+      border: 1px solid rgba(37, 99, 235, 0.15) !important;
+      box-shadow: 0 20px 38px -10px rgba(37, 99, 235, 0.15) !important;
+    }
+
+    #panel .frame .stage,
+    #panel .frame .at-corner {
+      position: static !important;
+      transform: none !important;
+      width: 100% !important;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+    }
+
+    #panel .frame .ui {
+      width: 100% !important;
+      max-width: 100% !important;
+      border-radius: 14px !important;
+      box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.14) !important;
+    }
+
+    /* 6. Llamados a la Acción (CTAs) con mayor relieve y hover */
+    .btn {
+      border-radius: 12px !important;
+      font-weight: 600 !important;
+      height: 48px !important;
+      padding: 0 22px !important;
+      transition: transform 0.2s cubic-bezier(.2, .8, .2, 1), box-shadow 0.2s cubic-bezier(.2, .8, .2, 1), background 0.2s ease !important;
+    }
+
+    /* Centrado horizontal perfecto de los enlaces de la barra de navegación */
+    @media (min-width: 1024px) {
+      .nav__bar {
+        display: grid !important;
+        grid-template-columns: 1fr auto 1fr !important;
+        align-items: center !important;
+        height: 100% !important;
+        width: 100% !important;
+      }
+
+      .nav__logo {
+        grid-column: 1 !important;
+        justify-self: start !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.025em;
+      }
+
+      .nav__links {
+        grid-column: 2 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 18px !important;
+        height: 100% !important;
+        margin: 0 auto !important;
+        flex: none !important;
+      }
+
+      .nav__link {
+        font-size: 14.5px !important;
+        font-weight: 500 !important;
+        color: #334155 !important;
+        transition: color 0.15s ease !important;
+      }
+
+      .nav__link:hover {
+        color: #2563eb !important;
+      }
+
+      .nav__actions {
+        grid-column: 3 !important;
+        justify-self: end !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 16px !important;
+      }
+    }
+
+    .nav__actions .btn {
+      height: 40px !important;
+      padding: 0 18px !important;
+      border-radius: 10px !important;
+    }
+
+    .btn--primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+      color: #ffffff !important;
+      border: none !important;
+      box-shadow: 0 10px 22px -6px rgba(37, 99, 235, 0.55) !important;
+    }
+
+    .btn--primary:hover {
+      transform: translateY(-2px) !important;
+      box-shadow: 0 16px 30px -6px rgba(37, 99, 235, 0.65) !important;
+      filter: brightness(1.06);
+    }
+
+    .btn--secondary {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border: 1.5px solid #cbd5e1 !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+    }
+
+    .btn--secondary:hover {
+      border-color: #2563eb !important;
+      color: #2563eb !important;
+      background: #eff6ff !important;
+      transform: translateY(-2px) !important;
+    }
+
+    .bf-btn {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+      color: #ffffff !important;
+      font-weight: 600 !important;
+      border-radius: 10px !important;
+      box-shadow: 0 8px 18px -4px rgba(37, 99, 235, 0.4) !important;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* 7. Sección de Contacto Rediseñada (Compacta y de Alta Confianza) */
+    .contact-card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 40px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.1);
+    }
+
+    .contact-benefits {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .contact-benefit {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: #1e293b;
+    }
+
+    .contact-benefit__ico {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #dcfce7;
+      color: #15803d;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .btn-wa-direct {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #25d366 0%, #16a34a 100%);
+      color: #ffffff !important;
+      font-weight: 600;
+      font-size: 14.5px;
+      box-shadow: 0 10px 22px -6px rgba(22, 163, 74, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      width: fit-content;
+      margin-bottom: 20px;
+    }
+
+    .btn-wa-direct:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 28px -6px rgba(22, 163, 74, 0.55);
+    }
+
+    #contacto .bf-linkframe {
+      min-height: 0 !important;
+      height: auto !important;
+      flex: 0 0 auto !important;
+      padding: 18px !important;
+      border-radius: 16px !important;
+      background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%) !important;
+      border: 1px solid rgba(37, 99, 235, 0.14);
+    }
+
+    #contacto .bf-linkframe .stage,
+    #contacto .bf-linkframe .at-rise {
+      position: static !important;
+      transform: none !important;
+      width: 100% !important;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
+    }
+
+    #contacto .bf-linkframe .ui {
+      width: 100% !important;
+      max-width: 100% !important;
+      border-radius: 12px !important;
+      box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.12) !important;
+    }
+
+    #contacto .form {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 28px;
+      display: grid;
+      gap: 14px;
+    }
+
+    #contacto .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    #contacto .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+      display: block;
+    }
+
+    #contacto .field input {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      font-size: 14.5px;
+      color: #0f172a;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #contacto .field input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    /* 8. Botón Flotante Oficial de WhatsApp con animación pulse */
+    .wa-float {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .wa-float__tooltip {
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
+      opacity: 0;
+      transform: translateX(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .wa-float:hover .wa-float__tooltip {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .wa-float__btn {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #25d366 0%, #16a34a 100%);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 26px rgba(22, 163, 74, 0.45);
+      transition: transform 0.2s cubic-bezier(.2, .8, .2, 1), box-shadow 0.2s ease;
+    }
+
+    .wa-float:hover .wa-float__btn {
+      transform: scale(1.08);
+      box-shadow: 0 14px 32px rgba(22, 163, 74, 0.55);
+    }
+
+    .wa-float__btn::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 2px solid rgba(37, 211, 102, 0.65);
+      animation: bf-wa-pulse 2.2s infinite ease-out;
+      pointer-events: none;
+    }
+
+    @keyframes bf-wa-pulse {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.9;
+      }
+
+      70% {
+        transform: scale(1.3);
+        opacity: 0;
+      }
+
+      100% {
+        transform: scale(1.35);
+        opacity: 0;
+      }
+    }
+
+    /* 9. Footer Centralizado, Organizado y Moderno */
+    footer.bf-footer,
+    footer.footer.closing {
+      background: #090d16 !important;
+      color: #e2e8f0 !important;
+      padding: 72px 24px 36px !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+      display: block !important;
+      width: 100% !important;
+      position: relative !important;
+      box-sizing: border-box !important;
+      height: auto !important;
+      min-height: 0 !important;
+    }
+
+    .bf-footer__container {
+      max-width: 1140px;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .bf-footer__cta {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .bf-footer__badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #60a5fa;
+      margin-bottom: 18px;
+      letter-spacing: 0.02em;
+    }
+
+    .bf-footer__cta h2 {
+      font-family: var(--font-display, inherit) !important;
+      font-size: clamp(28px, 3.6vw, 44px) !important;
+      font-weight: 800 !important;
+      color: #ffffff !important;
+      line-height: 1.18 !important;
+      letter-spacing: -0.025em;
+      margin: 0 0 14px 0 !important;
+      text-align: center !important;
+    }
+
+    .bf-footer__cta p {
+      font-size: 16.5px !important;
+      color: #94a3b8 !important;
+      line-height: 1.6 !important;
+      max-width: 600px !important;
+      margin: 0 auto 26px !important;
+      text-align: center !important;
+    }
+
+    .bf-footer__cta-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .bf-footer__btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 26px;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .bf-footer__btn--primary {
+      background: #2563eb;
+      color: #ffffff !important;
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.4);
+    }
+
+    .bf-footer__btn--primary:hover {
+      background: #1d4ed8;
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.55);
+    }
+
+    .bf-footer__btn--secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f1f5f9 !important;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(8px);
+    }
+
+    .bf-footer__btn--secondary:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff !important;
+      transform: translateY(-2px);
+    }
+
+    .bf-footer__divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12) 15%, rgba(255, 255, 255, 0.12) 85%, transparent);
+      margin-bottom: 44px;
+    }
+
+    .bf-footer__grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 2.2fr 1fr 1fr 1fr;
+      gap: 44px;
+      align-items: start;
+      margin-bottom: 48px;
+      box-sizing: border-box;
+      text-align: left;
+    }
+
+    .bf-footer__brand-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .bf-footer__logo {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      font-family: var(--font-display, inherit);
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffffff !important;
+      letter-spacing: -0.03em;
+    }
+
+    .bf-logo-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #3b82f6;
+      margin-left: 4px;
+      display: inline-block;
+    }
+
+    .bf-footer__brand-desc {
+      font-size: 14.5px !important;
+      color: #94a3b8 !important;
+      line-height: 1.55 !important;
+      margin: 0 !important;
+      max-width: 320px;
+    }
+
+    .bf-footer__region {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 4px;
+    }
+
+    .bf-flag {
+      font-size: 15px;
+    }
+
+    .bf-footer__nav-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .bf-footer__col-title {
+      font-size: 13px !important;
+      font-weight: 700 !important;
+      color: #f8fafc !important;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 0 !important;
+    }
+
+    .bf-footer__nav-list {
+      list-style: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 10px !important;
+    }
+
+    .bf-footer__nav-list li {
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .bf-footer__nav-list a {
+      font-size: 14px !important;
+      color: #94a3b8 !important;
+      text-decoration: none !important;
+      transition: color 0.15s ease, transform 0.15s ease !important;
+      display: inline-block !important;
+      min-height: auto !important;
+    }
+
+    .bf-footer__nav-list a:hover {
+      color: #ffffff !important;
+      transform: translateX(3px);
+    }
+
+    .bf-footer__bottom {
+      width: 100%;
+      padding-top: 28px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .bf-footer__copyright {
+      font-size: 13.5px !important;
+      color: #94a3b8 !important;
+      margin: 0 !important;
+      font-weight: 500;
+    }
+
+    .bf-footer__disclaimer {
+      font-size: 12px !important;
+      color: #64748b !important;
+      margin: 0 !important;
+    }
+
+    @media (max-width: 900px) {
+      .bf-footer__grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 36px;
+      }
+
+      .bf-footer__brand-col {
+        grid-column: 1 / -1;
+        align-items: center;
+        text-align: center;
+      }
+
+      .bf-footer__brand-desc {
+        max-width: 480px;
+        text-align: center;
+      }
+
+      .bf-footer__nav-col {
+        align-items: center;
+        text-align: center;
+      }
+
+      .bf-footer__nav-list a:hover {
+        transform: none;
+      }
+    }
+
+    @media (max-width: 560px) {
+
+      footer.bf-footer,
+      footer.footer.closing {
+        padding: 52px 18px 28px !important;
+      }
+
+      .bf-footer__grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        text-align: center;
+      }
+
+      .bf-footer__cta-actions {
+        flex-direction: column;
+        width: 100%;
+      }
+
+      .bf-footer__btn {
+        width: 100%;
+      }
+    }
+
+    /* ========================================================
+       10. REGLAS RESPONSIVE COMPLETAS PARA MÓVILES Y TABLETS
+       ======================================================== */
+    @media (max-width: 1023px) {
+      /* Barra de navegación en tablets y móviles */
+      .nav__bar {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        height: 100% !important;
+        width: 100% !important;
+        gap: 12px !important;
+      }
+
+      .nav__logo {
+        font-size: 20px !important;
+        flex: none !important;
+      }
+
+      .nav:not(.is-open) .nav__actions {
+        display: flex !important;
+        margin-left: auto !important;
+      }
+
+      .nav:not(.is-open) .nav__actions > :not(.btn--primary) {
+        display: none !important;
+      }
+
+      .nav__actions .btn {
+        height: 38px !important;
+        padding: 0 14px !important;
+        font-size: 13.5px !important;
+        border-radius: 8px !important;
+      }
+
+      .nav__toggle {
+        display: inline-grid !important;
+        place-items: center !important;
+        width: 42px !important;
+        height: 42px !important;
+        border-radius: 10px !important;
+        border: 1px solid rgba(15, 23, 42, 0.15) !important;
+        background: transparent !important;
+        color: #0f172a !important;
+        cursor: pointer !important;
+        flex: none !important;
+      }
+
+      /* Hoja de menú desplegable en móvil */
+      .nav.is-open .nav__links {
+        display: flex !important;
+        flex-direction: column !important;
+        position: fixed !important;
+        top: var(--nav, 60px) !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        background: #ffffff !important;
+        padding: 24px 20px 140px !important;
+        overflow-y: auto !important;
+        z-index: 100 !important;
+      }
+
+      .nav.is-open .nav__item {
+        display: block !important;
+        border-bottom: 1px solid #f1f5f9 !important;
+      }
+
+      .nav.is-open .nav__link {
+        font-size: 18px !important;
+        font-weight: 600 !important;
+        color: #0f172a !important;
+        padding: 16px 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        width: 100% !important;
+      }
+
+      .nav.is-open .nav__actions {
+        display: grid !important;
+        gap: 10px !important;
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        background: #ffffff !important;
+        padding: 16px 20px calc(16px + env(safe-area-inset-bottom)) !important;
+        border-top: 1px solid #e2e8f0 !important;
+        z-index: 101 !important;
+      }
+
+      .nav.is-open .nav__actions .btn {
+        width: 100% !important;
+        height: 46px !important;
+        font-size: 15px !important;
+      }
+
+      .nav.is-open .nav__actions .nav__link {
+        justify-content: center !important;
+        font-size: 14.5px !important;
+        color: #64748b !important;
+      }
+    }
+
+    @media (max-width: 767px) {
+      /* Espaciado general de secciones en móviles */
+      main > section,
+      main > .section,
+      main > .hero,
+      main > :is(section, .section, .hero, .section--hero),
+      section.hero,
+      section#funciones,
+      section#reserva,
+      section#panel,
+      section#faq,
+      section#contacto {
+        padding-top: 48px !important;
+        padding-bottom: 48px !important;
+      }
+
+      .wrap,
+      .container,
+      main > section > .wrap,
+      main > section > .container {
+        width: min(100% - 32px, 1200px) !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+      }
+
+      /* Hero Section en móvil */
+      main > section.hero,
+      main > section#hero,
+      .hero.hero--split,
+      .bf-hero-section {
+        padding-top: calc(var(--nav, 60px) + 24px) !important;
+        padding-bottom: 44px !important;
+      }
+
+      .hero-text.hero__grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 28px !important;
+      }
+
+      .hero__text h1 {
+        font-size: clamp(28px, 7.5vw, 36px) !important;
+        line-height: 1.15 !important;
+      }
+
+      .hero__lead {
+        font-size: 15px !important;
+        line-height: 1.55 !important;
+      }
+
+      .hero__text > .btn-row {
+        display: flex !important;
+        flex-direction: column !important;
+        width: 100% !important;
+        gap: 12px !important;
+        margin-top: 20px !important;
+      }
+
+      .hero__text > .btn-row .btn {
+        width: 100% !important;
+        justify-content: center !important;
+        text-align: center !important;
+        height: 48px !important;
+      }
+
+      .hero__media {
+        padding: 20px 14px 60px !important;
+        border-radius: 18px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        margin-top: 16px !important;
+        overflow: visible !important;
+      }
+
+      .hero__mockup-wrapper {
+        width: 100% !important;
+        display: flex !important;
+        justify-content: center !important;
+      }
+
+      .hero__media .hero-mockup-card,
+      .hero__media .ui.ui-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        border-radius: 16px !important;
+        display: block !important;
+        height: auto !important;
+        min-height: auto !important;
+      }
+
+      .hero__media .ly-float {
+        position: absolute !important;
+        bottom: 12px !important;
+        right: 14px !important;
+        left: auto !important;
+        max-width: calc(100% - 28px) !important;
+        box-sizing: border-box !important;
+        z-index: 10 !important;
+        background: #ffffff !important;
+        border-radius: 12px !important;
+        box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.2) !important;
+        margin-top: 0 !important;
+      }
+
+      /* Sección Funciones (tarjetas en móvil) */
+      #funciones .section-head h2 {
+        font-size: clamp(24px, 6vw, 30px) !important;
+        line-height: 1.25 !important;
+      }
+
+      #funciones .grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 20px !important;
+      }
+
+      #funciones .card {
+        width: 100% !important;
+        padding: 20px 16px !important;
+        border-radius: 16px !important;
+        box-sizing: border-box !important;
+      }
+
+      #funciones .panel {
+        padding: 12px 8px !important;
+        margin-top: 16px !important;
+      }
+
+      #funciones .ui.ui-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+
+      /* Sección Reservas en 3 pasos */
+      #reserva .section-head h2 {
+        font-size: clamp(24px, 6vw, 30px) !important;
+      }
+
+      #reserva .grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 20px !important;
+      }
+
+      #reserva .card {
+        width: 100% !important;
+        padding: 20px 16px !important;
+        border-radius: 16px !important;
+      }
+
+      #reserva .panel {
+        padding: 12px 8px !important;
+        margin-top: 16px !important;
+      }
+
+      #reserva .ui.ui-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+
+      /* Sección Panel del Dueño */
+      #panel .grid.fill {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 24px !important;
+      }
+
+      #panel .frame {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 14px 10px !important;
+        border-radius: 16px !important;
+        box-sizing: border-box !important;
+      }
+
+      #panel .frame .ui,
+      #panel .ui.ui-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+
+      /* Sección Preguntas Frecuentes */
+      #faq .grid.grid--top {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 24px !important;
+      }
+
+      .faq__item {
+        padding: 16px !important;
+        border-radius: 12px !important;
+        margin-bottom: 12px !important;
+      }
+
+      .faq__item h3 {
+        font-size: 16px !important;
+      }
+
+      /* Sección Contacto / Demo */
+      .contact-card {
+        padding: 20px 14px !important;
+        border-radius: 18px !important;
+      }
+
+      .contact-card .grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 24px !important;
+      }
+
+      #contacto .form {
+        padding: 18px 14px !important;
+        border-radius: 14px !important;
+      }
+
+      #contacto .form-row-2 {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+      }
+
+      .btn-wa-direct {
+        width: 100% !important;
+        justify-content: center !important;
+      }
+
+      /* Botón Flotante de WhatsApp */
+      .wa-float {
+        bottom: 18px !important;
+        right: 18px !important;
+      }
+
+      .wa-float__btn {
+        width: 52px !important;
+        height: 52px !important;
+      }
+
+      .wa-float__tooltip {
+        display: none !important;
+      }
+    }
+  </style>
 </head>
+
 <body>
-<!-- type: software
+  <!-- type: software
      deal: hero split, nav nav-mega (nav-cards re-dealt: one product, not several), close close-type, footer footer-dark,
            rhythm space, buttons tonal, mark wordmark, ground sand, grounds hero bg-mist + funciones bg-band
      palette: white-link-blue con el azul propio de la app (#2563eb); type: plex (repartido a mano con los pesos de
            type.json: start.mjs no corre porque al kit le faltan assets/effects)
      moments: ninguno (al kit le falta assets/moments) -->
 
-<header class="nav">
-  <div class="wrap nav__bar">
-    <a class="skip-link" href="#top">Ir al contenido</a>
-    <a class="nav__logo" href="#top">BarberFlow</a>
-    <nav class="nav__links" aria-label="Principal">
-      <div class="nav__item"><a class="nav__link" href="#agenda">Agenda</a></div>
-      <div class="nav__item">
-        <a class="nav__link" href="#funciones">Funciones <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-        <div class="nav__menu">
-          <div class="wrap grid">
-            <div class="menu-col span-3">
-              <p class="t-label">Para tus clientes</p>
-              <a href="#reserva">Reserva en línea<span>Desde el link de tu barbería</span></a>
-              <a href="#funciones">Confirmación por correo<span>Un enlace confirma la cita</span></a>
-            </div>
-            <div class="menu-col span-3">
-              <p class="t-label">Para tu equipo</p>
-              <a href="#funciones">Google Calendar<span>Las citas en su calendario</span></a>
-              <a href="#funciones">Horarios y pausas<span>La semana de cada barbero</span></a>
-              <a href="#panel">Panel del dueño<span>Citas e ingresos del día</span></a>
-            </div>
-            <a class="menu-card span-3 start-10" href="#funciones">
-              <div class="panel"><div class="stage stage--fade-br"><div class="at-corner" style="--ax:24px;--ay:24px">
-                <div class="ui ui-panel bf" style="width:300px"><div class="bf-wa"><span class="bf-wa__msg">Hola Camilo, te escribimos por tu cita del sábado a las 10:30.</span></div></div>
-              </div></div></div>
-              <span class="t-card">Botón Contactar</span>
-              <span class="t-small muted">Abre WhatsApp con la cita escrita</span>
-            </a>
-          </div>
-        </div>
-      </div>
-      <div class="nav__item"><a class="nav__link" href="#reserva">Reservas</a></div>
-      <div class="nav__item"><a class="nav__link" href="#panel">Panel</a></div>
-      <div class="nav__item"><a class="nav__link" href="#faq">Preguntas</a></div>
-    </nav>
-    <div class="nav__actions">
-      <a class="nav__link" href="/login">Iniciar sesión</a>
-      <a class="btn btn--primary" href="#contacto">Solicitar una demo</a>
-    </div>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menú">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    </button>
-  </div>
-</header>
-
-<main id="top">
-  <section class="hero hero--split bg-mist" data-enter aria-labelledby="hero-h">
-    <div class="wrap"><div class="hero-text grid hero__grid">
-      <div class="hero__text span-5">
-        <h1 id="hero-h">Agenda en línea para barberías en Colombia</h1>
-        <p class="hero__lead">Tus clientes reservan desde el link de tu barbería: eligen servicio, barbero y una hora libre. Confirman por correo y la cita entra al Google Calendar del barbero.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="#contacto">Solicitar una demo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#reserva">Ver cómo se reserva</a></div>
-      </div>
-      <div class="hero__media span-6 start-7" data-visual>
-        <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:max(24px, 50% - 190px);--ay:48px;--ay-sm:24px">
-          <div class="ui ui-panel bf" role="img" aria-label="La página de reservas de una barbería: el servicio elegido y las horas libres del sábado">
-            <div class="bf-head"><span class="bf-logo">BE</span><b>Barbería Estilo Norte</b><small>Reservar</small></div>
-            <div class="bf-body">
-              <span class="bf-label">Servicio</span>
-              <div class="bf-svc is-on"><b>Corte y barba</b><span>45 min · $35.000</span></div>
-              <div class="bf-svc"><b>Corte clásico</b><span>30 min · $25.000</span></div>
-              <span class="bf-label">Sábado 21 de noviembre · con Camilo</span>
-              <div class="bf-slots">
-                <span class="bf-slot is-off">9:00</span><span class="bf-slot">9:30</span><span class="bf-slot is-off">10:00</span><span class="bf-slot is-on">10:30</span>
-                <span class="bf-slot">11:00</span><span class="bf-slot is-off">11:30</span><span class="bf-slot">14:00</span><span class="bf-slot">14:30</span>
+  <header class="nav nav--centre">
+    <div class="wrap nav__bar">
+      <a class="skip-link" href="#top">Ir al contenido</a>
+      <a class="nav__logo" href="#top">BarberFlow</a>
+      <nav class="nav__links" aria-label="Principal">
+        <div class="nav__item"><a class="nav__link" href="#agenda">Agenda</a></div>
+        <div class="nav__item">
+          <a class="nav__link" href="#funciones">Funciones <svg class="chev" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg></a>
+          <div class="nav__menu">
+            <div class="wrap grid">
+              <div class="menu-col span-3">
+                <p class="t-label">Para tus clientes</p>
+                <a href="#reserva">Reserva en línea<span>Desde el link de tu barbería</span></a>
+                <a href="#funciones">Confirmación por correo<span>Un enlace confirma la cita</span></a>
               </div>
-              <span class="bf-btn">Reservar a las 10:30</span>
-              <span class="bf-label">Te llega un correo para confirmar la cita.</span>
+              <div class="menu-col span-3">
+                <p class="t-label">Para tu equipo</p>
+                <a href="#funciones">Google Calendar<span>Las citas en su calendario</span></a>
+                <a href="#funciones">Horarios y pausas<span>La semana de cada barbero</span></a>
+                <a href="#panel">Panel del dueño<span>Citas e ingresos del día</span></a>
+              </div>
+              <a class="menu-card span-3 start-10" href="#funciones">
+                <div class="panel">
+                  <div class="stage stage--fade-br">
+                    <div class="at-corner" style="--ax:24px;--ay:24px">
+                      <div class="ui ui-panel bf" style="width:300px">
+                        <div class="bf-wa"><span class="bf-wa__msg">Hola Camilo, te escribimos por tu cita del sábado a
+                            las 10:30.</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span class="t-card">Botón Contactar</span>
+                <span class="t-small muted">Abre WhatsApp con la cita escrita</span>
+              </a>
             </div>
           </div>
-        </div></div>
-        <div class="ly-float">
-          <div class="ly-float__row"><span class="ly-live">Confirmada</span><span>10:30</span></div>
-          <div class="ly-float__title">En el Google Calendar de Camilo</div>
         </div>
+        <div class="nav__item"><a class="nav__link" href="#reserva">Reservas</a></div>
+        <div class="nav__item"><a class="nav__link" href="#panel">Panel</a></div>
+        <div class="nav__item"><a class="nav__link" href="#faq">Preguntas</a></div>
+      </nav>
+      <div class="nav__actions">
+        <a class="nav__link" href="/login">Iniciar sesión</a>
+        <a class="btn btn--primary" href="#contacto">Solicitar una demo</a>
       </div>
-    </div></div>
-  </section>
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menú">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
+  </header>
 
-  <section class="section" id="agenda" aria-labelledby="agenda-h">
-    <div class="wrap">
-      <div class="grid">
-        <h2 class="span-5" id="agenda-h">La agenda de cada barbero en una pantalla</h2>
-        <p class="span-6 start-7">Las citas del día ordenadas por hora, con el servicio y el estado de cada una. El dueño ve a todo el equipo; cada barbero ve solo su agenda. <a class="link" href="#panel">Ver el panel del dueño</a></p>
-      </div>
-      <div class="ui app fill" role="img" aria-label="La agenda de BarberFlow: la lista de citas del día junto al calendario de la semana" data-ui-pause-host>
-        <div class="app__pane app__pane--list">
-          <div class="ui ui-panel ui-win" data-ui="window" data-ui-opts='{"compact":true}' data-open="Pendiente" data-work="Confirmando" data-done="Confirmada">
-            <div class="ui-win__bar">
-              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="ui-win__crumb">Agenda <i>/</i> <b>Hoy</b></span>
-              <span class="ui-spacer"></span>
-              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Buscar</span></span>
-            </div>
-            <div class="ui-win__body">
-              <nav class="ui-win__side" aria-hidden="true">
-                <span class="ui-win__nav is-on">Hoy<em>11</em></span>
-                <span class="ui-win__nav">Semana<em>58</em></span>
-                <span class="ui-win__nav">Pendientes<em>3</em></span>
-                <span class="ui-win__label">Barberos</span>
-                <span class="ui-win__nav">Camilo</span>
-                <span class="ui-win__nav">Andrés</span>
-                <span class="ui-win__nav">Julián</span>
-              </nav>
-              <div class="ui-win__main">
-                <div class="ui-win__cols" aria-hidden="true"><span>Cliente</span><span>Servicio</span><span>Estado</span><span>Hora</span></div>
-                <ul class="ui-win__rows">
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">SR</span><span class="ui-win__who">Santiago Rojas</span><span class="ui-win__sub">Corte clásico · Camilo</span><span class="ui-win__st is-done" data-st>Confirmada</span><span class="ui-win__age">9:00</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">DM</span><span class="ui-win__who">Daniel Mejía</span><span class="ui-win__sub">Corte y barba · Andrés</span><span class="ui-win__st" data-st>Pendiente</span><span class="ui-win__age">9:30</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">FC</span><span class="ui-win__who">Felipe Cárdenas</span><span class="ui-win__sub">Perfilado de barba · Julián</span><span class="ui-win__st" data-st>Pendiente</span><span class="ui-win__age">10:00</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">JP</span><span class="ui-win__who">Juan Pablo Ortiz</span><span class="ui-win__sub">Corte y barba · Camilo</span><span class="ui-win__st is-done" data-st>Confirmada</span><span class="ui-win__age">10:30</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">MV</span><span class="ui-win__who">Mateo Vargas</span><span class="ui-win__sub">Corte infantil · Andrés</span><span class="ui-win__st is-done" data-st>Confirmada</span><span class="ui-win__age">11:00</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">NG</span><span class="ui-win__who">Nicolás Gil</span><span class="ui-win__sub">Corte clásico · Julián</span><span class="ui-win__st is-done" data-st>Confirmada</span><span class="ui-win__age">11:30</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">ST</span><span class="ui-win__who">Sebastián Torres</span><span class="ui-win__sub">Corte y barba · Camilo</span><span class="ui-win__st is-done" data-st>Confirmada</span><span class="ui-win__age">14:00</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">AL</span><span class="ui-win__who">Alejandro López</span><span class="ui-win__sub">Diseño de cejas · Andrés</span><span class="ui-win__st is-done" data-st>Confirmada</span><span class="ui-win__age">14:30</span></li>
-                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">CR</span><span class="ui-win__who">Cristian Ramírez</span><span class="ui-win__sub">Corte clásico · Julián</span><span class="ui-win__st is-done" data-st>Confirmada</span><span class="ui-win__age">15:00</span></li>
-                </ul>
+  <main id="top">
+    <section class="section hero hero--split bg-mist bf-hero-section" id="hero" data-enter aria-labelledby="hero-h">
+      <div class="wrap">
+        <div class="hero-text grid hero__grid">
+          <div class="hero__text span-5">
+            <h1 id="hero-h">Agenda en línea para barberías en Colombia</h1>
+            <p class="hero__lead">Tus clientes reservan desde el link de tu barbería: eligen servicio, barbero y una
+              hora libre. Confirman por correo y la cita entra al Google Calendar del barbero.</p>
+            <div class="btn-row"><a class="btn btn--primary" href="#contacto">Solicitar una demo<svg class="m-arrow"
+                  viewBox="0 0 12 12" aria-hidden="true">
+                  <path class="m-arrow__stem" d="M1 6h8" />
+                  <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+                </svg></a><a class="btn btn--secondary" href="#reserva">Ver cómo se reserva</a></div>
+          </div>
+          <div class="hero__media span-6 start-7" data-visual>
+            <div class="hero__mockup-wrapper">
+              <div class="ui ui-panel bf hero-mockup-card" role="img"
+                aria-label="La página de reservas de una barbería: el servicio elegido y las horas libres del sábado">
+                <div class="bf-head"><span class="bf-logo">BE</span><b>Barbería Estilo
+                    Norte</b><small>Reservar</small></div>
+                <div class="bf-body">
+                  <span class="bf-label">Servicio</span>
+                  <div class="bf-svc is-on"><b>Corte y barba</b><span>45 min · $35.000</span></div>
+                  <div class="bf-svc"><b>Corte clásico</b><span>30 min · $25.000</span></div>
+                  <span class="bf-label">Sábado 21 de noviembre · con Camilo</span>
+                  <div class="bf-slots">
+                    <span class="bf-slot is-off">9:00</span><span class="bf-slot">9:30</span><span
+                      class="bf-slot is-off">10:00</span><span class="bf-slot is-on">10:30</span>
+                    <span class="bf-slot">11:00</span><span class="bf-slot is-off">11:30</span><span
+                      class="bf-slot">14:00</span><span class="bf-slot">14:30</span>
+                  </div>
+                  <span class="bf-btn">Reservar a las 10:30</span>
+                  <span class="bf-label">Te llega un correo para confirmar la cita.</span>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-        <div class="app__pane app__pane--open">
-          <div class="ui ui-panel bf">
-            <div class="bf-head"><span class="bf-logo">CA</span><b>Camilo · hoy, domingo 15</b><small>Horario 9:00 a 17:00</small></div>
-            <div class="bf-body" style="gap:0">
-              <div class="bf-row"><span class="bf-time">9:00 a 9:30</span><span><b>Santiago Rojas</b><br><span class="bf-muted">Corte clásico · $25.000</span></span><span class="bf-chip is-ok">Confirmada</span></div>
-              <div class="bf-row"><span class="bf-time">9:30 a 10:30</span><span class="bf-muted">Libre</span></div>
-              <div class="bf-row"><span class="bf-time">10:30 a 11:15</span><span><b>Juan Pablo Ortiz</b><br><span class="bf-muted">Corte y barba · $35.000</span></span><span class="bf-chip is-ok">Confirmada</span></div>
-              <div class="bf-row"><span class="bf-time">11:30 a 12:00</span><span><b>Daniel Mejía</b><br><span class="bf-muted">Perfilado de barba · $15.000</span></span><span class="bf-chip is-wait">Pendiente</span></div>
-              <div class="bf-row"><span class="bf-time">12:00 a 13:00</span><span class="bf-pause">Pausa de almuerzo</span></div>
-              <div class="bf-row"><span class="bf-time">13:00 a 14:00</span><span class="bf-muted">Libre</span></div>
-              <div class="bf-row"><span class="bf-time">14:00 a 14:45</span><span><b>Sebastián Torres</b><br><span class="bf-muted">Corte y barba · $35.000</span></span><span class="bf-chip is-ok">Confirmada</span></div>
-              <div class="bf-row"><span class="bf-time">15:00 a 15:30</span><span><b>Cristian Ramírez</b><br><span class="bf-muted">Corte clásico · $25.000</span></span><span class="bf-chip is-ok">Confirmada</span></div>
-              <div class="bf-row"><span class="bf-time">15:30 a 17:00</span><span class="bf-muted">Libre</span></div>
+            <div class="ly-float">
+              <div class="ly-float__row"><span class="ly-live">Confirmada</span><span>10:30</span></div>
+              <div class="ly-float__title">En el Google Calendar de Camilo</div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="section g2 bg-band" id="funciones" aria-labelledby="funciones-h">
-    <div class="wrap">
-      <div class="group">
-        <div class="section-head">
-          <h2 id="funciones-h">Lo que hace BarberFlow por tu barbería. <span class="muted">Menos mensajes para pedir turno.</span></h2>
+    <!-- Separador limpio e independiente entre Hero y Características -->
+    <div class="bf-section-divider-clean" aria-hidden="true"></div>
+
+    <section class="section bf-features-section bg-band" id="funciones" aria-labelledby="funciones-h">
+      <div class="wrap">
+        <div class="group">
+          <div class="section-head">
+            <h2 id="funciones-h">Lo que hace BarberFlow por tu barbería. <span class="muted">Menos mensajes para pedir
+                turno.</span></h2>
+          </div>
+          <div class="grid">
+            <article class="card card--row card--open span-6 m-nolift">
+              <h3>Confirma cada cita por correo</h3>
+              <p>El cliente recibe un enlace; al abrirlo, la cita pasa de pendiente a confirmada en la agenda.</p>
+              <div class="panel">
+                <div class="stage stage--fade-b">
+                  <div class="at-rise fit"
+                    style="--fit-max:380px;--ax:max(24px, 50% - 190px);--ay:calc(100% - 180px);--ay-sm:calc(100% - 180px)"
+                    data-ui-loop>
+                    <div class="ui ui-notify" data-ui="notify">
+                      <ul class="ui-notify__list" data-notify-list>
+                        <li class="ui-note"><span class="ui-note__ico"><img data-icon="gmail"
+                              src="assets/icons/gmail.svg" alt="" width="18" height="14"></span><span
+                            class="ui-note__text"><span class="ui-note__title">Confirma tu
+                              reserva<time>ahora</time></span><span class="ui-note__body">Barbería Estilo Norte, sábado
+                              10:30</span></span><span class="ui-btn ui-btn--sm ui-note__btn">Confirmar</span></li>
+                        <li class="ui-note"><span class="ui-avatar ui-note__av" data-tone="2">JP</span><span
+                            class="ui-note__text"><span class="ui-note__title">Juan Pablo confirmó<time>4
+                                min</time></span><span class="ui-note__body">Corte y barba con Camilo</span></span></li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+            <article class="card card--row card--open span-6 m-nolift">
+              <h3>Pasa la cita a Google Calendar</h3>
+              <p>Cada barbero conecta su cuenta de Google una vez y sus citas confirmadas aparecen solas.</p>
+              <div class="panel">
+                <div class="stage stage--fade-br">
+                  <div class="at-corner" style="--ax:32px;--ay:40px">
+                    <div class="ui ui-panel bf" style="width:360px">
+                      <div class="bf-head"><img data-icon="google-calendar" src="assets/icons/google-calendar.svg"
+                          alt="" width="22" height="24"><b>Sábado 21</b><small>Camilo</small></div>
+                      <div class="bf-body">
+                        <div class="bf-event"><b>Cita: Corte y barba - Juan Pablo Ortiz</b><span class="bf-muted">10:30
+                            a 11:15 · Barbería Estilo Norte</span></div>
+                        <div class="bf-event" style="border-left-color:#94a3b8;background:var(--u-fill-2,#eef0f3)">
+                          <b>Cita: Corte clásico - Sebastián Torres</b><span class="bf-muted">14:00 a 14:30</span>
+                        </div>
+                        <div class="bf-event" style="border-left-color:#94a3b8;background:var(--u-fill-2,#eef0f3)">
+                          <b>Cita: Corte y barba - Andrés Peña</b><span class="bf-muted">15:00 a 15:45</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
         </div>
         <div class="grid">
           <article class="card card--row card--open span-6 m-nolift">
-            <h3>Confirma cada cita por correo</h3>
-            <p>El cliente recibe un enlace; al abrirlo, la cita pasa de pendiente a confirmada en la agenda.</p>
-            <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:max(24px, 50% - 190px);--ay:calc(100% - 180px);--ay-sm:calc(100% - 180px)" data-ui-loop>
-              <div class="ui ui-notify" data-ui="notify">
-                <ul class="ui-notify__list" data-notify-list>
-                  <li class="ui-note"><span class="ui-note__ico"><img data-icon="gmail" src="assets/icons/gmail.svg" alt="" width="18" height="14"></span><span class="ui-note__text"><span class="ui-note__title">Confirma tu reserva<time>ahora</time></span><span class="ui-note__body">Barbería Estilo Norte, sábado 10:30</span></span><span class="ui-btn ui-btn--sm ui-note__btn">Confirmar</span></li>
-                  <li class="ui-note"><span class="ui-avatar ui-note__av" data-tone="2">JP</span><span class="ui-note__text"><span class="ui-note__title">Juan Pablo confirmó<time>4 min</time></span><span class="ui-note__body">Corte y barba con Camilo</span></span></li>
-                </ul>
+            <h3>Organiza horarios y pausas</h3>
+            <p>Define la jornada de cada barbero por día, su hora de almuerzo y los bloqueos por imprevistos.</p>
+            <div class="panel">
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:40px">
+                  <div class="ui ui-panel bf">
+                    <div class="bf-head"><span class="bf-logo">BF</span><b>Horario de Andrés</b><small>Semana</small>
+                    </div>
+                    <div class="bf-body" style="gap:0">
+                      <div class="bf-row"><span class="bf-time">Lunes</span><b>9:00 a 19:00</b><span class="bf-pause"
+                          style="margin-left:auto">Pausa 12:00</span></div>
+                      <div class="bf-row"><span class="bf-time">Martes</span><b>9:00 a 19:00</b><span class="bf-pause"
+                          style="margin-left:auto">Pausa 12:00</span></div>
+                      <div class="bf-row"><span class="bf-time">Miércoles</span><b>9:00 a 19:00</b><span
+                          class="bf-pause" style="margin-left:auto">Pausa 12:00</span></div>
+                      <div class="bf-row"><span class="bf-time">Sábado</span><b>8:00 a 16:00</b><span class="bf-pause"
+                          style="margin-left:auto">Sin pausa</span></div>
+                      <div class="bf-row"><span class="bf-time">Domingo</span><span class="bf-muted">No trabaja</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div></div></div>
+            </div>
           </article>
           <article class="card card--row card--open span-6 m-nolift">
-            <h3>Pasa la cita a Google Calendar</h3>
-            <p>Cada barbero conecta su cuenta de Google una vez y sus citas confirmadas aparecen solas.</p>
-            <div class="panel"><div class="stage stage--fade-br"><div class="at-corner" style="--ax:32px;--ay:40px">
-              <div class="ui ui-panel bf" style="width:360px">
-                <div class="bf-head"><img data-icon="google-calendar" src="assets/icons/google-calendar.svg" alt="" width="22" height="24"><b>Sábado 21</b><small>Camilo</small></div>
-                <div class="bf-body">
-                  <div class="bf-event"><b>Cita: Corte y barba - Juan Pablo Ortiz</b><span class="bf-muted">10:30 a 11:15 · Barbería Estilo Norte</span></div>
-                  <div class="bf-event" style="border-left-color:#94a3b8;background:var(--u-fill-2,#eef0f3)"><b>Cita: Corte clásico - Sebastián Torres</b><span class="bf-muted">14:00 a 14:30</span></div>
-                  <div class="bf-event" style="border-left-color:#94a3b8;background:var(--u-fill-2,#eef0f3)"><b>Cita: Corte y barba - Andrés Peña</b><span class="bf-muted">15:00 a 15:45</span></div>
+            <h3>Abre WhatsApp con la cita escrita</h3>
+            <p>El botón Contactar abre el chat del cliente con su cita en el mensaje; tú decides si lo envías.</p>
+            <div class="panel">
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max:380px;--ax:max(24px, 50% - 190px);--ay:40px">
+                  <div class="ui ui-panel bf">
+                    <div class="bf-head"><img data-icon="whatsapp" src="assets/icons/whatsapp.svg" alt="" width="24"
+                        height="24"><b>Daniel Mejía</b><small>+57 · celular</small></div>
+                    <div class="bf-wa">
+                      <span class="bf-wa__msg">Hola Daniel, te escribimos de Barbería Estilo Norte por tu cita de Corte
+                        y barba el sábado, 21 de noviembre a las 9:30.</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div></div></div>
+            </div>
           </article>
         </div>
       </div>
-      <div class="grid">
-        <article class="card card--row card--open span-6 m-nolift">
-          <h3>Organiza horarios y pausas</h3>
-          <p>Define la jornada de cada barbero por día, su hora de almuerzo y los bloqueos por imprevistos.</p>
-          <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:40px">
-            <div class="ui ui-panel bf">
-              <div class="bf-head"><span class="bf-logo">BF</span><b>Horario de Andrés</b><small>Semana</small></div>
-              <div class="bf-body" style="gap:0">
-                <div class="bf-row"><span class="bf-time">Lunes</span><b>9:00 a 19:00</b><span class="bf-pause" style="margin-left:auto">Pausa 12:00</span></div>
-                <div class="bf-row"><span class="bf-time">Martes</span><b>9:00 a 19:00</b><span class="bf-pause" style="margin-left:auto">Pausa 12:00</span></div>
-                <div class="bf-row"><span class="bf-time">Miércoles</span><b>9:00 a 19:00</b><span class="bf-pause" style="margin-left:auto">Pausa 12:00</span></div>
-                <div class="bf-row"><span class="bf-time">Sábado</span><b>8:00 a 16:00</b><span class="bf-pause" style="margin-left:auto">Sin pausa</span></div>
-                <div class="bf-row"><span class="bf-time">Domingo</span><span class="bf-muted">No trabaja</span></div>
-              </div>
-            </div>
-          </div></div></div>
-        </article>
-        <article class="card card--row card--open span-6 m-nolift">
-          <h3>Abre WhatsApp con la cita escrita</h3>
-          <p>El botón Contactar abre el chat del cliente con su cita en el mensaje; tú decides si lo envías.</p>
-          <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:max(24px, 50% - 190px);--ay:40px">
-            <div class="ui ui-panel bf">
-              <div class="bf-head"><img data-icon="whatsapp" src="assets/icons/whatsapp.svg" alt="" width="24" height="24"><b>Daniel Mejía</b><small>+57 · celular</small></div>
-              <div class="bf-wa">
-                <span class="bf-wa__msg">Hola Daniel, te escribimos de Barbería Estilo Norte por tu cita de Corte y barba el sábado, 21 de noviembre a las 9:30.</span>
-              </div>
-            </div>
-          </div></div></div>
-        </article>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="section" id="reserva" aria-labelledby="reserva-h">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="reserva-h">Una reserva en 3 pasos</h2>
-        <p>El cliente no crea cuenta ni descarga nada: abre el link de tu barbería en el celular.</p>
-      </div>
-      <div class="grid">
-        <article class="card card--row card--open span-4 m-nolift">
-          <span class="step-num">1</span>
-          <h3>Elige servicio y barbero</h3>
-          <p>Ve tus servicios con su precio y su duración.</p>
-          <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:300px;--ax:max(24px, 50% - 150px);--ay:40px">
-            <div class="ui ui-panel bf"><div class="bf-body">
-              <div class="bf-svc is-on"><b>Corte y barba</b><span>$35.000</span></div>
-              <div class="bf-svc"><b>Corte clásico</b><span>$25.000</span></div>
-              <div class="bf-svc"><b>Perfilado de barba</b><span>$15.000</span></div>
-              <div class="bf-svc"><b>Corte infantil</b><span>$20.000</span></div>
-            </div></div>
-          </div></div></div>
-        </article>
-        <article class="card card--row card--open span-4 m-nolift">
-          <span class="step-num">2</span>
-          <h3>Escoge una hora libre</h3>
-          <p>Solo aparecen las horas que el barbero tiene disponibles.</p>
-          <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:300px;--ax:max(24px, 50% - 150px);--ay:40px">
-            <div class="ui ui-panel bf"><div class="bf-body">
-              <span class="bf-label">Martes 17 · con Andrés</span>
-              <div class="bf-slots">
-                <span class="bf-slot">9:00</span><span class="bf-slot is-off">9:30</span><span class="bf-slot">10:00</span><span class="bf-slot is-off">10:30</span>
-                <span class="bf-slot">11:00</span><span class="bf-slot is-on">11:30</span><span class="bf-slot">13:00</span><span class="bf-slot">13:30</span>
-                <span class="bf-slot">14:00</span><span class="bf-slot is-off">14:30</span><span class="bf-slot">15:00</span><span class="bf-slot">15:30</span>
-              </div>
-            </div></div>
-          </div></div></div>
-        </article>
-        <article class="card card--row card--open span-4 m-nolift">
-          <span class="step-num">3</span>
-          <h3>Confirma desde el correo</h3>
-          <p>Un clic en el correo deja la cita confirmada.</p>
-          <div class="panel"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:300px;--ax:max(24px, 50% - 150px);--ay:40px">
-            <div class="ui ui-panel bf"><div class="bf-mail">
-              <div class="bf-mail__from"><img data-icon="gmail" src="assets/icons/gmail.svg" alt="" width="28" height="22"><span class="bf-muted">Barbería Estilo Norte</span></div>
-              <h4>Confirma tu reserva</h4>
-              <span class="bf-muted">Martes 17 de noviembre, 11:30, con Andrés.</span>
-              <span class="bf-btn" style="background:var(--p-accent)">Confirmar mi cita</span>
-            </div></div>
-          </div></div></div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="panel" aria-labelledby="panel-h">
-    <div class="wrap">
-      <div class="grid fill">
-        <div class="span-5 stack-5">
-          <h2 id="panel-h">El día de la barbería en el panel del dueño</h2>
-          <p class="t-lead">Las citas de hoy, quién las atiende y cuánto suman. Los ingresos cuentan solo las citas confirmadas o completadas, así una cancelación no infla el día.</p>
-          <p>Funciona en el navegador del computador o del celular.</p>
-          <a class="link" href="#faq">Leer las preguntas frecuentes</a>
+    <section class="section" id="reserva" aria-labelledby="reserva-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="reserva-h">Una reserva en 3 pasos</h2>
+          <p>El cliente no crea cuenta ni descarga nada: abre el link de tu barbería en el celular.</p>
         </div>
-        <div class="frame frame--fill frame--lit span-6 start-7" data-visual>
-          <div class="stage stage--fade-br"><div class="at-corner to-edge" style="--ax:48px;--ay:48px">
-            <div class="ui ui-panel bf" style="width:560px" role="img" aria-label="El panel del dueño: citas de hoy, confirmadas e ingresos, con la lista de citas y el botón Contactar">
-              <div class="bf-head"><span class="bf-logo">BF</span><b>Hoy en Barbería Estilo Norte</b><small>Domingo 15</small></div>
-              <div class="bf-body">
-                <div class="bf-kpis">
-                  <div class="bf-kpi"><span class="bf-muted">Citas hoy</span><strong>11</strong></div>
-                  <div class="bf-kpi"><span class="bf-muted">Confirmadas</span><strong>8</strong></div>
-                  <div class="bf-kpi"><span class="bf-muted">Ingresos</span><strong>$255.000</strong></div>
-                </div>
-                <div>
-                  <div class="bf-row"><span class="bf-time">9:30 Daniel M.</span><span class="bf-muted">Corte y barba</span><span class="bf-chip is-wait">Pendiente</span><span class="bf-wa-btn"><img src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
-                  <div class="bf-row"><span class="bf-time">10:30 Juan P.</span><span class="bf-muted">Corte y barba</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
-                  <div class="bf-row"><span class="bf-time">11:00 Mateo V.</span><span class="bf-muted">Corte infantil</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
-                  <div class="bf-row"><span class="bf-time">11:30 Nicolás G.</span><span class="bf-muted">Corte clásico</span><span class="bf-chip">Completada</span><span class="bf-wa-btn"><img src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
-                  <div class="bf-row"><span class="bf-time">14:00 Sebastián T.</span><span class="bf-muted">Corte y barba</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
-                  <div class="bf-row"><span class="bf-time">14:30 Alejandro L.</span><span class="bf-muted">Diseño de cejas</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
+        <div class="grid">
+          <article class="card card--row card--open span-4 m-nolift">
+            <span class="step-num">1</span>
+            <h3>Elige servicio y barbero</h3>
+            <p>Ve tus servicios con su precio y su duración.</p>
+            <div class="panel">
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max:300px;--ax:max(24px, 50% - 150px);--ay:40px">
+                  <div class="ui ui-panel bf">
+                    <div class="bf-body">
+                      <div class="bf-svc is-on"><b>Corte y barba</b><span>$35.000</span></div>
+                      <div class="bf-svc"><b>Corte clásico</b><span>$25.000</span></div>
+                      <div class="bf-svc"><b>Perfilado de barba</b><span>$15.000</span></div>
+                      <div class="bf-svc"><b>Corte infantil</b><span>$20.000</span></div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="faq" aria-labelledby="faq-h">
-    <div class="wrap">
-      <div class="grid grid--top">
-        <div class="span-5 stack-4">
-          <h2 id="faq-h">Preguntas frecuentes</h2>
-          <p>Lo que preguntan los dueños de barbería antes de empezar.</p>
-          <a class="link" href="#contacto">Escribirle al equipo de BarberFlow</a>
-        </div>
-        <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>¿Cuánto cuesta?</h3><p>Precio a convenir: lo acordamos contigo en la demo.</p></div>
-          <div class="faq__item"><h3>¿Mis clientes deben descargar una app?</h3><p>No. Reservan desde el link de tu barbería en el navegador del celular, sin crear una cuenta.</p></div>
-          <div class="faq__item"><h3>¿Envía recordatorios por WhatsApp?</h3><p>Todavía no de forma automática. El botón Contactar abre el chat con el mensaje listo y tú lo envías.</p></div>
-          <div class="faq__item"><h3>¿Se puede pagar en línea?</h3><p>No. BarberFlow agenda la cita; el pago se hace en la barbería.</p></div>
-          <div class="faq__item"><h3>¿Qué ve cada barbero?</h3><p>Su agenda, sus horarios y sus bloqueos. El dueño ve todas las citas y los ingresos de la barbería.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="contacto" style="--hm: 2" aria-labelledby="demo-h">
-    <div class="wrap">
-      <div class="grid grid--top fill">
-        <div class="span-5 stack-5" style="display:flex;flex-direction:column;align-self:stretch">
-          <h2 id="demo-h">Demo de BarberFlow para tu barbería</h2>
-          <p class="t-lead">Cuéntanos de tu barbería y te mostramos la agenda con tus servicios y tus barberos.</p>
-          <div class="frame frame--lit bf-linkframe" data-visual>
-            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:max(24px, 50% - 190px);--ay:40px;--ay-sm:24px">
-              <div class="ui ui-panel bf" role="img" aria-label="El link de reservas propio de una barbería en BarberFlow">
-                <div class="bf-link">
-                  <div class="bf-shop"><span class="bf-logo">TB</span><span><b>Tu barbería</b><span class="bf-muted">Reservas en línea</span></span></div>
-                  <div class="bf-url"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6.5 9.5 9.5 6.5M7 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5L5.5 8"/></svg>barberflow/tu-barberia</div>
-                  <span class="bf-btn">Reservar una cita</span>
+          </article>
+          <article class="card card--row card--open span-4 m-nolift">
+            <span class="step-num">2</span>
+            <h3>Escoge una hora libre</h3>
+            <p>Solo aparecen las horas que el barbero tiene disponibles.</p>
+            <div class="panel">
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max:300px;--ax:max(24px, 50% - 150px);--ay:40px">
+                  <div class="ui ui-panel bf">
+                    <div class="bf-body">
+                      <span class="bf-label">Martes 17 · con Andrés</span>
+                      <div class="bf-slots">
+                        <span class="bf-slot">9:00</span><span class="bf-slot is-off">9:30</span><span
+                          class="bf-slot">10:00</span><span class="bf-slot is-off">10:30</span>
+                        <span class="bf-slot">11:00</span><span class="bf-slot is-on">11:30</span><span
+                          class="bf-slot">13:00</span><span class="bf-slot">13:30</span>
+                        <span class="bf-slot">14:00</span><span class="bf-slot is-off">14:30</span><span
+                          class="bf-slot">15:00</span><span class="bf-slot">15:30</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div></div>
+            </div>
+          </article>
+          <article class="card card--row card--open span-4 m-nolift">
+            <span class="step-num">3</span>
+            <h3>Confirma desde el correo</h3>
+            <p>Un clic en el correo deja la cita confirmada.</p>
+            <div class="panel">
+              <div class="stage stage--fade-b">
+                <div class="at-rise fit" style="--fit-max:300px;--ax:max(24px, 50% - 150px);--ay:40px">
+                  <div class="ui ui-panel bf">
+                    <div class="bf-mail">
+                      <div class="bf-mail__from"><img data-icon="gmail" src="assets/icons/gmail.svg" alt="" width="28"
+                          height="22"><span class="bf-muted">Barbería Estilo Norte</span></div>
+                      <h4>Confirma tu reserva</h4>
+                      <span class="bf-muted">Martes 17 de noviembre, 11:30, con Andrés.</span>
+                      <span class="bf-btn" style="background:var(--p-accent)">Confirmar mi cita</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="panel" aria-labelledby="panel-h">
+      <div class="wrap">
+        <div class="grid fill">
+          <div class="span-5 stack-5">
+            <h2 id="panel-h">El día de la barbería en el panel del dueño</h2>
+            <p class="t-lead">Las citas de hoy, quién las atiende y cuánto suman. Los ingresos cuentan solo las citas
+              confirmadas o completadas, así una cancelación no infla el día.</p>
+            <p>Funciona en el navegador del computador o del celular.</p>
+            <a class="link" href="#faq">Leer las preguntas frecuentes</a>
+          </div>
+          <div class="frame frame--fill frame--lit span-6 start-7" data-visual>
+            <div class="stage stage--fade-br">
+              <div class="at-corner to-edge" style="--ax:48px;--ay:48px">
+                <div class="ui ui-panel bf" style="width:560px" role="img"
+                  aria-label="El panel del dueño: citas de hoy, confirmadas e ingresos, con la lista de citas y el botón Contactar">
+                  <div class="bf-head"><span class="bf-logo">BF</span><b>Hoy en Barbería Estilo Norte</b><small>Domingo
+                      15</small></div>
+                  <div class="bf-body">
+                    <div class="bf-kpis">
+                      <div class="bf-kpi"><span class="bf-muted">Citas hoy</span><strong>11</strong></div>
+                      <div class="bf-kpi"><span class="bf-muted">Confirmadas</span><strong>8</strong></div>
+                      <div class="bf-kpi"><span class="bf-muted">Ingresos</span><strong>$255.000</strong></div>
+                    </div>
+                    <div>
+                      <div class="bf-row"><span class="bf-time">9:30 Daniel M.</span><span class="bf-muted">Corte y
+                          barba</span><span class="bf-chip is-wait">Pendiente</span><span class="bf-wa-btn"><img
+                            src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
+                      <div class="bf-row"><span class="bf-time">10:30 Juan P.</span><span class="bf-muted">Corte y
+                          barba</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img
+                            src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
+                      <div class="bf-row"><span class="bf-time">11:00 Mateo V.</span><span class="bf-muted">Corte
+                          infantil</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img
+                            src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
+                      <div class="bf-row"><span class="bf-time">11:30 Nicolás G.</span><span class="bf-muted">Corte
+                          clásico</span><span class="bf-chip">Completada</span><span class="bf-wa-btn"><img
+                            src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
+                      <div class="bf-row"><span class="bf-time">14:00 Sebastián T.</span><span class="bf-muted">Corte y
+                          barba</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img
+                            src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
+                      <div class="bf-row"><span class="bf-time">14:30 Alejandro L.</span><span class="bf-muted">Diseño
+                          de cejas</span><span class="bf-chip is-ok">Confirmada</span><span class="bf-wa-btn"><img
+                            src="assets/icons/whatsapp.svg" alt="">Contactar</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="span-6 start-7">
-          <form class="form" action="mailto:hola@barberflow.example" method="post" enctype="text/plain" data-endpoint="" data-sent="Tu solicitud de demo llegó. Te respondemos por correo." novalidate>
-            <div class="field"><label for="f-name">Tu nombre</label>
-              <input id="f-name" name="nombre" type="text" autocomplete="name" required aria-describedby="f-name-err">
-              <p class="field__error" id="f-name-err" hidden>Escribe tu nombre.</p></div>
-            <div class="field"><label for="f-email">Correo</label>
-              <input id="f-email" name="correo" type="email" autocomplete="email" inputmode="email" required aria-describedby="f-email-err">
-              <p class="field__error" id="f-email-err" hidden>Escribe un correo con @, como nombre@ejemplo.com.</p></div>
-            <div class="field"><label for="f-shop">Nombre de la barbería</label>
-              <input id="f-shop" name="barberia" type="text" autocomplete="organization" required aria-describedby="f-shop-err">
-              <p class="field__error" id="f-shop-err" hidden>Escribe el nombre de tu barbería.</p></div>
-            <div class="field"><label for="f-city">Ciudad</label>
-              <input id="f-city" name="ciudad" type="text" autocomplete="address-level2" required aria-describedby="f-city-err">
-              <p class="field__error" id="f-city-err" hidden>Escribe la ciudad de tu barbería.</p></div>
-            <div class="field"><label for="f-team">Número de barberos</label>
-              <input id="f-team" name="barberos" type="text" inputmode="numeric" autocomplete="off" required aria-describedby="f-team-err">
-              <p class="field__error" id="f-team-err" hidden>Escribe cuántos barberos trabajan, en números.</p></div>
-            <div class="btn-row"><button class="btn btn--primary" type="submit">Solicitar una demo</button></div>
-            <p class="form__status" role="status" data-form-status></p>
-            <p class="t-small muted">Te respondemos por correo.</p>
-          </form>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-h">
+      <div class="wrap">
+        <div class="grid grid--top">
+          <div class="span-5 stack-4">
+            <h2 id="faq-h">Preguntas frecuentes</h2>
+            <p>Lo que preguntan los dueños de barbería antes de empezar.</p>
+            <a class="link" href="#contacto">Escribirle al equipo de BarberFlow</a>
+          </div>
+          <div class="faq span-6 start-7">
+            <div class="faq__item">
+              <h3>¿Cuánto cuesta?</h3>
+              <p>Precio a convenir: lo acordamos contigo en la demo.</p>
+            </div>
+            <div class="faq__item">
+              <h3>¿Mis clientes deben descargar una app?</h3>
+              <p>No. Reservan desde el link de tu barbería en el navegador del celular, sin crear una cuenta.</p>
+            </div>
+            <div class="faq__item">
+              <h3>¿Envía recordatorios por WhatsApp?</h3>
+              <p>Todavía no de forma automática. El botón Contactar abre el chat con el mensaje listo y tú lo envías.
+              </p>
+            </div>
+            <div class="faq__item">
+              <h3>¿Se puede pagar en línea?</h3>
+              <p>No. BarberFlow agenda la cita; el pago se hace en la barbería.</p>
+            </div>
+            <div class="faq__item">
+              <h3>¿Qué ve cada barbero?</h3>
+              <p>Su agenda, sus horarios y sus bloqueos. El dueño ve todas las citas y los ingresos de la barbería.</p>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
-</main>
+    </section>
 
-<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="closing__cta close--type">
-      <div class="section-head">
-        <h2 id="close-h">Abre la agenda de tu barbería en línea</h2>
-        <p>Te mostramos BarberFlow con los servicios y los barberos de tu barbería.</p>
-      </div>
-      <a class="btn btn--primary btn--xl btn--wide" href="#contacto">Solicitar una demo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-    </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top">BarberFlow</a>
-          <p class="footer__lede">Agenda en línea para barberías.</p>
+    <section class="section" id="contacto" aria-labelledby="demo-h">
+      <div class="wrap">
+        <div class="contact-card">
+          <div class="grid grid--top fill" style="align-items: center;">
+            <div class="span-5 stack-5" style="display:flex;flex-direction:column;align-self:stretch">
+              <h2 id="demo-h">Demo de BarberFlow para tu barbería</h2>
+              <p class="t-lead">Cuéntanos de tu barbería y te mostramos la agenda en vivo con tus servicios y barberos.
+              </p>
+              <div class="contact-benefits">
+                <div class="contact-benefit">
+                  <span class="contact-benefit__ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"
+                      stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                    </svg></span>
+                  <span>Configuración guiada en menos de 15 minutos</span>
+                </div>
+                <div class="contact-benefit">
+                  <span class="contact-benefit__ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"
+                      stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                    </svg></span>
+                  <span>Soporte directo en Colombia por WhatsApp</span>
+                </div>
+                <div class="contact-benefit">
+                  <span class="contact-benefit__ico"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"
+                      stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                    </svg></span>
+                  <span>Tus clientes reservan sin descargar aplicaciones</span>
+                </div>
+              </div>
+              <a class="btn-wa-direct"
+                href="https://wa.me/573208297796?text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20BarberFlow%20para%20mi%20barber%C3%ADa"
+                target="_blank" rel="noopener noreferrer">
+                <img src="assets/icons/whatsapp.svg" alt="" width="18" height="18"
+                  style="filter: brightness(0) invert(1);">
+                <span>Hablar por WhatsApp ahora</span>
+              </a>
+              <div class="frame frame--lit bf-linkframe" data-visual>
+                <div class="stage stage--fade-b">
+                  <div class="at-rise fit">
+                    <div class="ui ui-panel bf" role="img"
+                      aria-label="El link de reservas propio de una barbería en BarberFlow">
+                      <div class="bf-link">
+                        <div class="bf-shop"><span class="bf-logo">TB</span><span><b>Tu barbería</b><span
+                              class="bf-muted">Reservas en línea</span></span></div>
+                        <div class="bf-url"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                            stroke-width="1.5" aria-hidden="true">
+                            <path
+                              d="M6.5 9.5 9.5 6.5M7 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5L5.5 8" />
+                          </svg>barberflow/tu-barberia</div>
+                        <span class="bf-btn">Reservar una cita</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="span-6 start-7">
+              <form class="form" action="mailto:hola@barberflow.example" method="post" enctype="text/plain"
+                data-endpoint="" data-sent="Tu solicitud de demo llegó. Te respondemos por correo." novalidate>
+                <div class="field"><label for="f-name">Tu nombre</label>
+                  <input id="f-name" name="nombre" type="text" placeholder="Ej. Carlos Mendoza" autocomplete="name"
+                    required aria-describedby="f-name-err">
+                  <p class="field__error" id="f-name-err" hidden>Escribe tu nombre.</p>
+                </div>
+                <div class="field"><label for="f-email">Correo electrónico</label>
+                  <input id="f-email" name="correo" type="email" placeholder="nombre@ejemplo.com" autocomplete="email"
+                    inputmode="email" required aria-describedby="f-email-err">
+                  <p class="field__error" id="f-email-err" hidden>Escribe un correo con @, como nombre@ejemplo.com.</p>
+                </div>
+                <div class="field"><label for="f-shop">Nombre de la barbería</label>
+                  <input id="f-shop" name="barberia" type="text" placeholder="Ej. Barbería Estilo Norte"
+                    autocomplete="organization" required aria-describedby="f-shop-err">
+                  <p class="field__error" id="f-shop-err" hidden>Escribe el nombre de tu barbería.</p>
+                </div>
+                <div class="form-row-2">
+                  <div class="field"><label for="f-city">Ciudad</label>
+                    <input id="f-city" name="ciudad" type="text" placeholder="Ej. Bogotá" autocomplete="address-level2"
+                      required aria-describedby="f-city-err">
+                    <p class="field__error" id="f-city-err" hidden>Escribe la ciudad de tu barbería.</p>
+                  </div>
+                  <div class="field"><label for="f-team">Número de barberos</label>
+                    <input id="f-team" name="barberos" type="text" placeholder="Ej. 4" inputmode="numeric"
+                      autocomplete="off" required aria-describedby="f-team-err">
+                    <p class="field__error" id="f-team-err" hidden>Escribe cuántos barberos trabajan, en números.</p>
+                  </div>
+                </div>
+                <div class="btn-row" style="margin-top: 6px;"><button class="btn btn--primary" type="submit"
+                    style="width: 100%; justify-content: center;">Solicitar una demo gratis<svg class="m-arrow"
+                      viewBox="0 0 12 12" aria-hidden="true">
+                      <path class="m-arrow__stem" d="M1 6h8" />
+                      <path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+                    </svg></button></div>
+                <p class="form__status" role="status" data-form-status></p>
+                <p class="t-small muted" style="text-align: center;">Sin compromiso &bull; Te respondemos hoy mismo.</p>
+              </form>
+            </div>
+          </div>
         </div>
-        <div class="span-2 footer__col"><h3>Producto</h3><ul><li><a href="#agenda">Agenda</a></li><li><a href="#funciones">Funciones</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Clientes</h3><ul><li><a href="#reserva">Reservas</a></li><li><a href="#faq">Preguntas</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Dueños</h3><ul><li><a href="#panel">Panel</a></li><li><a href="#contacto">Demo</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Cuenta</h3><ul><li><a href="/login">Iniciar sesión</a></li></ul></div>
       </div>
-      <div class="footer__legal">
-        <span>&copy; 2026 BarberFlow</span>
-        <div class="socials"></div>
-        <span class="credits">Los nombres y logos de productos son marcas de sus dueños.</span>
-      </div>
-    </div>
-  </div>
-</footer>
+    </section>
+  </main>
 
-<script type="module" src="assets/system.js"></script>
-<script type="module" src="assets/motion/motion.js"></script>
-<script type="module" src="assets/layout/layout.js"></script>
-<script type="module" src="assets/ui/ui.js"></script>
+  <footer class="footer bf-footer" id="contacto-footer" aria-labelledby="close-h">
+    <div class="bf-footer__container">
+      <!-- Separador Visual Sutil -->
+      <div class="bf-footer__divider"></div>
+
+      <!-- Cuadrícula de Enlaces Organizados y Equilibrados -->
+      <div class="bf-footer__grid">
+        <!-- Columna Marca -->
+        <div class="bf-footer__brand-col">
+          <a class="bf-footer__logo" href="#top">
+            <span>BarberFlow</span>
+            <span class="bf-logo-dot"></span>
+          </a>
+          <p class="bf-footer__brand-desc">
+            Plataforma de reservas, agenda en tiempo real y liquidación diaria para barberías y barberos en
+            Colombia.
+          </p>
+        </div>
+
+        <!-- Columna Producto -->
+        <div class="bf-footer__nav-col">
+          <h3 class="bf-footer__col-title">Producto</h3>
+          <ul class="bf-footer__nav-list">
+            <li><a href="#agenda">Agenda y Turnos</a></li>
+            <li><a href="#funciones">Funciones Clave</a></li>
+            <li><a href="#demostracion">Demostración en Vivo</a></li>
+            <li><a href="#faq">Preguntas Frecuentes</a></li>
+          </ul>
+        </div>
+
+        <!-- Columna Clientes -->
+        <div class="bf-footer__nav-col">
+          <h3 class="bf-footer__col-title">Clientes</h3>
+          <ul class="bf-footer__nav-list">
+            <li><a href="#reserva">Reservas sin Registro</a></li>
+            <li><a href="#reserva">Selección de Barbero</a></li>
+            <li><a href="#agenda">Sincronización Calendar</a></li>
+            <li><a href="#faq">Confirmación Automática</a></li>
+          </ul>
+        </div>
+
+        <!-- Columna Barberos & Dueños -->
+        <div class="bf-footer__nav-col">
+          <h3 class="bf-footer__col-title">Dueños & Equipo</h3>
+          <ul class="bf-footer__nav-list">
+            <li><a href="/login">Iniciar Sesión</a></li>
+            <li><a href="#contacto">Solicitar Demo</a></li>
+            <li><a href="/caja">Caja y Liquidación</a></li>
+            <li><a href="https://wa.me/573208297796" target="_blank" rel="noopener noreferrer">Soporte Directo</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Barra Inferior Legal Centrada -->
+      <div class="bf-footer__bottom">
+        <p class="bf-footer__copyright">&copy; 2026 BarberFlow. Todos los derechos reservados.</p>
+        <p class="bf-footer__disclaimer">Los nombres y logos de productos o servicios son marcas comerciales de sus
+          respectivos dueños.</p>
+      </div>
+
+    </div>
+  </footer>
+
+  <a class="wa-float"
+    href="https://wa.me/573208297796?text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20BarberFlow%20para%20mi%20barber%C3%ADa"
+    target="_blank" rel="noopener noreferrer" aria-label="Chatear por WhatsApp con BarberFlow (+57 320 829 7796)">
+    <span class="wa-float__tooltip">¿Hablamos por WhatsApp?</span>
+    <span class="wa-float__btn">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+        <path
+          d="M16.004 2.667C8.64 2.667 2.671 8.636 2.671 16c0 2.348.613 4.642 1.778 6.664L2.667 29.333l6.835-1.792A13.274 13.274 0 0 0 16.004 29.333c7.363 0 13.333-5.97 13.333-13.333S23.367 2.667 16.004 2.667zm7.756 18.815c-.325.915-1.894 1.747-2.615 1.855-.695.104-1.577.147-2.546-.161-.587-.187-1.341-.438-2.307-.855-4.058-1.752-6.708-5.844-6.911-6.115-.203-.271-1.648-2.193-1.648-4.183 0-1.99 1.044-2.968 1.414-3.373.37-.405.808-.506 1.078-.506.27 0 .54.003.776.014.249.012.583-.095.912.696.337.81 1.148 2.801 1.248 3.004.101.203.168.44.034.71-.135.271-.202.44-.405.676-.202.236-.426.528-.607.709-.203.203-.414.423-.178.829.236.405 1.05 1.732 2.254 2.806 1.55 1.382 2.855 1.81 3.26 2.012.405.203.641.169.878-.101.236-.27 1.012-1.182 1.282-1.588.27-.405.54-.338.91-.203.37.135 2.36 1.113 2.765 1.316.405.203.675.304.776.473.101.169.101.979-.224 1.894z" />
+      </svg>
+    </span>
+  </a>
+
+  <script type="module" src="assets/system.js"></script>
+  <script type="module" src="assets/motion/motion.js"></script>
+  <script type="module" src="assets/layout/layout.js"></script>
+  <script type="module" src="assets/ui/ui.js"></script>
 </body>
 </html>
