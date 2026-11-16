@@ -3,3 +3,6 @@ dist
 dist-ssr
 *.local
 .env
+
+# Herramienta de diseño de la página de inicio (capturas e historial)
+.taste-skill/

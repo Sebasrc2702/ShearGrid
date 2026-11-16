@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { DashboardLayout } from './DashboardLayout';
 import { 
   DashboardPage, 
@@ -21,12 +21,31 @@ import {
 } from './pages';
 import { useAuth } from './context/AuthContext';
 
+/**
+ * Página de presentación estática (frontend/public/inicio): se carga fuera de React.
+ * Se usa la ruta con index.html porque el servidor de desarrollo de Vite no resuelve "/inicio/".
+ */
+const LANDING_URL = '/inicio/index.html';
+
+const GoToLanding: React.FC = () => {
+  useEffect(() => {
+    window.location.replace(LANDING_URL);
+  }, []);
+  return null;
+};
+
 const ProtectedLayout: React.FC = () => {
   const { currentUser, logout } = useAuth();
+  const location = useLocation();
 
   if (!currentUser || (currentUser.estado || '').toLowerCase() !== 'activo') {
     if (currentUser && (currentUser.estado || '').toLowerCase() !== 'activo') {
       logout();
+    }
+    // Un visitante sin sesión que entra a la raíz ve la página de presentación;
+    // en cualquier otra ruta protegida se le pide iniciar sesión.
+    if (location.pathname === '/') {
+      return <GoToLanding />;
     }
     return <Navigate to="/login" replace />;
   }
