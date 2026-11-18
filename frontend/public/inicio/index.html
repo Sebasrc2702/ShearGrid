@@ -4,18 +4,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>BarberFlow: agenda en línea para barberías en Colombia</title>
+  <title>ShearGrid: agenda en línea para barberías en Colombia</title>
   <meta name="description"
     content="Tus clientes reservan desde el link de tu barbería, confirman por correo y la cita entra al Google Calendar del barbero.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="BarberFlow: agenda en línea para barberías en Colombia">
+  <meta property="og:title" content="ShearGrid: agenda en línea para barberías en Colombia">
   <meta property="og:description"
     content="Reservas desde el link de tu barbería, confirmación por correo y citas en Google Calendar.">
   <meta property="og:image" content="share.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#ffffff">
-  <!-- <link rel="canonical" href="https://[dominio de BarberFlow]/"> : pendiente hasta tener el dominio -->
+  <!-- <link rel="canonical" href="https://[dominio de ShearGrid]/"> : pendiente hasta tener el dominio -->
   <meta name="site-kind" content="software">
   <meta name="page-type" content="software">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -167,7 +167,7 @@
       }
     }
 
-    /* inside the visuals: BarberFlow's own screens drawn as live HTML */
+    /* inside the visuals: ShearGrid's own screens drawn as live HTML */
     .bf {
       font-family: var(--font-text);
       font-size: 13px;
@@ -533,20 +533,26 @@
     }
 
     /* =========================================================
-     REDESIGN COMERCIAL Y OPTIMIZACIÓN DE ESPACIOS BARBERFLOW
+     REDESIGN COMERCIAL Y OPTIMIZACIÓN DE ESPACIOS SHEARGRID
      ========================================================= */
-    html, body {
+    html,
+    body {
       overflow-x: hidden !important;
       width: 100% !important;
       max-width: 100vw !important;
       -webkit-text-size-adjust: 100%;
     }
 
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
     }
 
-    img, svg, video, canvas {
+    img,
+    svg,
+    video,
+    canvas {
       max-width: 100%;
       height: auto;
     }
@@ -572,10 +578,10 @@
       overflow-x: clip !important;
     }
 
-    main > section,
-    main > .section,
-    main > .hero,
-    main > :is(section, .section, .hero, .section--hero),
+    main>section,
+    main>.section,
+    main>.hero,
+    main> :is(section, .section, .hero, .section--hero),
     section.hero,
     section#funciones,
     section#reserva,
@@ -588,8 +594,10 @@
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
-      padding-top: clamp(64px, 7vw, 96px) !important;   /* py-16 md:py-24 */
-      padding-bottom: clamp(64px, 7vw, 96px) !important;/* py-16 md:py-24 */
+      padding-top: clamp(64px, 7vw, 96px) !important;
+      /* py-16 md:py-24 */
+      padding-bottom: clamp(64px, 7vw, 96px) !important;
+      /* py-16 md:py-24 */
       margin-top: 0 !important;
       margin-bottom: 0 !important;
       clear: both !important;
@@ -598,13 +606,13 @@
     }
 
     /* Anulación total de alturas y grids forzados por system.css (g2, 100svh, 200svh) */
-    main > :is(section, .section).g2,
-    main > :is(section, .section).g2m,
-    main > :is(section, .section).g2 > :is(.wrap, .container),
-    main > :is(section, .section) > :is(.wrap, .container),
-    main > .hero > .wrap,
-    :is(.hero, .section--hero) > .wrap,
-    .hero > .wrap {
+    main> :is(section, .section).g2,
+    main> :is(section, .section).g2m,
+    main> :is(section, .section).g2> :is(.wrap, .container),
+    main> :is(section, .section)> :is(.wrap, .container),
+    main>.hero>.wrap,
+    :is(.hero, .section--hero)>.wrap,
+    .hero>.wrap {
       display: block !important;
       height: auto !important;
       min-height: 0 !important;
@@ -618,8 +626,8 @@
     /* Contenedor .wrap perfectamente centrado con margen automático */
     .wrap,
     .container,
-    main > section > .wrap,
-    main > section > .container {
+    main>section>.wrap,
+    main>section>.container {
       width: min(100% - 48px, 1200px) !important;
       max-width: 1200px !important;
       margin-left: auto !important;
@@ -633,10 +641,11 @@
     }
 
     @media (max-width: 640px) {
+
       .wrap,
       .container,
-      main > section > .wrap,
-      main > section > .container {
+      main>section>.wrap,
+      main>section>.container {
         width: min(100% - 32px, 1200px) !important;
       }
     }
@@ -686,7 +695,7 @@
 
     /* Separación de cabeceras de sección para que nunca se encimen */
     .section-head,
-    main > .section .section-head,
+    main>.section .section-head,
     #funciones .section-head {
       margin-bottom: 36px !important;
       position: relative !important;
@@ -694,14 +703,14 @@
       clear: both !important;
     }
 
-    #funciones .wrap > .group {
+    #funciones .wrap>.group {
       display: block !important;
       height: auto !important;
       min-height: 0 !important;
       margin-bottom: 28px !important;
     }
 
-    #funciones .wrap > .group + .grid {
+    #funciones .wrap>.group+.grid {
       margin-top: 0 !important;
     }
 
@@ -731,8 +740,8 @@
     }
 
     /* 3. Hero Section independiente y con espaciado vertical completo */
-    main > section.hero,
-    main > section#hero,
+    main>section.hero,
+    main>section#hero,
     .hero.hero--split,
     .bf-hero-section {
       padding-top: calc(var(--nav, 72px) + clamp(44px, 5.5vw, 76px)) !important;
@@ -863,7 +872,7 @@
       background: #ffffff;
     }
 
-    main > section#funciones,
+    main>section#funciones,
     section#funciones.bf-features-section {
       background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
       border-top: 1px solid rgba(15, 23, 42, 0.05);
@@ -874,7 +883,7 @@
       position: relative !important;
       z-index: 1 !important;
     }
-    
+
     #reserva {
       background: #ffffff;
     }
@@ -1453,12 +1462,43 @@
     .bf-footer__logo {
       display: inline-flex;
       align-items: center;
+      gap: 10px;
       text-decoration: none;
       font-family: var(--font-display, inherit);
       font-size: 24px;
       font-weight: 800;
       color: #ffffff !important;
       letter-spacing: -0.03em;
+    }
+
+    .sg-brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: #111318;
+      color: #ffffff;
+      font-family: var(--font-display, Arial, sans-serif);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      flex: none;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    .sg-brand-badge--light {
+      background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+      color: #ffffff;
+    }
+
+    .nav__logo {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 9px !important;
+      font-weight: 800 !important;
+      letter-spacing: -0.03em !important;
     }
 
     .bf-logo-dot {
@@ -1558,6 +1598,34 @@
       font-weight: 500;
     }
 
+    .bf-footer__legal-links {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin: 2px 0;
+    }
+
+    .bf-footer__legal-links a {
+      font-size: 13px !important;
+      color: #94a3b8 !important;
+      text-decoration: none !important;
+      transition: color 0.15s ease !important;
+      min-height: auto !important;
+    }
+
+    .bf-footer__legal-links a:hover {
+      color: #ffffff !important;
+      text-decoration: underline !important;
+    }
+
+    .bf-footer__legal-sep {
+      color: #475569;
+      font-size: 12px;
+      user-select: none;
+    }
+
     .bf-footer__disclaimer {
       font-size: 12px !important;
       color: #64748b !important;
@@ -1618,6 +1686,7 @@
        10. REGLAS RESPONSIVE COMPLETAS PARA MÓVILES Y TABLETS
        ======================================================== */
     @media (max-width: 1023px) {
+
       /* Barra de navegación en tablets y móviles */
       .nav__bar {
         display: flex !important;
@@ -1638,7 +1707,7 @@
         margin-left: auto !important;
       }
 
-      .nav:not(.is-open) .nav__actions > :not(.btn--primary) {
+      .nav:not(.is-open) .nav__actions> :not(.btn--primary) {
         display: none !important;
       }
 
@@ -1719,11 +1788,12 @@
     }
 
     @media (max-width: 767px) {
+
       /* Espaciado general de secciones en móviles */
-      main > section,
-      main > .section,
-      main > .hero,
-      main > :is(section, .section, .hero, .section--hero),
+      main>section,
+      main>.section,
+      main>.hero,
+      main> :is(section, .section, .hero, .section--hero),
       section.hero,
       section#funciones,
       section#reserva,
@@ -1736,16 +1806,16 @@
 
       .wrap,
       .container,
-      main > section > .wrap,
-      main > section > .container {
+      main>section>.wrap,
+      main>section>.container {
         width: min(100% - 32px, 1200px) !important;
         padding-left: 0 !important;
         padding-right: 0 !important;
       }
 
       /* Hero Section en móvil */
-      main > section.hero,
-      main > section#hero,
+      main>section.hero,
+      main>section#hero,
       .hero.hero--split,
       .bf-hero-section {
         padding-top: calc(var(--nav, 60px) + 24px) !important;
@@ -1768,7 +1838,7 @@
         line-height: 1.55 !important;
       }
 
-      .hero__text > .btn-row {
+      .hero__text>.btn-row {
         display: flex !important;
         flex-direction: column !important;
         width: 100% !important;
@@ -1776,7 +1846,7 @@
         margin-top: 20px !important;
       }
 
-      .hero__text > .btn-row .btn {
+      .hero__text>.btn-row .btn {
         width: 100% !important;
         justify-content: center !important;
         text-align: center !important;
@@ -1973,9 +2043,9 @@
   <header class="nav nav--centre">
     <div class="wrap nav__bar">
       <a class="skip-link" href="#top">Ir al contenido</a>
-      <a class="nav__logo" href="#top">BarberFlow</a>
+      <a class="nav__logo" href="#top"><span class="sg-brand-badge">SG</span>ShearGrid</a>
       <nav class="nav__links" aria-label="Principal">
-        <div class="nav__item"><a class="nav__link" href="#agenda">Agenda</a></div>
+        <div class="nav__item"><a class="nav__link" href="#hero">Agenda</a></div>
         <div class="nav__item">
           <a class="nav__link" href="#funciones">Funciones <svg class="chev" viewBox="0 0 12 12" aria-hidden="true">
               <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
@@ -2079,7 +2149,7 @@
       <div class="wrap">
         <div class="group">
           <div class="section-head">
-            <h2 id="funciones-h">Lo que hace BarberFlow por tu barbería. <span class="muted">Menos mensajes para pedir
+            <h2 id="funciones-h">Lo que hace ShearGrid por tu barbería. <span class="muted">Menos mensajes para pedir
                 turno.</span></h2>
           </div>
           <div class="grid">
@@ -2141,7 +2211,7 @@
               <div class="stage stage--fade-b">
                 <div class="at-rise fit" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:40px">
                   <div class="ui ui-panel bf">
-                    <div class="bf-head"><span class="bf-logo">BF</span><b>Horario de Andrés</b><small>Semana</small>
+                    <div class="bf-head"><span class="bf-logo">SG</span><b>Horario de Andrés</b><small>Semana</small>
                     </div>
                     <div class="bf-body" style="gap:0">
                       <div class="bf-row"><span class="bf-time">Lunes</span><b>9:00 a 19:00</b><span class="bf-pause"
@@ -2271,7 +2341,7 @@
               <div class="at-corner to-edge" style="--ax:48px;--ay:48px">
                 <div class="ui ui-panel bf" style="width:560px" role="img"
                   aria-label="El panel del dueño: citas de hoy, confirmadas e ingresos, con la lista de citas y el botón Contactar">
-                  <div class="bf-head"><span class="bf-logo">BF</span><b>Hoy en Barbería Estilo Norte</b><small>Domingo
+                  <div class="bf-head"><span class="bf-logo">SG</span><b>Hoy en Barbería Estilo Norte</b><small>Domingo
                       15</small></div>
                   <div class="bf-body">
                     <div class="bf-kpis">
@@ -2314,7 +2384,7 @@
           <div class="span-5 stack-4">
             <h2 id="faq-h">Preguntas frecuentes</h2>
             <p>Lo que preguntan los dueños de barbería antes de empezar.</p>
-            <a class="link" href="#contacto">Escribirle al equipo de BarberFlow</a>
+            <a class="link" href="#contacto">Escribirle al equipo de ShearGrid</a>
           </div>
           <div class="faq span-6 start-7">
             <div class="faq__item">
@@ -2332,7 +2402,7 @@
             </div>
             <div class="faq__item">
               <h3>¿Se puede pagar en línea?</h3>
-              <p>No. BarberFlow agenda la cita; el pago se hace en la barbería.</p>
+              <p>No. ShearGrid agenda la cita; el pago se hace en la barbería.</p>
             </div>
             <div class="faq__item">
               <h3>¿Qué ve cada barbero?</h3>
@@ -2348,7 +2418,7 @@
         <div class="contact-card">
           <div class="grid grid--top fill" style="align-items: center;">
             <div class="span-5 stack-5" style="display:flex;flex-direction:column;align-self:stretch">
-              <h2 id="demo-h">Demo de BarberFlow para tu barbería</h2>
+              <h2 id="demo-h">Demo de ShearGrid para tu barbería</h2>
               <p class="t-lead">Cuéntanos de tu barbería y te mostramos la agenda en vivo con tus servicios y barberos.
               </p>
               <div class="contact-benefits">
@@ -2375,7 +2445,7 @@
                 </div>
               </div>
               <a class="btn-wa-direct"
-                href="https://wa.me/573208297796?text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20BarberFlow%20para%20mi%20barber%C3%ADa"
+                href="https://wa.me/573208297796?text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20ShearGrid%20para%20mi%20barber%C3%ADa"
                 target="_blank" rel="noopener noreferrer">
                 <img src="assets/icons/whatsapp.svg" alt="" width="18" height="18"
                   style="filter: brightness(0) invert(1);">
@@ -2385,7 +2455,7 @@
                 <div class="stage stage--fade-b">
                   <div class="at-rise fit">
                     <div class="ui ui-panel bf" role="img"
-                      aria-label="El link de reservas propio de una barbería en BarberFlow">
+                      aria-label="El link de reservas propio de una barbería en ShearGrid">
                       <div class="bf-link">
                         <div class="bf-shop"><span class="bf-logo">TB</span><span><b>Tu barbería</b><span
                               class="bf-muted">Reservas en línea</span></span></div>
@@ -2393,7 +2463,7 @@
                             stroke-width="1.5" aria-hidden="true">
                             <path
                               d="M6.5 9.5 9.5 6.5M7 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5L5.5 8" />
-                          </svg>barberflow/tu-barberia</div>
+                          </svg>sheargrid/tu-barberia</div>
                         <span class="bf-btn">Reservar una cita</span>
                       </div>
                     </div>
@@ -2402,8 +2472,8 @@
               </div>
             </div>
             <div class="span-6 start-7">
-              <form class="form" action="mailto:hola@barberflow.example" method="post" enctype="text/plain"
-                data-endpoint="" data-sent="Tu solicitud de demo llegó. Te respondemos por correo." novalidate>
+              <form class="form" action="mailto:hola@sheargrid.com" method="post" enctype="text/plain" data-endpoint=""
+                data-sent="Tu solicitud de demo llegó. Te respondemos por correo." novalidate>
                 <div class="field"><label for="f-name">Tu nombre</label>
                   <input id="f-name" name="nombre" type="text" placeholder="Ej. Carlos Mendoza" autocomplete="name"
                     required aria-describedby="f-name-err">
@@ -2457,11 +2527,11 @@
         <!-- Columna Marca -->
         <div class="bf-footer__brand-col">
           <a class="bf-footer__logo" href="#top">
-            <span>BarberFlow</span>
+            <span>ShearGrid</span>
             <span class="bf-logo-dot"></span>
           </a>
           <p class="bf-footer__brand-desc">
-            Plataforma de reservas, agenda en tiempo real y liquidación diaria para barberías y barberos en
+            Plataforma de reservas, agenda en tiempo real y gestión de personal para barberías y barberos en
             Colombia.
           </p>
         </div>
@@ -2470,9 +2540,9 @@
         <div class="bf-footer__nav-col">
           <h3 class="bf-footer__col-title">Producto</h3>
           <ul class="bf-footer__nav-list">
-            <li><a href="#agenda">Agenda y Turnos</a></li>
+            <li><a href="#hero">Agenda y Turnos</a></li>
             <li><a href="#funciones">Funciones Clave</a></li>
-            <li><a href="#demostracion">Demostración en Vivo</a></li>
+            <li><a href="#contacto">Demostración en Vivo</a></li>
             <li><a href="#faq">Preguntas Frecuentes</a></li>
           </ul>
         </div>
@@ -2483,7 +2553,7 @@
           <ul class="bf-footer__nav-list">
             <li><a href="#reserva">Reservas sin Registro</a></li>
             <li><a href="#reserva">Selección de Barbero</a></li>
-            <li><a href="#agenda">Sincronización Calendar</a></li>
+            <li><a href="#funciones">Sincronización Calendar</a></li>
             <li><a href="#faq">Confirmación Automática</a></li>
           </ul>
         </div>
@@ -2494,7 +2564,7 @@
           <ul class="bf-footer__nav-list">
             <li><a href="/login">Iniciar Sesión</a></li>
             <li><a href="#contacto">Solicitar Demo</a></li>
-            <li><a href="/caja">Caja y Liquidación</a></li>
+            <li><a href="#panel">Panel de Control</a></li>
             <li><a href="https://wa.me/573208297796" target="_blank" rel="noopener noreferrer">Soporte Directo</a></li>
           </ul>
         </div>
@@ -2502,7 +2572,12 @@
 
       <!-- Barra Inferior Legal Centrada -->
       <div class="bf-footer__bottom">
-        <p class="bf-footer__copyright">&copy; 2026 BarberFlow. Todos los derechos reservados.</p>
+        <p class="bf-footer__copyright">&copy; 2026 ShearGrid. Todos los derechos reservados.</p>
+        <div class="bf-footer__legal-links" aria-label="Enlaces legales">
+          <a href="/privacy">Política de Privacidad</a>
+          <span class="bf-footer__legal-sep" aria-hidden="true">&bull;</span>
+          <a href="/terms">Términos y Condiciones</a>
+        </div>
         <p class="bf-footer__disclaimer">Los nombres y logos de productos o servicios son marcas comerciales de sus
           respectivos dueños.</p>
       </div>
@@ -2511,8 +2586,8 @@
   </footer>
 
   <a class="wa-float"
-    href="https://wa.me/573208297796?text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20BarberFlow%20para%20mi%20barber%C3%ADa"
-    target="_blank" rel="noopener noreferrer" aria-label="Chatear por WhatsApp con BarberFlow (+57 320 829 7796)">
+    href="https://wa.me/573208297796?text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n%20sobre%20ShearGrid%20para%20mi%20barber%C3%ADa"
+    target="_blank" rel="noopener noreferrer" aria-label="Chatear por WhatsApp con ShearGrid (+57 320 829 7796)">
     <span class="wa-float__tooltip">¿Hablamos por WhatsApp?</span>
     <span class="wa-float__btn">
       <svg width="30" height="30" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
@@ -2527,4 +2602,5 @@
   <script type="module" src="assets/layout/layout.js"></script>
   <script type="module" src="assets/ui/ui.js"></script>
 </body>
+
 </html>

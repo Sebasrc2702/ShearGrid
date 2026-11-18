@@ -7,8 +7,8 @@ import {
   EyeOff,
   CheckCircle2,
   AlertCircle,
-  Scissors,
-  ArrowRight
+  ArrowRight,
+  ArrowLeft
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -71,10 +71,12 @@ export const AuthPage: React.FC = () => {
       <div style={styles.card}>
         {/* Cabecera / Marca */}
         <div style={styles.header}>
-          <div style={styles.logoBadge}>
-            <Scissors size={26} color="#ffffff" />
+          <div style={styles.logoBadge} aria-label="ShearGrid">
+            <span style={{ color: '#ffffff', fontWeight: 800, fontSize: '1.3rem', letterSpacing: '-0.04em' }}>
+              SG
+            </span>
           </div>
-          <h1 style={styles.brandTitle}>BarberFlow</h1>
+          <h1 style={styles.brandTitle}>ShearGrid</h1>
           <p style={styles.brandSubtitle}>
             Plataforma de Gestión de Barberías, Citas y Turnos
           </p>
@@ -159,6 +161,24 @@ export const AuthPage: React.FC = () => {
         <p style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.85rem', color: '#64748b' }}>
           ¿No tienes cuenta? Pídele al administrador de tu barbería que la cree.
         </p>
+
+        <div style={{ marginTop: '1rem', textAlign: 'center' }}>
+          <a
+            href="/inicio/index.html"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              color: '#2563eb',
+              textDecoration: 'none',
+            }}
+          >
+            <ArrowLeft size={14} />
+            Volver al inicio de ShearGrid
+          </a>
+        </div>
       </div>
     </div>
   );

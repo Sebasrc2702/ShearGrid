@@ -116,6 +116,9 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
       await refreshUser();
 
       window.dispatchEvent(
+        new CustomEvent('sheargrid:tenant-registered', { detail: res.data })
+      );
+      window.dispatchEvent(
         new CustomEvent('barberflow:tenant-registered', { detail: res.data })
       );
 
@@ -135,7 +138,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
       isOpen={isOpen}
       onClose={onClose}
       title="Registrar mi Barbería"
-      subtitle="Configura tu establecimiento y actívalo de inmediato en la plataforma BarberFlow"
+      subtitle="Configura tu establecimiento y actívalo de inmediato en la plataforma ShearGrid"
       icon={<Building2 size={20} color="#2563eb" />}
       iconBgColor="#eff6ff"
       maxWidth="580px"

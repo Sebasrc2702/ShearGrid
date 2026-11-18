@@ -62,6 +62,7 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
       { id: 7, id_modulo: 4, nombre: 'Agendar Nueva Cita', ruta: '/agenda/nueva' },
     ]
   },
+  /* Oculto temporalmente: enfoque actual en agendamiento y operación diaria
   {
     id: 5,
     nombre: 'Finanzas & Caja',
@@ -71,6 +72,7 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
       { id: 12, id_modulo: 5, nombre: 'Caja y Liquidación', ruta: '/caja' },
     ]
   },
+  */
   {
     id: 2,
     nombre: 'Configuración',
@@ -78,6 +80,7 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
     orden: 5,
     opciones: [
       { id: 8, id_modulo: 2, nombre: 'Perfil de Barbería', ruta: '/negocio/perfil' },
+      { id: 13, id_modulo: 2, nombre: 'Gestión de Personal', ruta: '/negocio/personal' },
       { id: 9, id_modulo: 2, nombre: 'Horarios y Turnos', ruta: '/negocio/horarios' },
       { id: 10, id_modulo: 2, nombre: 'Pausas y Bloqueos de Horario', ruta: '/negocio/bloqueos' },
     ]
@@ -175,7 +178,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
 
   const getOpcionIcon = (ruta: string) => {
     if (ruta.includes('barberias')) return Building2;
-    if (ruta.includes('usuarios')) return Users;
+    if (ruta.includes('usuarios') || ruta.includes('personal')) return Users;
     if (ruta.includes('roles')) return Shield;
     if (ruta.includes('nuevo') || ruta.includes('nueva')) return PlusCircle;
     if (ruta.includes('servicios')) return Scissors;
@@ -209,8 +212,17 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
 
   // Menú dinámico y adaptado por rol y estado de onboarding del Owner
   const modulosVisibles: ModuloSistema[] = useMemo(() => {
+    // Ocultar temporalmente módulo de finanzas/caja y liquidación
+    const modulosBase = modulos
+      .filter((m: ModuloSistema) => m.codigo !== 'MOD_FINANZAS')
+      .map((m: ModuloSistema) => ({
+        ...m,
+        opciones: m.opciones.filter((o: OpcionSistema) => !o.ruta.includes('/caja') && !o.ruta.includes('/finanzas')),
+      }))
+      .filter((m: ModuloSistema) => m.opciones.length > 0);
+
     if (isBarber) {
-      return modulos
+      return modulosBase
         .filter((m: ModuloSistema) => m.codigo !== 'MOD_ADMIN' && m.codigo !== 'MOD_SERVICIOS')
         .map((m: ModuloSistema) => {
           if (m.codigo === 'MOD_NEGOCIO') {
@@ -218,7 +230,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               ...m,
               nombre: 'Mi Disponibilidad',
               opciones: m.opciones
-                .filter((o: OpcionSistema) => !o.ruta.includes('/perfil'))
+                .filter((o: OpcionSistema) => !o.ruta.includes('/perfil') && !o.ruta.includes('/personal'))
                 .map((o: OpcionSistema) => {
                   if (o.ruta.includes('/horarios')) {
                     return { ...o, nombre: 'Mi Horario y Turnos' };
@@ -228,13 +240,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             };
           }
           return m;
-        });
+        })
+        .filter((m: ModuloSistema) => m.opciones.length > 0);
     }
 
     // Si es OWNER/ADMIN y aún NO tiene barbería registrada, mostrar "Registrar mi Barbería" en Configuración.
     // Una vez que registra su barbería (currentUser.tenant_id existe), desaparece permanentemente y queda fijo "Perfil de Barbería".
     if (isOwnerWithoutTenant) {
-      return modulos.map((m: ModuloSistema) => {
+      return modulosBase.map((m: ModuloSistema) => {
         if (m.codigo === 'MOD_NEGOCIO') {
           return {
             ...m,
@@ -250,7 +263,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       });
     }
 
-    return modulos;
+    return modulosBase;
   }, [modulos, isBarber, isOwnerWithoutTenant]);
 
   const allowedRoutes = modulosVisibles.flatMap((m: ModuloSistema) => m.opciones.map((o: OpcionSistema) => o.ruta));
@@ -260,8 +273,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     location.pathname === '/dashboard' ||
     location.pathname === '/' ||
     location.pathname === '/mi-horario' ||
-    location.pathname === '/caja' ||
-    location.pathname.startsWith('/caja') ||
+    (!isBarber && location.pathname === '/negocio/personal') ||
     allowedRoutes.some((r: string) => isRouteActive(r));
 
   const activeOption = modulosVisibles
@@ -279,7 +291,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         .slice(0, 2)
         .join('')
         .toUpperCase()
-    : 'BF';
+    : 'SG';
 
   const displayRoleLabel = (() => {
     const raw = (currentUser?.rol_nombre || currentUser?.rol || '').trim();
@@ -296,11 +308,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       <aside className={`layout-sidebar ${sidebarOpen ? 'open' : ''}`}>
         {/* Cabecera del Sidebar */}
         <div style={styles.asideHeader}>
-          <div style={styles.logoBadge}>
-            <Scissors size={20} color="#ffffff" />
+          <div style={styles.logoBadge} aria-label="ShearGrid">
+            <span style={{ color: '#ffffff', fontWeight: 800, fontSize: '0.92rem', letterSpacing: '-0.03em' }}>
+              SG
+            </span>
           </div>
           <div style={{ flex: 1 }}>
-            <h2 style={styles.brandTitle}>BarberFlow</h2>
+            <h2 style={styles.brandTitle}>ShearGrid</h2>
             <span style={styles.brandSubtitle}>
               {currentUser?.tenant_id ? 'Barbería Operativa' : 'Plataforma Global'}
             </span>
@@ -446,7 +460,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         </div>
 
         <div style={styles.asideFooter}>
-          <p style={styles.asideFooterText}>BarberFlow Multi-Tenant &bull; Supabase</p>
+          <p style={styles.asideFooterText}>ShearGrid Multi-Tenant &bull; Supabase</p>
         </div>
       </aside>
 
@@ -474,7 +488,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
 
             <div style={styles.breadcrumb} className="breadcrumb-text">
               <span style={styles.breadcrumbModule}>
-                {activeModule?.nombre || 'BarberFlow'}
+                {activeModule?.nombre || 'ShearGrid'}
               </span>
               <span style={styles.breadcrumbSeparator}>/</span>
               <span style={styles.breadcrumbOption}>

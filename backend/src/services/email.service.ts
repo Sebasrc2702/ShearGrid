@@ -184,7 +184,7 @@ ${confirmationUrl}
                 <tr>
                   <td style="padding: 36px 32px 24px; text-align: center; border-bottom: 1px solid #E2E8F0; background-color: #FFFFFF;">
                     <div style="display: inline-block; padding: 4px 12px; background-color: #EFF6FF; border-radius: 9999px; margin-bottom: 12px;">
-                      <span style="font-size: 11px; font-weight: 700; color: #2563EB; letter-spacing: 0.05em; text-transform: uppercase;">BarberFlow &bull; Notificación Oficial</span>
+                      <span style="font-size: 11px; font-weight: 700; color: #2563EB; letter-spacing: 0.05em; text-transform: uppercase;">ShearGrid &bull; Notificación Oficial</span>
                     </div>
                     <h1 style="margin: 0; color: #0F172A; font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.25;">
                       ${options.negocioNombre}
@@ -255,7 +255,7 @@ ${confirmationUrl}
                 <!-- PIE DEL CORREO -->
                 <tr>
                   <td style="padding: 20px 32px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: center; font-size: 12px; color: #64748B;">
-                    &copy; ${new Date().getFullYear()} <strong>${options.negocioNombre}</strong> &bull; Sistema de Gestión BarberFlow
+                    &copy; ${new Date().getFullYear()} <strong>${options.negocioNombre}</strong> &bull; Sistema de Gestión ShearGrid
                   </td>
                 </tr>
 
@@ -389,7 +389,7 @@ Estado: PENDIENTE DE VALIDACIÓN DEL CLIENTE
                 <!-- FOOTER -->
                 <tr>
                   <td style="padding: 18px 32px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: center; font-size: 12px; color: #64748B;">
-                    &copy; ${new Date().getFullYear()} ${options.negocioNombre} &bull; BarberFlow Platform
+                    &copy; ${new Date().getFullYear()} ${options.negocioNombre} &bull; ShearGrid Platform
                   </td>
                 </tr>
 
@@ -508,7 +508,7 @@ Este turno ya fue sincronizado de forma automática en tu Google Calendar. No ne
                 <!-- FOOTER -->
                 <tr>
                   <td style="padding: 18px 32px; background-color: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: center; font-size: 12px; color: #64748B;">
-                    &copy; ${new Date().getFullYear()} ${options.negocioNombre} &bull; BarberFlow Platform
+                    &copy; ${new Date().getFullYear()} ${options.negocioNombre} &bull; ShearGrid Platform
                   </td>
                 </tr>
 

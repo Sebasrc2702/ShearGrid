@@ -1,5 +1,5 @@
 -- ==============================================================================
--- BARBERFLOW: SEED INICIAL DE RBAC, ROLES, MÓDULOS Y USUARIO SUPERADMIN
+-- SHEARGRID: SEED INICIAL DE RBAC, ROLES, MÓDULOS Y USUARIO SUPERADMIN
 -- ==============================================================================
 
 -- 1. EXTENSIONES E INTEGRIDAD
@@ -7,7 +7,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- 2. ROLES BÁSICOS DEL SISTEMA
 INSERT INTO public.roles (id, nombre, estado, descripcion) VALUES
-    (1, 'SUPERADMIN', 'ACTIVO', 'Administrador global de la plataforma SaaS BarberFlow'),
+    (1, 'SUPERADMIN', 'ACTIVO', 'Administrador global de la plataforma SaaS ShearGrid'),
     (2, 'OWNER', 'ACTIVO', 'Dueño y administrador general de la barbería / sucursal'),
     (3, 'BARBER', 'ACTIVO', 'Profesional barbero operativo y de atención')
 ON CONFLICT (id) DO UPDATE SET
@@ -82,7 +82,7 @@ INSERT INTO public.tenants (
     telefono
 ) VALUES (
     'eee4f627-e6f0-4dd2-b503-602700e35d82',
-    'BarberFlow Studio (Demo Principal)',
+    'ShearGrid Studio (Demo Principal)',
     'barberia-demo',
     'ACTIVO',
     'Cra. 15 #82-34, El Virrey, Bogotá',
@@ -113,7 +113,7 @@ INSERT INTO public.usuarios (
     '7e5f8df9-8b5e-4044-81c2-f27ba1113e46',
     NULL,
     1,
-    'Super Administrador BarberFlow',
+    'Super Administrador ShearGrid',
     'superadmin@barberflow.com',
     '$2b$10$dyALMiEBnTxm4ofTNw2/kOkdcC0EJaP7P.f8VZvHPbwbKqg6wKD7u',
     'SUPERADMIN',

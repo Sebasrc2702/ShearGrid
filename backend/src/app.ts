@@ -67,7 +67,7 @@ app.use('/auth', authRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/v1/auth', authRoutes);
 
-// Rutas de la API Core de BarberFlow
+// Rutas de la API Core de ShearGrid
 app.use('/api/v1/modulos', moduloRoutes);
 app.use('/api/v1/servicios', servicioRoutes);
 app.use('/api/v1/categorias-servicio', categoriaServicioRoutes);

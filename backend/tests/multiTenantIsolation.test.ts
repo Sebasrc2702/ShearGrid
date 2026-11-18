@@ -7,7 +7,7 @@ import { SeguridadModel } from '../src/models/seguridad.model';
 import { tenantContext } from '../src/middlewares/auth.middleware';
 
 async function runMultiTenantIsolationSuite() {
-  console.log('🔒 Iniciando auditoría y prueba de Aislamiento Multi-Tenant en BarberFlow...\n');
+  console.log('🔒 Iniciando auditoría y prueba de Aislamiento Multi-Tenant en ShearGrid...\n');
 
   const suffix = Date.now().toString(36);
   let tenantAId = '';

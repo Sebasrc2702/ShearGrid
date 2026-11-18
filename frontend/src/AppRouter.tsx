@@ -9,6 +9,7 @@ import {
   AgendaPage, 
   CitaFormPage,
   NegocioPage, 
+  PersonalPage,
   HorariosPage,
   BloqueosPage,
   AdminTenantsPage, 
@@ -18,7 +19,9 @@ import {
   PublicBookingPage,
   BookingFlowPage,
   PublicConfirmPage,
-  CajaPage
+  PrivacyPolicy,
+  TermsConditions,
+  // CajaPage // Oculto temporalmente: enfoque actual en agendamiento y operación diaria
 } from './pages';
 import { useAuth } from './context/AuthContext';
 
@@ -54,9 +57,17 @@ export const AppRouter: React.FC = () => {
       <Routes>
         {/* Ruta Raíz: Landing Page pública por defecto */}
         <Route path="/" element={<GoToLanding />} />
+        <Route path="/inicio" element={<GoToLanding />} />
+        <Route path="/inicio/" element={<GoToLanding />} />
 
         {/* Ruta Pública: Autenticación */}
         <Route path="/login" element={<AuthPage />} />
+
+        {/* Rutas Públicas Legales (OAuth Consent Screen Google Cloud) */}
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/privacidad" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<TermsConditions />} />
+        <Route path="/terminos" element={<TermsConditions />} />
 
         {/* Rutas Públicas: Enlace dinámico de barbería, flujo de reserva y validación */}
         <Route path="/confirmar/:token" element={<PublicConfirmPage />} />
@@ -89,15 +100,17 @@ export const AppRouter: React.FC = () => {
           <Route path="agenda/nueva" element={<CitaFormPage />} />
           <Route path="dashboard/agenda" element={<Navigate to="/agenda" replace />} />
           
-          {/* Módulo Finanzas: Caja y Liquidación Diaria */}
-          <Route path="caja" element={<CajaPage />} />
-          <Route path="finanzas" element={<Navigate to="/caja" replace />} />
-          <Route path="dashboard/caja" element={<Navigate to="/caja" replace />} />
+          {/* Módulo Finanzas: Caja y Liquidación Diaria (oculto temporalmente) */}
+          {/* <Route path="caja" element={<CajaPage />} /> */}
+          <Route path="caja" element={<Navigate to="/dashboard" replace />} />
+          <Route path="finanzas" element={<Navigate to="/dashboard" replace />} />
+          <Route path="dashboard/caja" element={<Navigate to="/dashboard" replace />} />
           
-          {/* Módulo 4: Configuración de Barbería y Disponibilidad Personal */}
+          {/* Módulo 4: Configuración de Barbería, Personal y Disponibilidad */}
           <Route path="mi-horario" element={<HorariosPage />} />
           <Route path="negocio" element={<Navigate to="/negocio/perfil" replace />} />
           <Route path="negocio/perfil" element={<NegocioPage />} />
+          <Route path="negocio/personal" element={<PersonalPage />} />
           <Route path="negocio/horarios" element={<HorariosPage />} />
           <Route path="negocio/bloqueos" element={<BloqueosPage />} />
           <Route path="dashboard/negocio" element={<Navigate to="/negocio/perfil" replace />} />

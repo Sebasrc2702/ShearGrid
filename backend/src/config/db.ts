@@ -43,7 +43,7 @@ const poolConfig: PoolConfig = connectionString
 export const pool = new Pool(poolConfig);
 
 pool.on('connect', () => {
-  console.log('✅ [Database] Conexión establecida exitosamente con PostgreSQL (Supabase BarberFlow)');
+  console.log('✅ [Database] Conexión establecida exitosamente con PostgreSQL (Supabase ShearGrid)');
 });
 
 pool.on('error', (err: Error) => {

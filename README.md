@@ -1,4 +1,4 @@
-# 💈 BarberFlow — Plataforma Multi-Tenant SaaS para Barberías y Agendamiento
+# 💈 ShearGrid — Plataforma Multi-Tenant SaaS para Barberías y Agendamiento
 
 ![Node.js](https://img.shields.io/badge/Node.js-20.x-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4.21-000000?style=for-the-badge&logo=express&logoColor=white)
@@ -9,7 +9,7 @@
 ![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-Multi--Service-000000?style=for-the-badge&logo=vercel&logoColor=white)
 
-**BarberFlow** es una plataforma SaaS de alto rendimiento diseñada para la administración integral, control de personal, gestión de turnos y agendamiento automatizado de citas para barberías y cadenas de estética masculina.
+**ShearGrid** es una plataforma SaaS de alto rendimiento diseñada para la administración integral, control de personal, gestión de turnos y agendamiento automatizado de citas para barberías y cadenas de estética masculina.
 
 Cuenta con una arquitectura **Multi-Tenant estricta** con Row-Level Security (RLS), sincronización bidireccional con **Google Calendar**, notificaciones transaccionales por correo electrónico con diseño ticket de alta gama y paneles de control segmentados según el rol del usuario.
 

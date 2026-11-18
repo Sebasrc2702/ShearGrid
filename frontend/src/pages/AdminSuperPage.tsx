@@ -305,7 +305,7 @@ export const AdminSuperPage: React.FC = () => {
           <div style={styles.modalContainer}>
             <div style={styles.modalHeader}>
               <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
-                Registrar Nueva Barbería en BarberFlow
+                Registrar Nueva Barbería en ShearGrid
               </h3>
             </div>
             <form onSubmit={handleCreateTenant} style={styles.modalForm}>

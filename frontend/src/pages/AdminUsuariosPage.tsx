@@ -4,7 +4,7 @@ import { Usuario, Tenant } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
-import { Users, Plus, RefreshCw, CheckCircle2, AlertCircle, UserCheck, Edit3, Building2 } from 'lucide-react';
+import { Users, Plus, RefreshCw, CheckCircle2, AlertCircle, UserCheck, Edit3, Building2, Phone, UserMinus } from 'lucide-react';
 
 export const AdminUsuariosPage: React.FC = () => {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -13,20 +13,18 @@ export const AdminUsuariosPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | number | null>(null);
+  const [unlinkTarget, setUnlinkTarget] = useState<Usuario | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     nombre: '',
     email: '',
+    telefono: '',
     contrasena: '',
     rol: 'BARBER',
     id_rol: 3,
     tenant_id: '',
-    tipo_comision: 'PORCENTAJE',
-    porcentaje_barbero: 60,
-    porcentaje_negocio: 40,
-    alquiler_silla_fijo: 0,
   });
 
   const fetchData = async () => {
@@ -72,14 +70,11 @@ export const AdminUsuariosPage: React.FC = () => {
     setForm({
       nombre: '',
       email: '',
+      telefono: '',
       contrasena: '',
       rol: 'BARBER',
       id_rol: 3,
       tenant_id: '',
-      tipo_comision: 'PORCENTAJE',
-      porcentaje_barbero: 60,
-      porcentaje_negocio: 40,
-      alquiler_silla_fijo: 0,
     });
     setIsModalOpen(true);
   };
@@ -90,14 +85,11 @@ export const AdminUsuariosPage: React.FC = () => {
     setForm({
       nombre: u.nombre_completo || u.nombre || '',
       email: u.correo || u.email || '',
+      telefono: u.telefono || '',
       contrasena: '',
       rol: currentRol,
       id_rol: currentRol === 'OWNER' ? 2 : 3,
       tenant_id: u.tenant_id || '',
-      tipo_comision: u.tipo_comision || 'PORCENTAJE',
-      porcentaje_barbero: u.porcentaje_barbero !== undefined ? Number(u.porcentaje_barbero) : 60,
-      porcentaje_negocio: u.porcentaje_negocio !== undefined ? Number(u.porcentaje_negocio) : 40,
-      alquiler_silla_fijo: u.alquiler_silla_fijo !== undefined ? Number(u.alquiler_silla_fijo) : 0,
     });
     setIsModalOpen(true);
   };
@@ -108,15 +100,32 @@ export const AdminUsuariosPage: React.FC = () => {
     setForm({
       nombre: '',
       email: '',
+      telefono: '',
       contrasena: '',
       rol: 'BARBER',
       id_rol: 3,
       tenant_id: '',
-      tipo_comision: 'PORCENTAJE',
-      porcentaje_barbero: 60,
-      porcentaje_negocio: 40,
-      alquiler_silla_fijo: 0,
     });
+  };
+
+  const handleConfirmUnlink = async () => {
+    if (!unlinkTarget) return;
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      const res = await api.deleteUsuario(unlinkTarget.id);
+      setSuccessMsg(
+        res.message ||
+          'Usuario desvinculado de forma segura. El historial de citas pasadas permanece intacto.'
+      );
+      setUnlinkTarget(null);
+      setTimeout(() => setSuccessMsg(null), 4500);
+      fetchData();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al desvincular el usuario');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSaveUser = async (e: React.FormEvent) => {
@@ -131,28 +140,22 @@ export const AdminUsuariosPage: React.FC = () => {
         await api.updateUsuario(editingUserId, {
           nombre: form.nombre,
           email: form.email,
+          telefono: form.telefono,
           ...(form.contrasena.trim() ? { contrasena: form.contrasena.trim() } : {}),
           rol: safeRol,
           id_rol: idRolMap[safeRol] || 3,
           tenant_id: form.tenant_id ? form.tenant_id : null,
-          tipo_comision: form.tipo_comision,
-          porcentaje_barbero: form.porcentaje_barbero,
-          porcentaje_negocio: form.porcentaje_negocio,
-          alquiler_silla_fijo: form.alquiler_silla_fijo,
         });
         setSuccessMsg('Datos del usuario actualizados correctamente.');
       } else {
         await api.createUsuario({
           nombre: form.nombre,
           email: form.email,
+          telefono: form.telefono,
           contrasena: form.contrasena,
           rol: safeRol,
           id_rol: idRolMap[safeRol] || 3,
           tenant_id: form.tenant_id ? form.tenant_id : null,
-          tipo_comision: form.tipo_comision,
-          porcentaje_barbero: form.porcentaje_barbero,
-          porcentaje_negocio: form.porcentaje_negocio,
-          alquiler_silla_fijo: form.alquiler_silla_fijo,
         });
         setSuccessMsg('Usuario registrado con éxito en la plataforma.');
       }
@@ -191,6 +194,16 @@ export const AdminUsuariosPage: React.FC = () => {
         header: 'Correo Electrónico',
         render: (u) => <span>{u.correo || u.email}</span>,
       },
+      {
+        key: 'telefono',
+        header: 'Teléfono',
+        render: (u) => (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.84rem', color: u.telefono ? '#334155' : '#94a3b8' }}>
+            <Phone size={12} color={u.telefono ? '#2563eb' : '#cbd5e1'} />
+            {u.telefono || 'Sin registrar'}
+          </span>
+        ),
+      },
       ...(tenants.length > 0
         ? [
             {
@@ -219,24 +232,13 @@ export const AdminUsuariosPage: React.FC = () => {
         header: 'Rol de Sistema',
         render: (u) => <span style={styles.roleBadge}>{u.rol || u.rol_nombre}</span>,
       },
+      /* Oculto temporalmente: esquema de comisiones/liquidación
       {
         key: 'comision',
         header: 'Esquema de Comisión',
-        render: (u) => {
-          if (u.tipo_comision === 'ALQUILER_FIJO') {
-            return (
-              <span style={{ fontSize: '0.82rem', color: '#1e40af', fontWeight: 600 }}>
-                Alquiler: ${(Number(u.alquiler_silla_fijo) || 0).toLocaleString('es-CO')}
-              </span>
-            );
-          }
-          return (
-            <span style={{ fontSize: '0.82rem', color: '#15803d', fontWeight: 600 }}>
-              {u.porcentaje_barbero ?? 60}% Barbero / {u.porcentaje_negocio ?? 40}% Local
-            </span>
-          );
-        },
+        ...
       },
+      */
       {
         key: 'estado',
         header: 'Estado',
@@ -259,7 +261,7 @@ export const AdminUsuariosPage: React.FC = () => {
         header: 'Acciones',
         align: 'right',
         render: (u) => (
-          <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+          <div style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             <button
               onClick={() => handleOpenEditModal(u)}
               style={{
@@ -277,6 +279,21 @@ export const AdminUsuariosPage: React.FC = () => {
               style={styles.toggleBtn}
             >
               {(u.estado || '').toLowerCase() === 'activo' ? 'Desactivar' : 'Activar'}
+            </button>
+            <button
+              onClick={() => setUnlinkTarget(u)}
+              style={{
+                ...styles.toggleBtn,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                color: '#dc2626',
+                borderColor: '#fecaca',
+                backgroundColor: '#fef2f2',
+              }}
+              title="Desvincular de la barbería sin afectar citas pasadas"
+            >
+              <UserMinus size={13} /> Desvincular
             </button>
           </div>
         ),
@@ -374,16 +391,28 @@ export const AdminUsuariosPage: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label style={styles.label}>Correo Electrónico *</label>
-            <input
-              type="email"
-              required
-              placeholder="usuario@barberflow.com"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              style={styles.input}
-            />
+          <div style={styles.formRow}>
+            <div style={{ flex: 1.2 }}>
+              <label style={styles.label}>Correo Electrónico *</label>
+              <input
+                type="email"
+                required
+                placeholder="usuario@sheargrid.com"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                style={styles.input}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={styles.label}>Teléfono</label>
+              <input
+                type="tel"
+                placeholder="Ej. 300 123 4567"
+                value={form.telefono}
+                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+                style={styles.input}
+              />
+            </div>
           </div>
 
           <div>
@@ -451,141 +480,7 @@ export const AdminUsuariosPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Configuración de Compensación y Comisión */}
-          <div style={styles.compensacionBox}>
-            <div style={styles.compensacionHeader}>
-              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>
-                Esquema de Compensación (Caja y Liquidación)
-              </span>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                Define la repartición de ingresos por servicio
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, tipo_comision: 'PORCENTAJE' })}
-                style={{
-                  ...styles.esquemaTabBtn,
-                  backgroundColor: form.tipo_comision === 'PORCENTAJE' ? '#eff6ff' : '#f8fafc',
-                  borderColor: form.tipo_comision === 'PORCENTAJE' ? '#2563eb' : '#cbd5e1',
-                  color: form.tipo_comision === 'PORCENTAJE' ? '#1d4ed8' : '#475569',
-                  fontWeight: form.tipo_comision === 'PORCENTAJE' ? 700 : 500,
-                }}
-              >
-                Porcentaje de Comisión (%)
-              </button>
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, tipo_comision: 'ALQUILER_FIJO' })}
-                style={{
-                  ...styles.esquemaTabBtn,
-                  backgroundColor: form.tipo_comision === 'ALQUILER_FIJO' ? '#eff6ff' : '#f8fafc',
-                  borderColor: form.tipo_comision === 'ALQUILER_FIJO' ? '#2563eb' : '#cbd5e1',
-                  color: form.tipo_comision === 'ALQUILER_FIJO' ? '#1d4ed8' : '#475569',
-                  fontWeight: form.tipo_comision === 'ALQUILER_FIJO' ? 700 : 500,
-                }}
-              >
-                Alquiler de Silla Fijo (COP)
-              </button>
-            </div>
-
-            {form.tipo_comision === 'PORCENTAJE' ? (
-              <div style={{ marginTop: '0.75rem' }}>
-                {/* Presets rápidos */}
-                <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Preajustes:</span>
-                  {[
-                    { b: 60, n: 40 },
-                    { b: 50, n: 50 },
-                    { b: 70, n: 30 },
-                    { b: 80, n: 20 },
-                  ].map((preset) => (
-                    <button
-                      key={preset.b}
-                      type="button"
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          porcentaje_barbero: preset.b,
-                          porcentaje_negocio: preset.n,
-                        })
-                      }
-                      style={{
-                        ...styles.presetPill,
-                        backgroundColor:
-                          form.porcentaje_barbero === preset.b ? '#2563eb' : '#f1f5f9',
-                        color: form.porcentaje_barbero === preset.b ? '#ffffff' : '#334155',
-                      }}
-                    >
-                      {preset.b}/{preset.n}
-                    </button>
-                  ))}
-                </div>
-
-                <div style={styles.formRow}>
-                  <div style={{ flex: 1 }}>
-                    <label style={styles.label}>% Para el Barbero</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={form.porcentaje_barbero}
-                      onChange={(e) => {
-                        const val = Math.min(100, Math.max(0, Number(e.target.value)));
-                        setForm({
-                          ...form,
-                          porcentaje_barbero: val,
-                          porcentaje_negocio: 100 - val,
-                        });
-                      }}
-                      style={styles.input}
-                    />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <label style={styles.label}>% Para la Barbería / Local</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={form.porcentaje_negocio}
-                      onChange={(e) => {
-                        const val = Math.min(100, Math.max(0, Number(e.target.value)));
-                        setForm({
-                          ...form,
-                          porcentaje_negocio: val,
-                          porcentaje_barbero: 100 - val,
-                        });
-                      }}
-                      style={styles.input}
-                    />
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div style={{ marginTop: '0.75rem' }}>
-                <label style={styles.label}>Canon de Alquiler de Silla (COP)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="10000"
-                  placeholder="Ej: 500000"
-                  value={form.alquiler_silla_fijo}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      alquiler_silla_fijo: Math.max(0, Number(e.target.value)),
-                    })
-                  }
-                  style={styles.input}
-                />
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  En este esquema, el barbero retiene el 100% de los servicios y asume un canon periódico fijo.
-                </span>
-              </div>
-            )}
-          </div>
+          {/* Oculto temporalmente: Configuración de Compensación y Comisión (Caja y Liquidación) */}
 
           <div style={styles.modalFooter}>
             <button type="button" onClick={handleCloseModal} style={styles.cancelBtn}>
@@ -601,6 +496,46 @@ export const AdminUsuariosPage: React.FC = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal Confirmación de Desvinculación Segura */}
+      <Modal
+        isOpen={Boolean(unlinkTarget)}
+        onClose={() => !submitting && setUnlinkTarget(null)}
+        title="Desvincular Usuario de la Barbería"
+        subtitle="Baja segura preservando el historial de citas"
+        icon={<UserMinus size={20} color="#dc2626" />}
+        iconBgColor="#fef2f2"
+        maxWidth="460px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.55 }}>
+            ¿Deseas desvincular a <strong>{unlinkTarget?.nombre_completo || unlinkTarget?.nombre}</strong>?
+            Su acceso quedará inactivo y se eliminarán sus turnos semanales, pero <strong>todas sus citas pasadas se conservarán intactas</strong>.
+          </p>
+          <div style={styles.modalFooter}>
+            <button
+              type="button"
+              onClick={() => setUnlinkTarget(null)}
+              disabled={submitting}
+              style={styles.cancelBtn}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmUnlink}
+              disabled={submitting}
+              style={{
+                ...styles.submitBtn,
+                backgroundColor: '#dc2626',
+              }}
+            >
+              <UserMinus size={16} />
+              {submitting ? 'Desvinculando...' : 'Sí, Desvincular'}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

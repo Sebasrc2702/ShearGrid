@@ -53,6 +53,7 @@ export class SeguridadController {
     try {
       const nombre = req.body.nombre_completo || req.body.nombre;
       const email = req.body.correo || req.body.email;
+      const telefono = req.body.telefono !== undefined ? String(req.body.telefono).trim() : undefined;
       const password = req.body.contrasena || req.body.password;
       let id_rol = req.body.id_rol ? parseInt(req.body.id_rol, 10) : undefined;
       let rol = req.body.rol;
@@ -96,6 +97,36 @@ export class SeguridadController {
 
       const existing = await SeguridadModel.getUsuarioByEmail(email);
       if (existing) {
+        // Si el usuario existía previamente pero fue desvinculado de forma segura (sin tenant e inactivo), permitir revincularlo
+        const esDesvinculado =
+          !existing.tenant_id &&
+          String(existing.estado || '').toUpperCase() === 'INACTIVO' &&
+          String(existing.rol || existing.rol_nombre || '').toUpperCase() !== 'SUPERADMIN' &&
+          Number(existing.id_rol) !== 1;
+
+        if (esDesvinculado && tenant_id) {
+          const revinculado = await SeguridadModel.updateUsuario(
+            existing.id,
+            {
+              nombre,
+              email,
+              telefono: telefono !== undefined ? telefono : existing.telefono,
+              password,
+              id_rol: id_rol || (rol === 'OWNER' ? 2 : 3),
+              estado: 'ACTIVO',
+              new_tenant_id: tenant_id,
+            },
+            null
+          );
+          invalidateSessionUser(existing.id);
+          res.status(201).json({
+            success: true,
+            message: 'Personal revinculado y activado exitosamente en la barbería',
+            data: revinculado,
+          });
+          return;
+        }
+
         res.status(409).json({ success: false, message: 'Ya existe un usuario registrado con este correo electrónico' });
         return;
       }
@@ -105,6 +136,7 @@ export class SeguridadController {
       const nuevo = await SeguridadModel.createUsuario({
         nombre,
         email,
+        telefono,
         password,
         id_rol,
         rol,
@@ -118,7 +150,7 @@ export class SeguridadController {
 
       res.status(201).json({
         success: true,
-        message: 'Usuario registrado exitosamente en la plataforma',
+        message: 'Personal registrado exitosamente en la plataforma',
         data: nuevo,
       });
     } catch (error) {
@@ -152,6 +184,7 @@ export class SeguridadController {
 
       const nombre = req.body.nombre || req.body.nombre_completo;
       const email = req.body.email || req.body.correo;
+      const telefono = req.body.telefono !== undefined ? String(req.body.telefono).trim() : undefined;
       const password = req.body.password || req.body.contrasena;
       const { id_rol, estado, tenant_id, tipo_comision, porcentaje_barbero, porcentaje_negocio, alquiler_silla_fijo } = req.body;
       const rolNumerico = id_rol ? parseInt(id_rol, 10) : undefined;
@@ -189,6 +222,7 @@ export class SeguridadController {
         {
           nombre,
           email,
+          ...(telefono !== undefined ? { telefono } : {}),
           password,
           id_rol: rolNumerico,
           estado: estadoNuevo,
@@ -310,7 +344,7 @@ export class SeguridadController {
 
       res.status(200).json({
         success: true,
-        message: 'Usuario eliminado exitosamente',
+        message: 'Personal desvinculado de la barbería de forma segura. El historial de citas pasadas se conserva intacto.',
       });
     } catch (error) {
       console.error('❌ [SeguridadController.deleteUsuario] Error:', error);
