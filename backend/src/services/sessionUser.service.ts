@@ -32,7 +32,7 @@ export async function getSessionUser(userId: string): Promise<SessionUser | null
        u.id_rol,
        u.nombre_completo,
        u.correo,
-       UPPER(COALESCE(u.rol::text, r.nombre, 'BARBER')) AS rol,
+       UPPER(COALESCE(r.nombre, u.rol::text, 'BARBER')) AS rol,
        UPPER(COALESCE(u.estado::text, '')) AS estado,
        UPPER(COALESCE(t.estado_cuenta::text, '')) AS tenant_estado
      FROM usuarios u

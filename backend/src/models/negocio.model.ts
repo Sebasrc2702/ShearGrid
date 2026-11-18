@@ -116,19 +116,22 @@ export class NegocioModel {
 
   static async getBarberos(tenantId: string, barberoId?: string) {
     const { rows } = await pool.query(`
-      SELECT id, nombre_completo, correo, telefono, rol, foto_url, estado,
-             COALESCE(google_calendar_connected, false) AS google_calendar_connected,
-             COALESCE(tipo_comision, 'PORCENTAJE') AS tipo_comision,
-             COALESCE(porcentaje_barbero, 60.00)::float AS porcentaje_barbero,
-             COALESCE(porcentaje_negocio, 40.00)::float AS porcentaje_negocio,
-             COALESCE(alquiler_silla_fijo, 0)::float AS alquiler_silla_fijo
-      FROM usuarios
-      WHERE tenant_id = $1
-        AND (rol = 'BARBER' OR rol = 'OWNER')
-        AND UPPER(COALESCE(rol::text, '')) <> 'SUPERADMIN'
-        AND estado = 'ACTIVO'
-        AND ($2::uuid IS NULL OR id = $2::uuid)
-      ORDER BY nombre_completo ASC
+      SELECT u.id, u.nombre_completo, u.correo, u.telefono,
+             UPPER(COALESCE(r.nombre, u.rol::text, 'BARBER')) AS rol,
+             u.foto_url, u.estado,
+             COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,
+             COALESCE(u.tipo_comision, 'PORCENTAJE') AS tipo_comision,
+             COALESCE(u.porcentaje_barbero, 60.00)::float AS porcentaje_barbero,
+             COALESCE(u.porcentaje_negocio, 40.00)::float AS porcentaje_negocio,
+             COALESCE(u.alquiler_silla_fijo, 0)::float AS alquiler_silla_fijo
+      FROM usuarios u
+      LEFT JOIN roles r ON u.id_rol = r.id
+      WHERE u.tenant_id = $1
+        AND UPPER(COALESCE(r.nombre, u.rol::text, '')) IN ('BARBER', 'OWNER', 'ADMIN')
+        AND UPPER(COALESCE(r.nombre, u.rol::text, '')) <> 'SUPERADMIN'
+        AND UPPER(COALESCE(u.estado::text, '')) = 'ACTIVO'
+        AND ($2::uuid IS NULL OR u.id = $2::uuid)
+      ORDER BY u.nombre_completo ASC
     `, [tenantId, barberoId || null]);
     return rows;
   }

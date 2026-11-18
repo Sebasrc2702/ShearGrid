@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { pool } from '../config/db';
+import { esRolAdministrativo, esRolSuperAdmin } from '../utils/roles';
 import {
   AgendaError,
   MENSAJE_SOLAPE,
@@ -22,8 +23,11 @@ export class BarberoController {
    */
   static async getBarberos(req: Request, res: Response): Promise<void> {
     try {
+      const esSuperAdmin = esRolSuperAdmin(req.user?.rol, req.user?.idRol);
+      const esAdmin = esRolAdministrativo(req.user?.rol, req.user?.idRol);
+
       let targetTenantId: string | null = null;
-      if (req.user?.rol?.toUpperCase() === 'SUPERADMIN') {
+      if (esSuperAdmin) {
         targetTenantId = (req.query.tenant_id as string) || (req.query.tenantId as string) || null;
       } else {
         targetTenantId = req.user?.tenantId || req.tenantId || null;
@@ -37,16 +41,26 @@ export class BarberoController {
       }
 
       let query = `
-        SELECT u.id, u.nombre_completo, u.correo, u.telefono, u.rol, u.estado, u.foto_url, u.tenant_id, t.nombre_comercial AS tenant_nombre
+        SELECT u.id, u.nombre_completo, u.correo, u.telefono,
+               UPPER(COALESCE(r.nombre, u.rol::text, 'BARBER')) AS rol,
+               u.estado, u.foto_url, u.tenant_id, t.nombre_comercial AS tenant_nombre,
+               COALESCE(u.google_calendar_connected, false) AS google_calendar_connected
         FROM usuarios u
+        LEFT JOIN roles r ON u.id_rol = r.id
         LEFT JOIN tenants t ON u.tenant_id = t.id
-        WHERE (u.rol = 'BARBER' OR u.rol = 'OWNER')
+        WHERE UPPER(COALESCE(r.nombre, u.rol::text, '')) IN ('BARBER', 'OWNER', 'ADMIN')
       `;
       const params: any[] = [];
 
       if (targetTenantId) {
-        query += ` AND u.tenant_id = $1`;
         params.push(targetTenantId);
+        query += ` AND u.tenant_id = $${params.length}`;
+      }
+
+      // Seguridad estricta: un barbero (o rol no administrativo) SOLO puede consultar su propio registro
+      if (!esAdmin) {
+        params.push(String(req.user?.sub || ''));
+        query += ` AND u.id::text = $${params.length}`;
       }
 
       query += ` ORDER BY u.nombre_completo ASC`;
@@ -211,8 +225,8 @@ export class BarberoController {
           return;
         }
 
-        const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
-        const esBarbero = req.user?.rol?.toUpperCase() === 'BARBER';
+        const esSuperAdmin = esRolSuperAdmin(req.user?.rol, req.user?.idRol);
+        const esBarbero = !esRolAdministrativo(req.user?.rol, req.user?.idRol);
 
         if (esBarbero && String(barberoId) !== String(req.user?.sub)) {
           res.status(403).json({
@@ -297,8 +311,8 @@ export class BarberoController {
         return;
       }
 
-      const esSuperAdmin = req.user?.rol?.toUpperCase() === 'SUPERADMIN';
-      const esBarbero = req.user?.rol?.toUpperCase() === 'BARBER';
+      const esSuperAdmin = esRolSuperAdmin(req.user?.rol, req.user?.idRol);
+      const esBarbero = !esRolAdministrativo(req.user?.rol, req.user?.idRol);
 
       // Un barbero solo puede bloquear su propia agenda
       if (esBarbero && String(barberoId) !== String(req.user?.sub)) {

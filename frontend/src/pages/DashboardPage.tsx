@@ -27,6 +27,7 @@ import {
 import { crearEnlaceWhatsApp, mensajeCita } from '../utils/whatsapp';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getEffectiveRole, isBarberUser, isSuperAdminRole } from '../utils/roles';
 import { RegistrarMiBarberiaModal } from '../components/RegistrarMiBarberiaModal';
 
 /** Botón que abre WhatsApp con el cliente de la cita y un mensaje ya escrito. */
@@ -76,9 +77,9 @@ export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const rol = (currentUser?.rol || '').toUpperCase();
-  const isSuperAdmin = rol === 'SUPERADMIN';
-  const isBarber = rol === 'BARBER';
+  const rol = getEffectiveRole(currentUser);
+  const isSuperAdmin = isSuperAdminRole(currentUser);
+  const isBarber = isBarberUser(currentUser);
   const isAdminOrOwner = ['ADMIN', 'OWNER'].includes(rol);
   const isOwnerWithoutTenant = isAdminOrOwner && !currentUser?.tenant_id;
   const [isRegisterBarberiaModalOpen, setIsRegisterBarberiaModalOpen] = useState(false);

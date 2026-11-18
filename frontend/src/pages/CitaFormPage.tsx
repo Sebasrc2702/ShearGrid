@@ -6,6 +6,7 @@ import { Servicio, Usuario } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Calendar, ArrowLeft, Save, AlertCircle, CheckCircle2, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { isBarberUser } from '../utils/roles';
 
 const CODIGOS_PAIS = [
   { codigo: '57', label: '+57 🇨🇴' },
@@ -52,8 +53,7 @@ export const CitaFormPage: React.FC = () => {
     ])
       .then(([servRes, negRes]) => {
         setServicios(servRes.data);
-        const isBarber =
-          (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+        const isBarber = isBarberUser(currentUser);
         const barberosVisibles = (negRes.barberos || []).filter((b: Usuario) => {
           const r = (b.rol || b.rol_nombre || '').toUpperCase();
           if (r === 'SUPERADMIN') return false;

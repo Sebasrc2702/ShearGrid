@@ -22,6 +22,7 @@ import {
 import { api } from './services/api';
 import { ModuloSistema, OpcionSistema } from './types';
 import { useAuth } from './context/AuthContext';
+import { getEffectiveRole, isBarberUser, isSuperAdminRole } from './utils/roles';
 import { RegistrarMiBarberiaModal } from './components/RegistrarMiBarberiaModal';
 
 export interface DashboardLayoutProps {
@@ -204,9 +205,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     return false;
   };
 
-  const isSuperadmin = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'SUPERADMIN';
-  const isBarber = (currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase() === 'BARBER';
-  const isOwnerOrAdmin = ['OWNER', 'ADMIN'].includes((currentUser?.rol_nombre || currentUser?.rol || '').toUpperCase());
+  const isSuperadmin = isSuperAdminRole(currentUser);
+  const isBarber = isBarberUser(currentUser);
+  const isOwnerOrAdmin = ['OWNER', 'ADMIN'].includes(getEffectiveRole(currentUser));
   const isOwnerWithoutTenant = isOwnerOrAdmin && !currentUser?.tenant_id;
   const [isRegisterBarberiaModalOpen, setIsRegisterBarberiaModalOpen] = useState(false);
 
