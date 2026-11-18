@@ -236,7 +236,7 @@ export const api = {
   },
 
   // ==========================================
-  // DASHBOARD GENERAL (BARBERFLOW)
+  // DASHBOARD GENERAL (SHEARGRID)
   // ==========================================
 
   async getDashboard(): Promise<{ data: DashboardResumen }> {
@@ -684,6 +684,7 @@ export const api = {
       id: u.id,
       nombre: u.nombre_completo || u.nombre,
       email: u.correo || u.email,
+      telefono: u.telefono || null,
       rol_nombre: u.rol || u.rol_nombre,
       estado: (u.estado || 'activo').toLowerCase()
     })) };
@@ -814,6 +815,7 @@ export const api = {
         nombre_completo: nombre,
         email: correo,
         correo,
+        ...(usuario.telefono !== undefined ? { telefono: usuario.telefono } : {}),
         ...(contrasena && contrasena.trim() !== '' ? { password: contrasena, contrasena } : {}),
         id_rol: usuario.id_rol,
         tenant_id: usuario.tenant_id,
@@ -878,6 +880,7 @@ export const api = {
         nombre_completo: nombre,
         email: correo,
         correo: correo,
+        ...(usuario.telefono !== undefined ? { telefono: usuario.telefono } : {}),
         password: contrasena,
         contrasena: contrasena,
         id_rol: usuario.id_rol,
@@ -894,6 +897,17 @@ export const api = {
       throw new Error(json.message || 'Error al crear el usuario');
     }
     return { data: json.data, message: json.message };
+  },
+
+  async deleteUsuario(id: string | number): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/usuarios/${id}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al desvincular el personal');
+    }
+    return { message: json.message || 'Personal desvinculado exitosamente' };
   },
 
   async createBloqueoManual(

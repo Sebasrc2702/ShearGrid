@@ -37,7 +37,7 @@ export class BarberoController {
       }
 
       let query = `
-        SELECT u.id, u.nombre_completo, u.correo, u.rol, u.estado, u.foto_url, u.tenant_id, t.nombre_comercial AS tenant_nombre
+        SELECT u.id, u.nombre_completo, u.correo, u.telefono, u.rol, u.estado, u.foto_url, u.tenant_id, t.nombre_comercial AS tenant_nombre
         FROM usuarios u
         LEFT JOIN tenants t ON u.tenant_id = t.id
         WHERE (u.rol = 'BARBER' OR u.rol = 'OWNER')

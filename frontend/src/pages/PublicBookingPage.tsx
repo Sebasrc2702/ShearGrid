@@ -58,7 +58,7 @@ export const PublicBookingPage: React.FC = () => {
   };
 
   const getTenantInitials = (name?: string) => {
-    if (!name) return 'BF';
+    if (!name) return 'SG';
     return name
       .split(' ')
       .filter(Boolean)
@@ -192,7 +192,7 @@ export const PublicBookingPage: React.FC = () => {
         <section style={styles.openPresentationSection}>
           <div style={styles.openPresentationRow}>
             <div style={styles.openAboutBlock}>
-              <span style={styles.openSectionBadge}>Expertos en Estilo &bull; BarberFlow</span>
+              <span style={styles.openSectionBadge}>Expertos en Estilo &bull; ShearGrid</span>
               <h2 style={styles.openAboutHeading}>Sobre {tenant?.nombre_comercial}</h2>
               <p style={styles.openAboutParagraph}>
                 {tenant?.descripcion && tenant.descripcion.trim().length > 0
@@ -321,7 +321,7 @@ export const PublicBookingPage: React.FC = () => {
                             <ImageIcon size={24} color="#3b82f6" />
                           </div>
                           <span style={styles.fallbackCaption}>
-                            {srv.categoria || 'BarberFlow'}
+                            {srv.categoria || 'ShearGrid'}
                           </span>
                         </div>
                       )}
@@ -405,7 +405,7 @@ export const PublicBookingPage: React.FC = () => {
           </div>
 
           <div style={styles.footerCopy}>
-            &copy; {new Date().getFullYear()} <strong>{tenant?.nombre_comercial}</strong> &bull; Sistema BarberFlow
+            &copy; {new Date().getFullYear()} <strong>{tenant?.nombre_comercial}</strong> &bull; Sistema ShearGrid
           </div>
         </div>
       </footer>

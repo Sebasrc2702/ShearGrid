@@ -7,6 +7,7 @@ export interface Usuario {
   nombre_completo?: string;
   email: string;
   correo?: string;
+  telefono?: string | null;
   id_rol: number;
   rol?: string;
   rol_nombre?: string;
@@ -57,6 +58,7 @@ export class SeguridadModel {
         u.id::text AS id,
         u.nombre_completo AS nombre,
         u.correo AS email,
+        u.telefono,
         u.id_rol,
         u.rol,
         COALESCE(r.nombre, u.rol) AS rol_nombre,
@@ -90,6 +92,7 @@ export class SeguridadModel {
         u.tenant_id::text AS tenant_id,
         u.nombre_completo AS nombre,
         u.correo AS email,
+        u.telefono,
         u.id_rol,
         u.rol,
         COALESCE(r.nombre, u.rol) AS rol_nombre,
@@ -115,10 +118,13 @@ export class SeguridadModel {
     const query = `
       SELECT 
         u.id::text AS id,
+        u.tenant_id::text AS tenant_id,
         u.nombre_completo AS nombre,
         u.correo AS email,
+        u.telefono,
         u.contrasena_hash AS password_hash,
         u.id_rol,
+        u.rol,
         COALESCE(r.nombre, u.rol) AS rol_nombre,
         LOWER(u.estado) AS estado,
         u.created_at::text AS created_at
@@ -131,11 +137,12 @@ export class SeguridadModel {
   }
 
   /**
-   * Registra un nuevo usuario en la tabla usuarios de BarberFlow.
+   * Registra un nuevo usuario en la tabla usuarios de ShearGrid.
    */
   static async createUsuario(data: {
     nombre: string;
     email: string;
+    telefono?: string | null;
     password: string;
     id_rol?: number;
     rol?: string;
@@ -158,6 +165,7 @@ export class SeguridadModel {
 
     // SUPERADMIN no pertenece a ninguna barbería; OWNER/ADMIN y BARBER pueden crearse con o sin barbería asignada (barbero independiente o autoregistro).
     const tenantId = rolCodigo === 'SUPERADMIN' ? null : (data.tenant_id || null);
+    const telefonoClean = data.telefono && data.telefono.trim() ? data.telefono.trim() : null;
     const tipoComision = data.tipo_comision || 'PORCENTAJE';
     const porcentajeBarbero = data.porcentaje_barbero !== undefined ? Number(data.porcentaje_barbero) : 60.0;
     const porcentajeNegocio = data.porcentaje_negocio !== undefined ? Number(data.porcentaje_negocio) : (100 - porcentajeBarbero);
@@ -167,6 +175,7 @@ export class SeguridadModel {
       INSERT INTO usuarios (
         nombre_completo,
         correo,
+        telefono,
         contrasena_hash,
         id_rol,
         rol,
@@ -177,12 +186,13 @@ export class SeguridadModel {
         porcentaje_negocio,
         alquiler_silla_fijo
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING id::text AS id;
     `;
     const values = [
       data.nombre.trim(),
       data.email.trim().toLowerCase(),
+      telefonoClean,
       hashedPassword,
       rolId,
       rolCodigo,
@@ -207,6 +217,7 @@ export class SeguridadModel {
     data: {
       nombre?: string;
       email?: string;
+      telefono?: string | null;
       password?: string;
       id_rol?: number;
       estado?: string;
@@ -233,6 +244,9 @@ export class SeguridadModel {
       await pool.query('DELETE FROM horarios_barbero WHERE usuario_id::text = $1::text', [String(id)]);
     }
 
+    const hasTelefono = data.telefono !== undefined;
+    const cleanTelefono = hasTelefono && data.telefono && data.telefono.trim() ? data.telefono.trim() : null;
+
     const values = [
       data.nombre !== undefined ? data.nombre.trim() : null,
       data.email !== undefined ? data.email.trim().toLowerCase() : null,
@@ -248,6 +262,8 @@ export class SeguridadModel {
       data.porcentaje_barbero !== undefined ? Number(data.porcentaje_barbero) : null,
       data.porcentaje_negocio !== undefined ? Number(data.porcentaje_negocio) : null,
       data.alquiler_silla_fijo !== undefined ? Number(data.alquiler_silla_fijo) : null,
+      hasTelefono,
+      cleanTelefono,
     ];
 
     const query = `
@@ -263,6 +279,7 @@ export class SeguridadModel {
           porcentaje_barbero = COALESCE($12, porcentaje_barbero),
           porcentaje_negocio = COALESCE($13, porcentaje_negocio),
           alquiler_silla_fijo = COALESCE($14, alquiler_silla_fijo),
+          telefono = CASE WHEN $15::boolean THEN $16 ELSE telefono END,
           updated_at = clock_timestamp()
       WHERE id::text = $7::text
         AND (
@@ -278,20 +295,56 @@ export class SeguridadModel {
   }
 
   /**
-   * Elimina un usuario por su ID respetando el aislamiento multi-tenant.
+   * Desvincula o da de baja de forma segura a un usuario/barbero respetando el aislamiento multi-tenant
+   * y preservando intacto todo el historial de citas pasadas (evita ON DELETE CASCADE sobre citas).
    */
   static async deleteUsuario(id: string | number, tenantId?: string | null): Promise<boolean> {
-    const result = await pool.query(
-      `DELETE FROM usuarios
-       WHERE id::text = $1::text
-         AND (
-           $2::uuid IS NULL
-           OR (tenant_id = $2::uuid AND UPPER(COALESCE(rol::text, '')) <> 'SUPERADMIN')
-         )
-       RETURNING id;`,
-      [String(id), tenantId || null]
-    );
-    return (result.rowCount ?? 0) > 0;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const { rows: targetRows } = await client.query(
+        `SELECT id
+         FROM usuarios
+         WHERE id::text = $1::text
+           AND UPPER(COALESCE(rol::text, '')) <> 'SUPERADMIN'
+           AND COALESCE(id_rol, 0) <> 1
+           AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
+         LIMIT 1`,
+        [String(id), tenantId || null]
+      );
+
+      if (targetRows.length === 0) {
+        await client.query('ROLLBACK');
+        return false;
+      }
+
+      // 1. Limpiar turnos recurrentes del barbero en la barbería (no afecta citas históricas)
+      await client.query(
+        'DELETE FROM horarios_barbero WHERE usuario_id::text = $1::text',
+        [String(id)]
+      );
+
+      // 2. Desvincular de la barbería e inactivar el acceso preservando el registro para el historial de citas
+      await client.query(
+        `UPDATE usuarios
+         SET tenant_id = NULL,
+             estado = 'INACTIVO',
+             google_refresh_token = NULL,
+             google_calendar_connected = FALSE,
+             updated_at = clock_timestamp()
+         WHERE id::text = $1::text`,
+        [String(id)]
+      );
+
+      await client.query('COMMIT');
+      return true;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   /**

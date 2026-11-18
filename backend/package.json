@@ -1,7 +1,7 @@
 {
-  "name": "barberflow-backend",
+  "name": "sheargrid-backend",
   "version": "1.0.0",
-  "description": "BarberFlow Backend API - Sistema Multi-Tenant para Barberías y Agendamiento",
+  "description": "ShearGrid Backend API - Sistema Multi-Tenant para Barberías y Agendamiento",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc && esbuild src/app.ts --bundle --platform=node --target=node20 --outfile=dist/app.js --format=cjs --external:pg-native",

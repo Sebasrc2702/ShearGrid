@@ -124,8 +124,10 @@ export const DashboardPage: React.FC = () => {
     const handleTenantRegistered = () => {
       fetchData();
     };
+    window.addEventListener('sheargrid:tenant-registered', handleTenantRegistered);
     window.addEventListener('barberflow:tenant-registered', handleTenantRegistered);
     return () => {
+      window.removeEventListener('sheargrid:tenant-registered', handleTenantRegistered);
       window.removeEventListener('barberflow:tenant-registered', handleTenantRegistered);
     };
   }, []);
@@ -154,7 +156,7 @@ export const DashboardPage: React.FC = () => {
     barberosActivos: 0,
     ingresosEstimadosHoy: 0,
     estadoCuentaTenant: 'ACTIVO',
-    nombreTenant: 'BarberFlow Studio',
+    nombreTenant: 'ShearGrid Studio',
   };
 
   // Filtrado y paginación para Agenda Admin
@@ -251,8 +253,8 @@ export const DashboardPage: React.FC = () => {
             {isSuperAdmin
               ? 'Control de la plataforma multi-tenant y gestión general del sistema'
               : isBarber
-              ? `${kpis.nombreTenant || 'BarberFlow Studio'} • Tu Espacio Personal de Citas`
-              : `${kpis.nombreTenant || 'BarberFlow Studio'} • Tablero Operativo de la Sucursal`}
+              ? `${kpis.nombreTenant || 'ShearGrid Studio'} • Tu Espacio Personal de Citas`
+              : `${kpis.nombreTenant || 'ShearGrid Studio'} • Tablero Operativo de la Sucursal`}
           </p>
         </div>
 

@@ -116,7 +116,7 @@ export class NegocioModel {
 
   static async getBarberos(tenantId: string, barberoId?: string) {
     const { rows } = await pool.query(`
-      SELECT id, nombre_completo, correo, rol, foto_url, estado,
+      SELECT id, nombre_completo, correo, telefono, rol, foto_url, estado,
              COALESCE(google_calendar_connected, false) AS google_calendar_connected,
              COALESCE(tipo_comision, 'PORCENTAJE') AS tipo_comision,
              COALESCE(porcentaje_barbero, 60.00)::float AS porcentaje_barbero,

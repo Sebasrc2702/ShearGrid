@@ -97,8 +97,10 @@ export const NegocioPage: React.FC = () => {
     const handleTenantRegistered = () => {
       fetchData();
     };
+    window.addEventListener('sheargrid:tenant-registered', handleTenantRegistered);
     window.addEventListener('barberflow:tenant-registered', handleTenantRegistered);
     return () => {
+      window.removeEventListener('sheargrid:tenant-registered', handleTenantRegistered);
       window.removeEventListener('barberflow:tenant-registered', handleTenantRegistered);
     };
   }, []);
@@ -579,7 +581,7 @@ export const NegocioPage: React.FC = () => {
               required
               value={formData.nombre_comercial}
               onChange={(e) => setFormData({ ...formData, nombre_comercial: e.target.value })}
-              placeholder="Ej. BarberFlow Studio Centro"
+              placeholder="Ej. ShearGrid Studio Centro"
               style={styles.input}
             />
           </div>
@@ -588,7 +590,7 @@ export const NegocioPage: React.FC = () => {
             <label style={styles.label}>Slug URL (Subdominio / Enlace web) *</label>
             <div style={styles.slugWrapper}>
               <span style={styles.slugPrefix}>
-                <Globe size={14} /> barberflow.app/
+                <Globe size={14} /> sheargrid.app/
               </span>
               <input
                 type="text"

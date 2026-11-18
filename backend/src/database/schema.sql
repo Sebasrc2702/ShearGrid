@@ -1,5 +1,5 @@
 -- ==============================================================================
--- BARBERFLOW: ESQUEMA DE BASE DE DATOS MULTI-TENANT CON RBAC JERÁRQUICO
+-- SHEARGRID: ESQUEMA DE BASE DE DATOS MULTI-TENANT CON RBAC JERÁRQUICO
 -- (Roles, Módulos, Opciones, Permisos, Tenants, Barberos, Servicios y Citas)
 -- ==============================================================================
 
@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
     id_rol INTEGER NOT NULL REFERENCES public.roles(id) ON DELETE RESTRICT,
     nombre_completo VARCHAR(150) NOT NULL,
     correo VARCHAR(254) NOT NULL,
+    telefono VARCHAR(30),
     contrasena_hash VARCHAR(255) NOT NULL,
     rol VARCHAR(50) NOT NULL DEFAULT 'BARBER',
     estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',

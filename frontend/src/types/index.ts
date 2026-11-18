@@ -24,6 +24,7 @@ export interface Usuario {
   nombre_completo?: string;
   email?: string;
   correo?: string;
+  telefono?: string | null;
   id_rol?: number;
   rol?: string;
   rol_nombre?: string;

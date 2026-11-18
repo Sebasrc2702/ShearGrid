@@ -254,7 +254,7 @@ export const BookingFlowPage: React.FC = () => {
   };
 
   const getTenantInitials = (name?: string) => {
-    if (!name) return 'BF';
+    if (!name) return 'SG';
     return name
       .split(' ')
       .filter(Boolean)

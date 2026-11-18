@@ -63,7 +63,7 @@ export class DashboardController {
               tenantsActivos,
               totalUsuarios,
               usuariosActivos,
-              nombreTenant: 'Plataforma Global BarberFlow',
+              nombreTenant: 'Plataforma Global ShearGrid',
             },
             ultimosTenants,
             ultimosUsuarios,
@@ -122,7 +122,7 @@ export class DashboardController {
 
         // Nombre de la barbería (o Barbero Independiente si no tiene tenant_id)
         let tenantInfo: any = {
-          nombre_comercial: tenantId ? 'BarberFlow Studio' : 'Barbero Independiente',
+          nombre_comercial: tenantId ? 'ShearGrid Studio' : 'Barbero Independiente',
         };
         if (tenantId) {
           const tRes = await pool.query('SELECT nombre_comercial FROM tenants WHERE id = $1', [tenantId]);
@@ -189,7 +189,7 @@ export class DashboardController {
       // =========================================================================
       // 3. CASO ADMIN / OWNER: PANEL GLOBAL DE LA SUCURSAL
       // =========================================================================
-      let tenantInfo: any = { nombre_comercial: 'BarberFlow Studio', estado_cuenta: 'ACTIVO' };
+      let tenantInfo: any = { nombre_comercial: 'ShearGrid Studio', estado_cuenta: 'ACTIVO' };
       if (tenantId) {
         const tRes = await pool.query('SELECT nombre_comercial, estado_cuenta FROM tenants WHERE id = $1', [tenantId]);
         if (tRes.rows[0]) tenantInfo = tRes.rows[0];

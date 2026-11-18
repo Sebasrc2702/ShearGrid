@@ -1,8 +1,8 @@
 {
-  "name": "barberflow-frontend",
+  "name": "sheargrid-frontend",
   "private": true,
   "version": "1.0.0",
-  "description": "BarberFlow Frontend - Plataforma de Gestión de Barberías y Turnos",
+  "description": "ShearGrid Frontend - Plataforma de Gestión de Barberías y Turnos",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",

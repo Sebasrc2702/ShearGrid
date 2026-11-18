@@ -171,7 +171,7 @@ export class AuthController {
    */
   static googleAuthLegacy(_req: Request, res: Response): void {
     redirigirAlPanel(res, RUTA_RETORNO_POR_DEFECTO, {
-      google_error: 'Inicia la vinculación con Google Calendar desde tu panel de BarberFlow.',
+      google_error: 'Inicia la vinculación con Google Calendar desde tu panel de ShearGrid.',
     });
   }
 
@@ -236,7 +236,7 @@ export class AuthController {
       if (!rows[0].google_calendar_connected) {
         redirigirAlPanel(res, returnTo, {
           google_error:
-            'Google no entregó un permiso permanente. Quita el acceso de BarberFlow en tu cuenta de Google y vuelve a vincular.',
+            'Google no entregó un permiso permanente. Quita el acceso de ShearGrid en tu cuenta de Google y vuelve a vincular.',
         });
         return;
       }

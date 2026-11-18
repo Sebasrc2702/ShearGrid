@@ -1,8 +1,8 @@
 {
-  "name": "barberflow",
+  "name": "sheargrid",
   "version": "1.0.0",
   "private": true,
-  "description": "BarberFlow - Plataforma Multi-Tenant SaaS para Barberías y Agendamiento",
+  "description": "ShearGrid - Plataforma Multi-Tenant SaaS para Barberías y Agendamiento",
   "workspaces": [
     "backend",
     "frontend"

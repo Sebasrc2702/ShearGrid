@@ -37,7 +37,7 @@ export interface GoogleOAuthState {
 
 /**
  * El "state" viaja por el navegador hasta Google y vuelve al callback. Va firmado para que el
- * callback solo acepte vinculaciones iniciadas por un usuario autenticado de BarberFlow.
+ * callback solo acepte vinculaciones iniciadas por un usuario autenticado de ShearGrid.
  * Usa "uid" (no "sub") a propósito: así nunca sirve como token de sesión.
  */
 export function signGoogleOAuthState(state: GoogleOAuthState): string {

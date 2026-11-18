@@ -441,7 +441,7 @@ export class PublicController {
             citaId: cita.id,
             barberoId: cita.barbero_id,
             barberoRefreshToken: cita.barbero_google_refresh_token,
-            negocioNombre: cita.negocio_nombre || 'BarberFlow',
+            negocioNombre: cita.negocio_nombre || 'ShearGrid',
             negocioDireccion: cita.negocio_direccion,
             servicioNombre: cita.servicio_nombre || 'Corte de Cabello',
             barberoNombre: cita.barbero_nombre,
