@@ -38,7 +38,7 @@ export class AuthService {
         u.nombre_completo,
         u.correo,
         u.contrasena_hash,
-        UPPER(COALESCE(u.rol, r.nombre, 'BARBER')) AS rol,
+        UPPER(COALESCE(r.nombre, u.rol, 'BARBER')) AS rol,
         UPPER(u.estado) AS estado,
         u.foto_url,
         COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,

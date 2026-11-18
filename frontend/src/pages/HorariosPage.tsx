@@ -6,6 +6,7 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
+import { isBarberUser } from '../utils/roles';
 import {
   Clock,
   Users,
@@ -17,6 +18,9 @@ import {
   PauseCircle,
   Info,
   Check,
+  Calendar,
+  Mail,
+  ExternalLink,
 } from 'lucide-react';
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -89,8 +93,7 @@ function formatDaysGroup(days: number[]): string {
 
 export const HorariosPage: React.FC = () => {
   const { currentUser, refreshUser } = useAuth();
-  const isBarberRole =
-    (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+  const isBarberRole = isBarberUser(currentUser);
 
   // Pestaña activa para el rol de barbero
   const [activeTab, setActiveTab] = useState<'jornada' | 'bloqueos'>('jornada');
@@ -153,10 +156,20 @@ export const HorariosPage: React.FC = () => {
           : Promise.resolve({ data: [] as Cita[] }),
       ]);
 
-      setHorarios(resNegocio.horarios || []);
-      const barberosFiltrados = (resNegocio.barberos || []).filter(
-        (b) => (b.rol || b.rol_nombre || '').toUpperCase() !== 'SUPERADMIN'
-      );
+      const rawHorarios = resNegocio.horarios || [];
+      const horariosVisibles =
+        isBarberRole && currentUser?.id
+          ? rawHorarios.filter((h) => String(h.usuario_id) === String(currentUser.id))
+          : rawHorarios;
+      setHorarios(horariosVisibles);
+
+      const barberosFiltrados = (resNegocio.barberos || []).filter((b) => {
+        if ((b.rol || b.rol_nombre || '').toUpperCase() === 'SUPERADMIN') return false;
+        if (isBarberRole && currentUser?.id) {
+          return String(b.id) === String(currentUser.id);
+        }
+        return true;
+      });
       setBarberos(barberosFiltrados);
 
       // Bloqueos personales del barbero
@@ -324,6 +337,35 @@ export const HorariosPage: React.FC = () => {
     }
   };
 
+  const handleConnectGoogleCalendar = async () => {
+    setErrorMsg(null);
+    try {
+      window.location.href = await api.getGoogleAuthUrl('/negocio/horarios');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'No se pudo iniciar la vinculación con Google Calendar');
+    }
+  };
+
+  // Perfil propio exclusivo del barbero autenticado
+  const miPerfilBarbero = useMemo(() => {
+    if (!currentUser?.id) return null;
+    return barberos.find((b) => String(b.id) === String(currentUser.id)) || currentUser;
+  }, [barberos, currentUser]);
+
+  const miNombreBarbero =
+    miPerfilBarbero?.nombre_completo || miPerfilBarbero?.nombre || currentUser?.nombre || 'Barbero';
+  const miCorreoBarbero =
+    miPerfilBarbero?.correo || miPerfilBarbero?.email || currentUser?.correo || currentUser?.email || '';
+  const miGoogleConnected = Boolean(
+    miPerfilBarbero?.google_calendar_connected ?? currentUser?.google_calendar_connected
+  );
+  const misIniciales = miNombreBarbero
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('') || 'SG';
+
   // Horarios propios del barbero agrupados por día de la semana (1 a 7)
   const misHorariosPorDia = useMemo(() => {
     const map = new Map<number, HorarioBarbero>();
@@ -335,8 +377,9 @@ export const HorariosPage: React.FC = () => {
     return map;
   }, [horarios, isBarberRole, currentUser?.id]);
 
-  // Consolidación de horarios para administradores
+  // Consolidación de horarios exclusivamente para roles administrativos (ADMIN / OWNER / SUPERADMIN)
   const consolidatedHorarios = useMemo<BarberoScheduleRow[]>(() => {
+    if (isBarberRole) return [];
     const byBarber = new Map<
       string,
       {
@@ -620,10 +663,54 @@ export const HorariosPage: React.FC = () => {
       )}
 
       {/* ===================================================================== */}
-      {/* 1. VISTA EXCLUSIVA PARA EL ROL BARBERO (AUTÓNOMO)                     */}
+      {/* 1. VISTA EXCLUSIVA PARA EL ROL BARBERO (AUTÓNOMO E INDIVIDUAL)        */}
       {/* ===================================================================== */}
       {isBarberRole ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Tarjeta Individual de Perfil y Estado de Google Calendar */}
+          <div style={styles.barberProfileCard}>
+            <div style={styles.barberProfileLeft}>
+              <div style={styles.barberAvatarCircle}>{misIniciales}</div>
+              <div>
+                <div style={styles.barberProfileNameRow}>
+                  <span style={styles.barberProfileName}>{miNombreBarbero}</span>
+                  <span style={styles.barberRolePill}>Barbero</span>
+                </div>
+                {miCorreoBarbero && (
+                  <div style={styles.barberProfileEmail}>
+                    <Mail size={13} color="#64748b" />
+                    <span>{miCorreoBarbero}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={styles.barberCalendarSection}>
+              <div style={styles.barberCalendarStatusBlock}>
+                <span style={styles.barberCalendarLabel}>Google Calendar</span>
+                {miGoogleConnected ? (
+                  <span style={styles.calendarBadgeConnected}>
+                    <CheckCircle2 size={13} />
+                    <span>Sincronizado</span>
+                  </span>
+                ) : (
+                  <span style={styles.calendarBadgeNotConnected}>
+                    <span>Sin vincular</span>
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleConnectGoogleCalendar}
+                style={miGoogleConnected ? styles.reconnectCalBtn : styles.connectCalBtn}
+              >
+                <Calendar size={14} />
+                <span>{miGoogleConnected ? 'Reconectar Calendar' : 'Vincular Google Calendar'}</span>
+                <ExternalLink size={12} />
+              </button>
+            </div>
+          </div>
+
           {/* Selector de Pestañas de Disponibilidad */}
           <div style={styles.tabsContainer}>
             <button
@@ -1801,5 +1888,108 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#475569',
     cursor: 'pointer',
     transition: 'all 0.1s ease',
+  },
+  barberProfileCard: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: '1rem',
+    backgroundColor: '#ffffff',
+    border: '1px solid #e2e8f0',
+    borderRadius: '14px',
+    padding: '1.1rem 1.35rem',
+    boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)',
+  },
+  barberProfileLeft: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.9rem',
+  },
+  barberAvatarCircle: {
+    width: '46px',
+    height: '46px',
+    borderRadius: '12px',
+    backgroundColor: '#0f172a',
+    color: '#ffffff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '0.95rem',
+    fontWeight: 800,
+    letterSpacing: '-0.02em',
+    flexShrink: 0,
+  },
+  barberProfileNameRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    flexWrap: 'wrap',
+  },
+  barberProfileName: {
+    fontSize: '1.05rem',
+    fontWeight: 700,
+    color: '#0f172a',
+  },
+  barberRolePill: {
+    fontSize: '0.72rem',
+    fontWeight: 700,
+    padding: '0.18rem 0.55rem',
+    borderRadius: '999px',
+    backgroundColor: '#eff6ff',
+    color: '#1d4ed8',
+  },
+  barberProfileEmail: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.35rem',
+    fontSize: '0.83rem',
+    color: '#64748b',
+    marginTop: '0.2rem',
+  },
+  barberCalendarSection: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.9rem',
+    flexWrap: 'wrap',
+  },
+  barberCalendarStatusBlock: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: '0.2rem',
+  },
+  barberCalendarLabel: {
+    fontSize: '0.72rem',
+    fontWeight: 600,
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: '0.04em',
+  },
+  connectCalBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    backgroundColor: '#2563eb',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '9px',
+    padding: '0.52rem 0.9rem',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  reconnectCalBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.4rem',
+    backgroundColor: '#f8fafc',
+    color: '#334155',
+    border: '1px solid #cbd5e1',
+    borderRadius: '9px',
+    padding: '0.52rem 0.9rem',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    cursor: 'pointer',
   },
 };

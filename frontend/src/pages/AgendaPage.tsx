@@ -24,11 +24,11 @@ import {
 import { crearEnlaceWhatsApp, mensajeCita } from '../utils/whatsapp';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { isBarberUser } from '../utils/roles';
 
 export const AgendaPage: React.FC = () => {
   const { currentUser, refreshUser } = useAuth();
-  const isBarberRole =
-    (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+  const isBarberRole = isBarberUser(currentUser);
 
   const [citas, setCitas] = useState<Cita[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);

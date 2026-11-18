@@ -113,10 +113,11 @@ export class AuthController {
       }
 
       // Token renovado con los datos vigentes en la base de datos (ya validados por authenticateToken)
+      const rolAutoritativo = (user.rol_nombre || user.rol || req.user.rol || 'BARBER').toUpperCase();
       const refreshedToken = signToken({
         sub: req.user.sub,
         tenantId: user.tenant_id || req.user.tenantId,
-        rol: user.rol || req.user.rol,
+        rol: rolAutoritativo,
         idRol: Number(user.id_rol || req.user.idRol),
         nombre: user.nombre_completo || req.user.nombre,
         correo: user.correo || req.user.correo,

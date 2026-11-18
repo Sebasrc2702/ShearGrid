@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { Usuario } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { isBarberUser } from '../utils/roles';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import {
@@ -22,7 +23,7 @@ import {
 
 export const PersonalPage: React.FC = () => {
   const { currentUser } = useAuth();
-  const isBarber = (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+  const isBarber = isBarberUser(currentUser);
 
   const [personal, setPersonal] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);

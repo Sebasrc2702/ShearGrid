@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { pool } from '../config/db';
+import { esRolAdministrativo, esRolSuperAdmin } from '../utils/roles';
 
 export class DashboardController {
   /**
@@ -18,7 +19,7 @@ export class DashboardController {
       // =========================================================================
       // 1. CASO SUPERADMIN: PANEL GLOBAL MULTI-TENANT
       // =========================================================================
-      if (userRole === 'SUPERADMIN') {
+      if (esRolSuperAdmin(req.user?.rol, req.user?.idRol)) {
         const { rows: tRows } = await pool.query(`
           SELECT 
             COUNT(*)::int AS total_tenants,
@@ -100,9 +101,9 @@ export class DashboardController {
       }
 
       // =========================================================================
-      // 2. CASO BARBER: PANEL INDIVIDUAL PRIVADO DEL PROFESIONAL
+      // 2. CASO BARBER (O CUALQUIER ROL NO ADMINISTRATIVO): PANEL INDIVIDUAL PRIVADO
       // =========================================================================
-      if (userRole === 'BARBER') {
+      if (!esRolAdministrativo(req.user?.rol, req.user?.idRol)) {
         const barberoId = currentUserId;
 
         // Obtener estado personal y Google Calendar del barbero (con o sin barbería asignada)

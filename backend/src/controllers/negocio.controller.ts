@@ -6,6 +6,7 @@ import { signToken } from '../utils/jwt';
 import { pool } from '../config/db';
 import { esHoraValida, toMinutes } from '../services/agenda.service';
 import { resolveUploadedFileUrl } from '../middlewares/upload.middleware';
+import { esRolAdministrativo } from '../utils/roles';
 
 async function resolveTenantId(req: Request): Promise<string | null> {
   if (req.user?.rol?.toUpperCase() !== 'SUPERADMIN') {
@@ -61,7 +62,20 @@ export class NegocioController {
         return;
       }
 
-      const filterBarberoId = userRole === 'BARBER' ? String(req.user?.sub || '') : undefined;
+      const esAdmin = esRolAdministrativo(req.user?.rol, req.user?.idRol);
+      const currentUserId = req.user?.sub ? String(req.user.sub) : '';
+
+      // Seguridad estricta: si el rol NO es administrativo (ADMIN/OWNER/SUPERADMIN),
+      // filtrar obligatoriamente por el ID del barbero autenticado en SQL.
+      if (!esAdmin && !currentUserId) {
+        res.status(403).json({
+          success: false,
+          message: 'No se pudo verificar la identidad del profesional autenticado.',
+        });
+        return;
+      }
+
+      const filterBarberoId = esAdmin ? undefined : currentUserId;
 
       const tenant = await NegocioModel.getTenantInfo(tenantId);
       const horarios = await NegocioModel.getHorarios(tenantId, filterBarberoId);
@@ -412,11 +426,11 @@ export class NegocioController {
         return;
       }
 
-      const userRole = (req.user?.rol || '').toUpperCase();
+      const esAdmin = esRolAdministrativo(req.user?.rol, req.user?.idRol);
       let targetUsuarioId = req.body.usuario_id;
 
-      // Si es un barbero, aislar estrictamente para que solo configure su propio horario
-      if (userRole === 'BARBER') {
+      // Si NO es rol administrativo, aislar estrictamente para que solo configure su propio horario
+      if (!esAdmin) {
         targetUsuarioId = String(req.user?.sub);
       }
 
@@ -517,8 +531,8 @@ export class NegocioController {
         return;
       }
 
-      // Si es rol BARBER, validar que el horario le pertenezca a él antes de eliminar
-      if (userRole === 'BARBER') {
+      // Si NO es rol administrativo, validar que el horario le pertenezca a él antes de eliminar
+      if (!esRolAdministrativo(req.user?.rol, req.user?.idRol)) {
         const { rows: hCheck } = await pool.query(
           'SELECT id FROM horarios_barbero WHERE id = $1 AND usuario_id = $2 AND tenant_id = $3',
           [id, req.user?.sub, tenantId]

@@ -6,6 +6,7 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
+import { isBarberUser } from '../utils/roles';
 import {
   Clock,
   Calendar,
@@ -20,8 +21,7 @@ import {
 
 export const BloqueosPage: React.FC = () => {
   const { currentUser } = useAuth();
-  const isBarberRole =
-    (currentUser?.rol || currentUser?.rol_nombre || '').toUpperCase() === 'BARBER';
+  const isBarberRole = isBarberUser(currentUser);
 
   const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [bloqueos, setBloqueos] = useState<Cita[]>([]);

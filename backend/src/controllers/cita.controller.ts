@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { CitaModel } from '../models/cita.model';
 import { pool } from '../config/db';
 import { googleCalendarService } from '../services/googleCalendar.service';
+import { esRolAdministrativo, esRolSuperAdmin } from '../utils/roles';
 import {
   AgendaError,
   ESTADOS_QUE_LIBERAN,
@@ -41,11 +42,11 @@ async function resolveTenantId(req: Request): Promise<string | null> {
 }
 
 function esRolBarbero(req: Request): boolean {
-  return (req.user?.rol || '').toUpperCase() === 'BARBER';
+  return !esRolAdministrativo(req.user?.rol, req.user?.idRol);
 }
 
 function esSuperAdminReq(req: Request): boolean {
-  return (req.user?.rol || '').toUpperCase() === 'SUPERADMIN';
+  return esRolSuperAdmin(req.user?.rol, req.user?.idRol);
 }
 
 function tenantDeConsulta(req: Request): string | null {

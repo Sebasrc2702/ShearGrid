@@ -132,15 +132,17 @@ export const api = {
     }
 
     const rawUser = json.data || json.usuario || {};
+    const normalizedRol = (rawUser.rol_nombre || rawUser.rol || 'BARBER').toUpperCase();
     const normalizedUser: Usuario = {
+      ...rawUser,
       id: rawUser.id,
       nombre: rawUser.nombre_completo || rawUser.nombre || 'Usuario',
       nombre_completo: rawUser.nombre_completo || rawUser.nombre || 'Usuario',
       email: rawUser.correo || rawUser.email || credenciales.email,
       correo: rawUser.correo || rawUser.email || credenciales.email,
       id_rol: rawUser.id_rol,
-      rol: rawUser.rol || rawUser.rol_nombre,
-      rol_nombre: rawUser.rol || rawUser.rol_nombre,
+      rol: normalizedRol,
+      rol_nombre: normalizedRol,
       foto_url: rawUser.foto_url || null,
       tenant_id: rawUser.tenant_id || null,
       estado: (rawUser.estado || 'activo').toLowerCase(),
@@ -185,11 +187,14 @@ export const api = {
     if (refreshedToken) {
       localStorage.setItem('sg_auth_token', refreshedToken);
     }
+    const verifiedRol = (rawUser.rol_nombre || rawUser.rol || 'BARBER').toUpperCase();
     const normalizedUser: Usuario = {
       ...rawUser,
       id: rawUser.id,
       nombre: rawUser.nombre_completo || rawUser.nombre,
       email: rawUser.correo || rawUser.email,
+      rol: verifiedRol,
+      rol_nombre: verifiedRol,
       estado: (rawUser.estado || 'activo').toLowerCase(),
       ...(refreshedToken ? { token: refreshedToken } : {}),
     };
