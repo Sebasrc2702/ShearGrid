@@ -45,7 +45,7 @@ export class CajaController {
       if (!tenantId) {
         res.status(403).json({
           success: false,
-          message: 'Aislamiento Multi-Tenant: No se encontró una barbería asociada a esta sesión.',
+          message: 'Aislamiento Multi-Tenant: No se encontró un negocio asociado a esta sesión.',
         });
         return;
       }
@@ -84,7 +84,7 @@ export class CajaController {
       if (!tenantId) {
         res.status(403).json({
           success: false,
-          message: 'Aislamiento Multi-Tenant: No se encontró una barbería asociada a esta sesión.',
+          message: 'Aislamiento Multi-Tenant: No se encontró un negocio asociado a esta sesión.',
         });
         return;
       }
@@ -110,15 +110,26 @@ export class CajaController {
         return;
       }
 
-      const METODOS_PERMITIDOS = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'BRE_B', 'DATAFONO'];
-      const metodoNorm = String(metodo_pago).toUpperCase().trim();
-      if (!METODOS_PERMITIDOS.includes(metodoNorm)) {
+      const METODOS_PERMITIDOS = [
+        'EFECTIVO',
+        'NEQUI',
+        'TRANSFERENCIA',
+        'DATAFONO',
+        'PSE',
+        'DAVIPLATA',
+        'BRE_B',
+      ];
+      const rawMetodo = String(metodo_pago).toUpperCase().trim();
+      if (!METODOS_PERMITIDOS.includes(rawMetodo)) {
         res.status(400).json({
           success: false,
-          message: `Método de pago no válido. Permitidos: ${METODOS_PERMITIDOS.join(', ')}`,
+          message: 'Método de pago no válido. Permitidos: EFECTIVO, NEQUI, TRANSFERENCIA, DATAFONO',
         });
         return;
       }
+      const metodoNorm = ['PSE', 'DAVIPLATA', 'BRE_B'].includes(rawMetodo)
+        ? 'TRANSFERENCIA'
+        : rawMetodo;
 
       const nuevaTransaccion = await CajaModel.createTransaccion(tenantId, {
         cita_id: cita_id || null,
@@ -157,7 +168,7 @@ export class CajaController {
       if (!tenantId) {
         res.status(403).json({
           success: false,
-          message: 'Aislamiento Multi-Tenant: No se encontró una barbería asociada a esta sesión.',
+          message: 'Aislamiento Multi-Tenant: No se encontró un negocio asociado a esta sesión.',
         });
         return;
       }

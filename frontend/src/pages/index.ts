@@ -18,3 +18,4 @@ export * from './PublicConfirmPage';
 export * from './PrivacyPolicy';
 export * from './TermsConditions';
 export * from './CajaPage';
+export * from './RepartoIngresosPage';

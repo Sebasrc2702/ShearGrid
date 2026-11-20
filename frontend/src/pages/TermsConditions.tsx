@@ -44,8 +44,8 @@ export const TermsConditions: React.FC = () => {
             </p>
             <p style={styles.intro}>
               Bienvenido a <strong>ShearGrid</strong>. Al acceder, registrarte o utilizar nuestra plataforma de
-              agendamiento en línea y administración de barberías, aceptas cumplir estos Términos y Condiciones. Te
-              invitamos a leerlos detenidamente antes de utilizar el servicio.
+              agendamiento en línea y administración de negocios de belleza, bienestar y cuidado personal, aceptas
+              cumplir estos Términos y Condiciones. Te invitamos a leerlos detenidamente antes de utilizar el servicio.
             </p>
           </div>
 
@@ -53,14 +53,14 @@ export const TermsConditions: React.FC = () => {
             <h2 style={styles.h2}>1. Objeto y Descripción del Servicio</h2>
             <p style={styles.p}>
               <strong>ShearGrid</strong> es una plataforma digital en la nube (Software como Servicio / SaaS) que permite
-              a barberías y profesionales independientes publicar su catálogo de servicios, configurar sus horarios y
-              disponibilidad, recibir reservas en línea de sus clientes sin necesidad de registro previo y gestionar su
-              agenda diaria.
+              a negocios de servicios (salones de belleza, spas, centros de estética y barberías) y especialistas
+              independientes publicar su catálogo de servicios, configurar sus horarios y disponibilidad, recibir reservas
+              en línea de sus clientes sin necesidad de registro previo y gestionar su agenda diaria.
             </p>
             <p style={styles.p}>
               ShearGrid actúa exclusivamente como intermediario tecnológico para la programación de turnos. La prestación
-              efectiva de los servicios de barbería, su calidad, precios y cobros son responsabilidad exclusiva de cada
-              barbería registrada.
+              efectiva de los servicios, su calidad, precios y cobros son responsabilidad exclusiva de cada
+              establecimiento registrado.
             </p>
           </section>
 

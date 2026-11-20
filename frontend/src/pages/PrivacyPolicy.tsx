@@ -43,10 +43,11 @@ export const PrivacyPolicy: React.FC = () => {
               Última actualización: Noviembre de 2026 &bull; Plataforma <strong>ShearGrid</strong>
             </p>
             <p style={styles.intro}>
-              En <strong>ShearGrid</strong> valoramos y protegemos la privacidad de las barberías, administradores,
-              barberos y clientes que utilizan nuestra plataforma de agendamiento en línea. Esta Política de Privacidad
-              describe de forma clara qué datos recopilamos, cómo los utilizamos, cómo funciona la integración opcional
-              con <strong>Google Calendar</strong> y qué derechos tienen los titulares de la información.
+              En <strong>ShearGrid</strong> valoramos y protegemos la privacidad de los negocios (salones de belleza, spas,
+              centros de estética y barberías), administradores, especialistas y clientes que utilizan nuestra plataforma
+              de agendamiento en línea. Esta Política de Privacidad describe de forma clara qué datos recopilamos, cómo
+              los utilizamos, cómo funciona la integración opcional con <strong>Google Calendar</strong> y qué derechos
+              tienen los titulares de la información.
             </p>
           </div>
 
@@ -54,9 +55,10 @@ export const PrivacyPolicy: React.FC = () => {
             <h2 style={styles.h2}>1. Responsable del Tratamiento</h2>
             <p style={styles.p}>
               La plataforma <strong>ShearGrid</strong> presta servicios tecnológicos de software (SaaS) para la gestión
-              de reservas, horarios y personal de barberías. Cada barbería registrada actúa como responsable directo de la
-              relación comercial con sus clientes finales, mientras que ShearGrid actúa como proveedor tecnológico y
-              encargado del tratamiento seguro de la información alojada en la plataforma.
+              de reservas, horarios y personal de negocios de belleza, bienestar y cuidado personal. Cada establecimiento
+              registrado actúa como responsable directo de la relación comercial con sus clientes finales, mientras que
+              ShearGrid actúa como proveedor tecnológico y encargado del tratamiento seguro de la información alojada en la
+              plataforma.
             </p>
             <p style={styles.p}>
               Para consultas sobre privacidad o ejercicio de derechos sobre datos personales, puedes contactarnos en:{' '}

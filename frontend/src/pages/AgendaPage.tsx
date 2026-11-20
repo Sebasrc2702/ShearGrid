@@ -25,10 +25,14 @@ import { crearEnlaceWhatsApp, mensajeCita } from '../utils/whatsapp';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isBarberUser } from '../utils/roles';
+import { useRubroConfig } from '../utils/rubro';
 
 export const AgendaPage: React.FC = () => {
   const { currentUser, refreshUser } = useAuth();
   const isBarberRole = isBarberUser(currentUser);
+  const { rubro } = useRubroConfig(currentUser?.tenant_id);
+  const profSing = rubro.profesionalSingular || 'Especialista';
+  const profPlur = rubro.profesionalPlural || 'Especialistas';
 
   const [citas, setCitas] = useState<Cita[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
@@ -116,17 +120,17 @@ export const AgendaPage: React.FC = () => {
     fetchData();
   }, [selectedFecha]);
 
-  // Construir lista dinámica de barberos activos del tenant (y cualquiera presente en las citas del día)
+  // Construir lista dinámica de especialistas activos del tenant (y cualquiera presente en las citas del día)
   const barberosTabs = useMemo(() => {
     const map = new Map<string, string>();
     for (const b of barberos) {
       if (b.id) {
-        map.set(String(b.id), b.nombre_completo || b.nombre || 'Barbero');
+        map.set(String(b.id), b.nombre_completo || b.nombre || profSing);
       }
     }
     for (const c of citas) {
       if (c.barbero_id && !map.has(String(c.barbero_id))) {
-        map.set(String(c.barbero_id), c.barbero_nombre || 'Barbero');
+        map.set(String(c.barbero_id), c.barbero_nombre || profSing);
       }
     }
     return Array.from(map.entries()).map(([id, nombre]) => ({
@@ -134,7 +138,7 @@ export const AgendaPage: React.FC = () => {
       nombre,
       count: citas.filter((c) => String(c.barbero_id) === id).length,
     }));
-  }, [barberos, citas]);
+  }, [barberos, citas, profSing]);
 
   const handleStatusChange = async (id: string, nuevoEstado: string) => {
     try {
@@ -250,7 +254,7 @@ export const AgendaPage: React.FC = () => {
           <>
             <div style={styles.barberosTabsSection}>
               <span style={styles.tabsSectionLabel}>
-                <Users size={15} color="#2563eb" /> Profesional:
+                <Users size={15} color="#2563eb" /> {profSing}:
               </span>
               <div style={styles.barberosTabsRow}>
                 <button
@@ -267,7 +271,7 @@ export const AgendaPage: React.FC = () => {
                         : 'none',
                   }}
                 >
-                  <span>Todos los Barberos</span>
+                  <span>Todos los {profPlur}</span>
                   <span
                     style={{
                       ...styles.tabCountBadge,
@@ -394,13 +398,13 @@ export const AgendaPage: React.FC = () => {
                       {c.notas || 'Pausa / Descanso'}
                     </div>
                     <div style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
-                      Franja reservada para el barbero. Los clientes no podrán agendar citas en este horario.
+                      Franja reservada para el {profSing.toLowerCase()}. Los clientes no podrán agendar citas en este horario.
                     </div>
                   </div>
 
                   <div style={styles.serviceBlock}>
                     <div style={{ ...styles.barberName, color: '#cbd5e1' }}>
-                      Barbero: <strong style={{ color: '#ffffff' }}>{c.barbero_nombre || 'Asignado'}</strong>
+                      {profSing}: <strong style={{ color: '#ffffff' }}>{c.barbero_nombre || 'Asignado'}</strong>
                     </div>
                     <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
                       Bloqueo Manual
@@ -530,21 +534,21 @@ export const AgendaPage: React.FC = () => {
                   {c.notas && <div style={styles.notasText}>&ldquo;{c.notas}&rdquo;</div>}
                 </div>
 
-                {/* Bloque 3: Servicio, Barbero y Valor */}
+                {/* Bloque 3: Servicio, Especialista y Valor */}
                 <div style={styles.serviceBlock}>
                   <div style={styles.serviceName}>
                     <Scissors size={15} color="#d97706" />
                     {c.servicio_nombre || 'Servicio General'}
                   </div>
                   <div style={styles.barberName}>
-                    Barbero: <strong>{c.barbero_nombre || 'Asignado'}</strong>
+                    {profSing}: <strong>{c.barbero_nombre || 'Asignado'}</strong>
                   </div>
                   <div style={styles.priceTag}>
                     {formatCurrency(Number(c.precio_servicio || 0))}
                   </div>
                 </div>
 
-                {/* Bloque 4: Botones de Acción (Contactar, Completar con Cobro, Cancelar, Eliminar) */}
+                {/* Bloque 4: Botones de Acción (Contactar, Completar, Cancelar, Eliminar) */}
                 <div style={styles.actionsBlock}>
                   {whatsappUrl && (
                     <a
@@ -594,7 +598,7 @@ export const AgendaPage: React.FC = () => {
             No se encontraron turnos para los filtros seleccionados ({selectedFecha})
           </h4>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            Prueba cambiando la pestaña del barbero, el filtro de estado o selecciona otra fecha.
+            Prueba cambiando la pestaña del {profSing.toLowerCase()}, el filtro de estado o selecciona otra fecha.
           </p>
           <Link to="/agenda/nueva" style={styles.emptyBtn}>
             <Plus size={16} /> Agendar Turno Ahora

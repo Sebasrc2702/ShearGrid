@@ -177,3 +177,25 @@ CREATE TABLE IF NOT EXISTS public.citas (
     CONSTRAINT fk_citas_servicio FOREIGN KEY (servicio_id) REFERENCES public.servicios(id) ON DELETE SET NULL,
     CONSTRAINT chk_citas_rango CHECK (hora_inicio < hora_fin)
 );
+
+-- 14. TABLA: TRANSACCIONES_CAJA (Flujo de caja y registro de cobros por negocio)
+CREATE TABLE IF NOT EXISTS public.transacciones_caja (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+    cita_id UUID REFERENCES public.citas(id) ON DELETE SET NULL,
+    barbero_id UUID NOT NULL REFERENCES public.usuarios(id) ON DELETE RESTRICT,
+    servicio_id UUID REFERENCES public.servicios(id) ON DELETE SET NULL,
+    cliente_nombre VARCHAR(150) NOT NULL,
+    monto_total NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    metodo_pago VARCHAR(40) NOT NULL DEFAULT 'EFECTIVO',
+    esquema_comision VARCHAR(40) NOT NULL DEFAULT 'PORCENTAJE',
+    porcentaje_barbero NUMERIC(5, 2) NOT NULL DEFAULT 60.00,
+    monto_barbero NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    monto_negocio NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    estado VARCHAR(30) NOT NULL DEFAULT 'COMPLETADO',
+    notas TEXT,
+    fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+    created_at TIMESTAMPTZ DEFAULT clock_timestamp() NOT NULL
+);
+
+ALTER TABLE public.transacciones_caja ENABLE ROW LEVEL SECURITY;

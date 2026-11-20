@@ -127,7 +127,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
       }
       onClose();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al registrar tu barbería');
+      setErrorMsg(err.message || 'Error al registrar tu negocio');
     } finally {
       setSubmitting(false);
     }
@@ -137,7 +137,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Registrar mi Barbería"
+      title="Registrar mi Negocio"
       subtitle="Configura tu establecimiento y actívalo de inmediato en la plataforma ShearGrid"
       icon={<Building2 size={20} color="#2563eb" />}
       iconBgColor="#eff6ff"
@@ -157,7 +157,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
             <input
               type="text"
               required
-              placeholder="Ej. Barbería Elite Studio"
+              placeholder="Ej. Lumina Studio & Spa"
               value={form.nombre_comercial}
               onChange={(e) => {
                 const val = e.target.value;
@@ -176,7 +176,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
             <input
               type="text"
               required
-              placeholder="barberia-elite"
+              placeholder="lumina-studio"
               value={form.slug_url}
               onChange={(e) =>
                 setForm({
@@ -214,7 +214,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
         </div>
 
         <div>
-          <label style={styles.label}>Logo de la Barbería</label>
+          <label style={styles.label}>Logo del Negocio</label>
           <div
             style={{
               display: 'flex',
@@ -269,7 +269,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
             >
               <Upload size={15} color="#2563eb" />
               {uploadingLogo
-                ? 'Subiendo a Supabase...'
+                ? 'Subiendo imagen...'
                 : logoFile
                 ? logoFile.name
                 : 'Subir archivo de logo'}
@@ -290,7 +290,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
         </div>
 
         <div>
-          <label style={styles.label}>Banner de la Barbería</label>
+          <label style={styles.label}>Banner del Negocio</label>
           <div
             style={{
               display: 'flex',
@@ -345,7 +345,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
             >
               <Upload size={15} color="#2563eb" />
               {uploadingBanner
-                ? 'Subiendo a Supabase...'
+                ? 'Subiendo imagen...'
                 : bannerFile
                 ? bannerFile.name
                 : 'Subir archivo de banner'}
@@ -369,7 +369,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
           <label style={styles.label}>Descripción del Establecimiento (Opcional)</label>
           <textarea
             rows={2}
-            placeholder="Cortes clásicos, barba y estilo contemporáneo..."
+            placeholder="Especialistas en belleza, cuidado personal, bienestar y estilo..."
             value={form.descripcion}
             onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
             style={{ ...styles.input, resize: 'vertical' }}
@@ -387,10 +387,10 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
           >
             <CheckCircle2 size={16} />
             {submitting
-              ? 'Registrando Barbería...'
+              ? 'Registrando Negocio...'
               : uploadingLogo || uploadingBanner
               ? 'Subiendo imagen...'
-              : 'Crear y Vincular mi Barbería'}
+              : 'Crear y Vincular mi Negocio'}
           </button>
         </div>
       </form>

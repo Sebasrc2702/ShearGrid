@@ -859,6 +859,42 @@ export const api = {
     return { message: json.message };
   },
 
+  async updateOpcionAsignacion(id_rol: number, id_opcion: number, asignado: boolean): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles/${id_rol}/opciones/${id_opcion}/asignacion`, {
+      method: 'PUT',
+      body: JSON.stringify({ asignado }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar la asignación de la opción');
+    }
+    return { message: json.message };
+  },
+
+  async updateModuloAsignacion(id_rol: number, id_modulo: number, asignado: boolean): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles/${id_rol}/modulos/${id_modulo}/asignacion`, {
+      method: 'PUT',
+      body: JSON.stringify({ asignado }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar la asignación del módulo');
+    }
+    return { message: json.message };
+  },
+
+  async updateRolAsignaciones(id_rol: number, opciones_ids: number[]): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/roles/${id_rol}/asignaciones`, {
+      method: 'PUT',
+      body: JSON.stringify({ opciones_ids }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al guardar los módulos y opciones del rol');
+    }
+    return { message: json.message };
+  },
+
   async toggleUsuarioEstado(id: string | number, estado: string): Promise<{ data: Usuario; message: string }> {
     const res = await fetchWithAuth(`${API_BASE_URL}/seguridad/usuarios/${id}/estado`, {
       method: 'PATCH',

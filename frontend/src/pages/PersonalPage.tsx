@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import { Usuario } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { isBarberUser } from '../utils/roles';
+import { useRubroConfig } from '../utils/rubro';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import {
@@ -19,11 +20,16 @@ import {
   CalendarCheck,
   ShieldAlert,
   Lock,
+  Percent,
+  Sliders,
 } from 'lucide-react';
 
 export const PersonalPage: React.FC = () => {
   const { currentUser } = useAuth();
   const isBarber = isBarberUser(currentUser);
+  const { rubro } = useRubroConfig(currentUser?.tenant_id);
+  const profSing = rubro.profesionalSingular || 'Especialista';
+  const profPlur = rubro.profesionalPlural || 'Especialistas';
 
   const [personal, setPersonal] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +48,10 @@ export const PersonalPage: React.FC = () => {
     telefono: '',
     contrasena: '',
     rol: 'BARBER',
+    tipo_comision: 'PORCENTAJE',
+    porcentaje_barbero: 60,
+    porcentaje_negocio: 40,
+    alquiler_silla_fijo: 0,
   });
 
   const fetchPersonal = async () => {
@@ -78,6 +88,10 @@ export const PersonalPage: React.FC = () => {
       telefono: '',
       contrasena: '',
       rol: 'BARBER',
+      tipo_comision: 'PORCENTAJE',
+      porcentaje_barbero: 60,
+      porcentaje_negocio: 40,
+      alquiler_silla_fijo: 0,
     });
     setIsModalOpen(true);
   };
@@ -91,6 +105,10 @@ export const PersonalPage: React.FC = () => {
       telefono: u.telefono || '',
       contrasena: '',
       rol: currentRol,
+      tipo_comision: u.tipo_comision || 'PORCENTAJE',
+      porcentaje_barbero: u.porcentaje_barbero !== undefined ? Number(u.porcentaje_barbero) : 60,
+      porcentaje_negocio: u.porcentaje_negocio !== undefined ? Number(u.porcentaje_negocio) : 40,
+      alquiler_silla_fijo: u.alquiler_silla_fijo !== undefined ? Number(u.alquiler_silla_fijo) : 0,
     });
     setIsModalOpen(true);
   };
@@ -104,6 +122,10 @@ export const PersonalPage: React.FC = () => {
       telefono: '',
       contrasena: '',
       rol: 'BARBER',
+      tipo_comision: 'PORCENTAJE',
+      porcentaje_barbero: 60,
+      porcentaje_negocio: 40,
+      alquiler_silla_fijo: 0,
     });
   };
 
@@ -123,8 +145,12 @@ export const PersonalPage: React.FC = () => {
           ...(form.contrasena.trim() ? { contrasena: form.contrasena.trim() } : {}),
           rol: safeRol,
           id_rol: idRol,
+          tipo_comision: form.tipo_comision,
+          porcentaje_barbero: Number(form.porcentaje_barbero),
+          porcentaje_negocio: Number(form.porcentaje_negocio),
+          alquiler_silla_fijo: Number(form.alquiler_silla_fijo),
         });
-        setSuccessMsg('Datos del profesional actualizados correctamente.');
+        setSuccessMsg(`Datos del ${profSing.toLowerCase()} actualizados correctamente.`);
       } else {
         await api.createUsuario({
           nombre: form.nombre.trim(),
@@ -133,9 +159,13 @@ export const PersonalPage: React.FC = () => {
           contrasena: form.contrasena.trim(),
           rol: safeRol,
           id_rol: idRol,
+          tipo_comision: form.tipo_comision,
+          porcentaje_barbero: Number(form.porcentaje_barbero),
+          porcentaje_negocio: Number(form.porcentaje_negocio),
+          alquiler_silla_fijo: Number(form.alquiler_silla_fijo),
         });
         setSuccessMsg(
-          'Barbero agregado al equipo. Ya puede iniciar sesión para gestionar su agenda, horarios y bloqueos.'
+          `${profSing} agregado al equipo. Ya puede iniciar sesión para gestionar su agenda, horarios y bloqueos.`
         );
       }
 
@@ -178,13 +208,13 @@ export const PersonalPage: React.FC = () => {
       const res = await api.deleteUsuario(unlinkTarget.id);
       setSuccessMsg(
         res.message ||
-          'Profesional desvinculado de la barbería de forma segura. El historial de citas pasadas permanece intacto.'
+          `${profSing} desvinculado del negocio de forma segura. El historial de citas pasadas permanece intacto.`
       );
       setUnlinkTarget(null);
       setTimeout(() => setSuccessMsg(null), 5000);
       fetchPersonal();
     } catch (err: any) {
-      setErrorMsg(err.message || 'No se pudo desvincular al profesional');
+      setErrorMsg(err.message || 'No se pudo desvincular al especialista');
     } finally {
       setSubmitting(false);
     }
@@ -209,7 +239,7 @@ export const PersonalPage: React.FC = () => {
     () => [
       {
         key: 'nombre',
-        header: 'Profesional',
+        header: profSing,
         render: (u) => {
           const isSelf = String(u.id) === String(currentUser?.id);
           return (
@@ -270,7 +300,25 @@ export const PersonalPage: React.FC = () => {
                 color: rolStr === 'OWNER' ? '#b45309' : '#1d4ed8',
               }}
             >
-              {rolStr === 'OWNER' ? 'Administrador' : 'Barbero'}
+              {rolStr === 'OWNER' ? 'Administrador' : profSing}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'comision',
+        header: 'Esquema de Reparto',
+        render: (u) => {
+          const esFijo = u.tipo_comision === 'ALQUILER_FIJO';
+          const pctB = u.porcentaje_barbero !== undefined ? Number(u.porcentaje_barbero) : 60;
+          const pctN = u.porcentaje_negocio !== undefined ? Number(u.porcentaje_negocio) : 40;
+          return esFijo ? (
+            <span style={styles.esquemaFijoBadge}>
+              Silla Fija: {new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(u.alquiler_silla_fijo || 0)}
+            </span>
+          ) : (
+            <span style={styles.esquemaPctBadge}>
+              <Percent size={11} /> {pctB}% {profSing} &bull; {pctN}% {rubro.negocioSingular}
             </span>
           );
         },
@@ -336,7 +384,7 @@ export const PersonalPage: React.FC = () => {
                     type="button"
                     onClick={() => setUnlinkTarget(u)}
                     style={styles.dangerActionBtn}
-                    title="Desvincular de la barbería conservando el historial de citas"
+                    title="Desvincular del negocio conservando el historial de citas"
                   >
                     <UserMinus size={13} /> Desvincular
                   </button>
@@ -347,7 +395,7 @@ export const PersonalPage: React.FC = () => {
         },
       },
     ],
-    [personal, currentUser?.id]
+    [personal, currentUser?.id, profSing]
   );
 
   if (isBarber) {
@@ -356,7 +404,7 @@ export const PersonalPage: React.FC = () => {
         <ShieldAlert size={36} color="#dc2626" />
         <h3 style={{ margin: '0.75rem 0 0.35rem', color: '#0f172a' }}>Acceso Exclusivo para Administración</h3>
         <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>
-          Solo el administrador de la barbería puede dar de alta o desvincular personal. Desde tu menú puedes gestionar tu
+          Solo el administrador del negocio puede dar de alta o desvincular personal. Desde tu menú puedes gestionar tu
           agenda, horarios y bloqueos personales.
         </p>
       </div>
@@ -370,7 +418,7 @@ export const PersonalPage: React.FC = () => {
         <div>
           <h2 style={styles.title}>Gestión de Personal</h2>
           <p style={styles.subtitle}>
-            Agrega barberos a tu equipo con acceso independiente a su agenda, horarios y bloqueos, o desvincúlalos de forma
+            Agrega {profPlur.toLowerCase()} a tu equipo con acceso independiente a su agenda, horarios y bloqueos, o desvincúlalos de forma
             segura sin afectar las citas históricas.
           </p>
         </div>
@@ -381,7 +429,7 @@ export const PersonalPage: React.FC = () => {
           </button>
           <button type="button" onClick={handleOpenCreate} style={styles.primaryActionBtn}>
             <Plus size={17} />
-            Agregar Barbero
+            Agregar {profSing}
           </button>
         </div>
       </div>
@@ -402,7 +450,7 @@ export const PersonalPage: React.FC = () => {
 
       {/* Tabla de Personal */}
       <DataTable<Usuario>
-        title="Equipo de la Barbería"
+        title={`Equipo del ${rubro.negocioSingular}`}
         subtitle={`${activosCount} activos de ${personal.length} integrantes vinculados`}
         icon={<Users size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
@@ -419,18 +467,18 @@ export const PersonalPage: React.FC = () => {
         }
         loading={loading}
         emptyIcon={<Users size={40} color="#94a3b8" />}
-        emptyMessage="Aún no hay barberos registrados en tu equipo. Haz clic en 'Agregar Barbero' para dar de alta al primero."
+        emptyMessage={`Aún no hay ${profPlur.toLowerCase()} registrados en tu equipo. Haz clic en 'Agregar ${profSing}' para dar de alta al primero.`}
       />
 
       {/* Modal Alta / Edición de Personal */}
       <Modal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
-        title={editingId !== null ? 'Editar Datos del Profesional' : 'Agregar Nuevo Barbero'}
+        title={editingId !== null ? `Editar Datos del ${profSing}` : `Agregar Nuevo ${profSing}`}
         subtitle={
           editingId !== null
             ? 'Actualiza los datos de contacto o credenciales de acceso'
-            : 'El profesional podrá ingresar con su correo y contraseña para gestionar su agenda, horarios y bloqueos'
+            : 'El especialista podrá ingresar con su correo y contraseña para gestionar su agenda, horarios y bloqueos'
         }
         icon={<UserCheck size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
@@ -442,7 +490,7 @@ export const PersonalPage: React.FC = () => {
             <input
               type="text"
               required
-              placeholder="Ej. Andrés Martínez"
+              placeholder="Ej. Camila Martínez"
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
               style={styles.input}
@@ -455,7 +503,7 @@ export const PersonalPage: React.FC = () => {
               <input
                 type="email"
                 required
-                placeholder="barbero@sheargrid.com"
+                placeholder="especialista@sheargrid.com"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 style={styles.input}
@@ -477,14 +525,18 @@ export const PersonalPage: React.FC = () => {
 
           <div style={styles.formRow}>
             <div style={{ flex: 1 }}>
-              <label style={styles.label}>Rol en la Barbería *</label>
+              <label style={styles.label}>Rol en el Negocio *</label>
               <select
                 value={form.rol}
                 onChange={(e) => setForm({ ...form, rol: e.target.value })}
                 style={styles.input}
               >
-                <option value="BARBER">Barbero (Agenda, horarios y bloqueos propios)</option>
-                <option value="OWNER">Administrador (Control total de la barbería)</option>
+                <option value="BARBER">
+                  {profSing === 'Especialista'
+                    ? 'Especialista (Agenda, horarios y bloqueos propios)'
+                    : `Especialista / ${profSing} (Agenda, horarios y bloqueos propios)`}
+                </option>
+                <option value="OWNER">Administrador (Control total del negocio)</option>
               </select>
             </div>
 
@@ -508,10 +560,89 @@ export const PersonalPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Esquema Comercial y Reglas de Porcentaje */}
+          <div style={styles.comisionSectionBox}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.65rem' }}>
+              <Sliders size={16} color="#2563eb" />
+              <strong style={{ fontSize: '0.86rem', color: '#0f172a' }}>
+                Regla Comercial y Reparto de Ingresos
+              </strong>
+            </div>
+
+            <div style={{ marginBottom: '0.65rem' }}>
+              <label style={styles.label}>Modalidad de Cobro *</label>
+              <select
+                value={form.tipo_comision}
+                onChange={(e) => setForm({ ...form, tipo_comision: e.target.value })}
+                style={styles.input}
+              >
+                <option value="PORCENTAJE">Porcentaje sobre Servicios Realizados</option>
+                <option value="ALQUILER_FIJO">Alquiler Fijo de Silla / Espacio</option>
+              </select>
+            </div>
+
+            {form.tipo_comision === 'PORCENTAJE' ? (
+              <div style={styles.formRow}>
+                <div style={{ flex: 1 }}>
+                  <label style={styles.label}>% para {profSing} *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={form.porcentaje_barbero}
+                    onChange={(e) => {
+                      const val = Math.min(100, Math.max(0, Number(e.target.value)));
+                      setForm({
+                        ...form,
+                        porcentaje_barbero: val,
+                        porcentaje_negocio: 100 - val,
+                      });
+                    }}
+                    style={{ ...styles.input, fontWeight: 700 }}
+                  />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={styles.label}>% para {rubro.negocioSingular} *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={form.porcentaje_negocio}
+                    onChange={(e) => {
+                      const val = Math.min(100, Math.max(0, Number(e.target.value)));
+                      setForm({
+                        ...form,
+                        porcentaje_negocio: val,
+                        porcentaje_barbero: 100 - val,
+                      });
+                    }}
+                    style={{ ...styles.input, fontWeight: 700 }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label style={styles.label}>Tarifa Fija de Alquiler de Silla (COP) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={5000}
+                  value={form.alquiler_silla_fijo}
+                  onChange={(e) =>
+                    setForm({ ...form, alquiler_silla_fijo: Math.max(0, Number(e.target.value)) })
+                  }
+                  style={{ ...styles.input, fontWeight: 700 }}
+                />
+              </div>
+            )}
+          </div>
+
           <div style={styles.infoNote}>
             <CalendarCheck size={16} color="#2563eb" style={{ flexShrink: 0, marginTop: 1 }} />
             <span>
-              Cada barbero tiene acceso privado para ver únicamente sus citas, definir su jornada semanal, registrar bloqueos
+              Cada {profSing.toLowerCase()} tiene acceso privado para ver únicamente sus citas, definir su jornada semanal, registrar bloqueos
               puntuales y vincular su propio Google Calendar.
             </span>
           </div>
@@ -522,7 +653,7 @@ export const PersonalPage: React.FC = () => {
             </button>
             <button type="submit" disabled={submitting} style={styles.submitBtn}>
               <UserCheck size={16} />
-              {submitting ? 'Guardando...' : editingId !== null ? 'Guardar Cambios' : 'Registrar Barbero'}
+              {submitting ? 'Guardando...' : editingId !== null ? 'Guardar Cambios' : `Registrar ${profSing}`}
             </button>
           </div>
         </form>
@@ -532,7 +663,7 @@ export const PersonalPage: React.FC = () => {
       <Modal
         isOpen={Boolean(unlinkTarget)}
         onClose={() => !submitting && setUnlinkTarget(null)}
-        title="Desvincular Profesional de la Barbería"
+        title={`Desvincular ${profSing} del Negocio`}
         subtitle="Baja segura preservando el historial operativo"
         icon={<UserMinus size={20} color="#dc2626" />}
         iconBgColor="#fef2f2"
@@ -544,7 +675,7 @@ export const PersonalPage: React.FC = () => {
             <strong style={{ color: '#0f172a' }}>
               {unlinkTarget?.nombre_completo || unlinkTarget?.nombre}
             </strong>{' '}
-            de tu barbería?
+            de tu negocio?
           </p>
 
           <div style={styles.safeNoticeBox}>
@@ -573,7 +704,7 @@ export const PersonalPage: React.FC = () => {
               style={styles.dangerSubmitBtn}
             >
               <UserMinus size={16} />
-              {submitting ? 'Desvinculando...' : 'Sí, Desvincular Profesional'}
+              {submitting ? 'Desvinculando...' : `Sí, Desvincular ${profSing}`}
             </button>
           </div>
         </div>
@@ -732,6 +863,37 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '999px',
     fontSize: '0.75rem',
     fontWeight: 700,
+  },
+  esquemaPctBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.25rem',
+    padding: '0.22rem 0.55rem',
+    borderRadius: '6px',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    color: '#1d4ed8',
+    fontSize: '0.76rem',
+    fontWeight: 600,
+  },
+  esquemaFijoBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    padding: '0.22rem 0.55rem',
+    borderRadius: '6px',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #cbd5e1',
+    color: '#0f172a',
+    fontSize: '0.76rem',
+    fontWeight: 600,
+  },
+  comisionSectionBox: {
+    padding: '0.85rem 1rem',
+    borderRadius: '10px',
+    backgroundColor: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    display: 'flex',
+    flexDirection: 'column',
   },
   actionBtn: {
     display: 'inline-flex',

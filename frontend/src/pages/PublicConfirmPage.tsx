@@ -76,7 +76,7 @@ export const PublicConfirmPage: React.FC = () => {
             <h1 style={styles.titleSuccess}>¡Todo Listo para tu Turno!</h1>
             <p style={styles.desc}>
               Hola <strong style={{ color: '#0f172a' }}>{successData?.cliente_nombre}</strong>, tu cita en{' '}
-              <strong style={{ color: '#2563eb' }}>{successData?.negocio_nombre}</strong> ha sido validada y confirmada en la agenda del barbero.
+              <strong style={{ color: '#2563eb' }}>{successData?.negocio_nombre}</strong> ha sido validada y confirmada en la agenda del especialista.
             </p>
 
             {/* Ficha Resumen */}
@@ -96,7 +96,7 @@ export const PublicConfirmPage: React.FC = () => {
                   <User size={18} color="#7c3aed" />
                 </div>
                 <div>
-                  <div style={styles.detailLabel}>Barbero Asignado</div>
+                  <div style={styles.detailLabel}>Especialista Asignado</div>
                   <div style={styles.detailVal}>{successData?.barbero_nombre}</div>
                 </div>
               </div>
@@ -166,7 +166,7 @@ export const PublicConfirmPage: React.FC = () => {
               )}
               {successData?.slug_url && (
                 <Link to={`/${successData.slug_url}`} style={styles.btnPrimary}>
-                  <span>Ver Barbería</span>
+                  <span>Ver Establecimiento</span>
                   <ArrowRight size={16} />
                 </Link>
               )}

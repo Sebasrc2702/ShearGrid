@@ -99,11 +99,14 @@ const styles: Record<string, React.CSSProperties> = {
   },
   modalCard: {
     width: '100%',
+    maxHeight: 'calc(100vh - 2rem)',
+    display: 'flex',
+    flexDirection: 'column',
     backgroundColor: '#ffffff',
     borderRadius: '14px',
     boxShadow: '0 20px 25px -5px rgba(15, 23, 42, 0.25), 0 8px 10px -6px rgba(15, 23, 42, 0.1)',
     border: '1px solid #e2e8f0',
-    overflow: 'visible',
+    overflow: 'hidden',
     animation: 'fadeIn 0.15s ease-out',
   },
   modalHeader: {
@@ -111,8 +114,10 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '1rem',
-    padding: '1.25rem 1.5rem',
+    padding: '1.15rem 1.5rem',
     borderBottom: '1px solid #f1f5f9',
+    flexShrink: 0,
+    backgroundColor: '#ffffff',
   },
   iconCircle: {
     width: '42px',
@@ -147,7 +152,10 @@ const styles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
   },
   modalBody: {
-    padding: '1.5rem',
+    padding: '1.25rem 1.5rem',
+    overflowY: 'auto',
+    flex: 1,
+    minHeight: 0,
   },
 };
 

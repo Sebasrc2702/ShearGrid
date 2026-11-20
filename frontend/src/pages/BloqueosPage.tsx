@@ -7,6 +7,7 @@ import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
 import { isBarberUser } from '../utils/roles';
+import { useRubroConfig, formatRoleDisplay } from '../utils/rubro';
 import {
   Clock,
   Calendar,
@@ -22,6 +23,8 @@ import {
 export const BloqueosPage: React.FC = () => {
   const { currentUser } = useAuth();
   const isBarberRole = isBarberUser(currentUser);
+  const { rubro } = useRubroConfig(currentUser?.tenant_id);
+  const profSing = rubro.profesionalSingular || 'Especialista';
 
   const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [bloqueos, setBloqueos] = useState<Cita[]>([]);
@@ -90,7 +93,7 @@ export const BloqueosPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg(null);
     if (!bloqueoData.barbero_id) {
-      setErrorMsg('Por favor selecciona un barbero para registrar la excepción puntual.');
+      setErrorMsg(`Por favor selecciona un ${profSing.toLowerCase()} para registrar la excepción puntual.`);
       return;
     }
     if (!bloqueoData.fecha) {
@@ -146,10 +149,10 @@ export const BloqueosPage: React.FC = () => {
     () => [
       {
         key: 'barbero',
-        header: 'Barbero',
+        header: profSing,
         render: (b) => (
           <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.9rem' }}>
-            {b.barbero_nombre || 'Barbero'}
+            {b.barbero_nombre || profSing}
           </span>
         ),
       },
@@ -190,7 +193,7 @@ export const BloqueosPage: React.FC = () => {
           <button
             type="button"
             onClick={() =>
-              handleDeleteBloqueo(b.id, b.barbero_nombre || 'este barbero', b.fecha)
+              handleDeleteBloqueo(b.id, b.barbero_nombre || `este ${profSing.toLowerCase()}`, b.fecha)
             }
             title="Desbloquear franja"
             style={styles.unblockBtn}
@@ -201,7 +204,7 @@ export const BloqueosPage: React.FC = () => {
         ),
       },
     ],
-    [bloqueos]
+    [bloqueos, profSing]
   );
 
   return (
@@ -253,7 +256,7 @@ export const BloqueosPage: React.FC = () => {
         data={sortedBloqueos}
         columns={columns}
         rowKey={(b) => b.id}
-        searchPlaceholder="Buscar bloqueo por barbero, fecha o motivo..."
+        searchPlaceholder={`Buscar bloqueo por ${profSing.toLowerCase()}, fecha o motivo...`}
         searchMatcher={(b, q) =>
           [b.barbero_nombre, b.fecha, b.hora_inicio, b.hora_fin, b.notas]
             .filter(Boolean)
@@ -277,18 +280,18 @@ export const BloqueosPage: React.FC = () => {
         maxWidth="520px"
       >
         <form onSubmit={handleSaveBloqueo} style={styles.form}>
-          {/* Selector de Barbero con Combobox / Autocompletado */}
+          {/* Selector de Especialista con Combobox / Autocompletado */}
           <div>
-            <label style={styles.label}>Barbero *</label>
+            <label style={styles.label}>{profSing} *</label>
             <SearchableSelect
               required
               value={bloqueoData.barbero_id}
               onChange={(val) => setBloqueoData({ ...bloqueoData, barbero_id: val })}
-              placeholder="Buscar o seleccionar barbero..."
+              placeholder={`Buscar o seleccionar ${profSing.toLowerCase()}...`}
               options={barberos.map((b) => ({
                 id: String(b.id),
-                label: b.nombre_completo || b.nombre || 'Barbero',
-                subLabel: b.rol === 'OWNER' ? 'Administrador / Barbero' : 'Barbero',
+                label: b.nombre_completo || b.nombre || profSing,
+                subLabel: formatRoleDisplay(b.rol || b.rol_nombre, profSing),
               }))}
             />
           </div>

@@ -4,6 +4,7 @@ import { Usuario, Tenant } from '../types';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
+import { formatRoleDisplay } from '../utils/rubro';
 import { Users, Plus, RefreshCw, CheckCircle2, AlertCircle, UserCheck, Edit3, Building2, Phone, UserMinus } from 'lucide-react';
 
 export const AdminUsuariosPage: React.FC = () => {
@@ -208,7 +209,7 @@ export const AdminUsuariosPage: React.FC = () => {
         ? [
             {
               key: 'barberia',
-              header: 'Barbería Asignada',
+              header: 'Negocio Asignado',
               render: (u: Usuario) => (
                 <span
                   style={{
@@ -221,7 +222,7 @@ export const AdminUsuariosPage: React.FC = () => {
                   }}
                 >
                   <Building2 size={13} color={u.tenant_id ? '#2563eb' : '#64748b'} />
-                  {(u.tenant_id && tenantMap[u.tenant_id]) || 'Sin barbería (Independiente)'}
+                  {(u.tenant_id && tenantMap[u.tenant_id]) || 'Sin negocio (Independiente)'}
                 </span>
               ),
             },
@@ -230,7 +231,11 @@ export const AdminUsuariosPage: React.FC = () => {
       {
         key: 'rol',
         header: 'Rol de Sistema',
-        render: (u) => <span style={styles.roleBadge}>{u.rol || u.rol_nombre}</span>,
+        render: (u) => (
+          <span style={styles.roleBadge}>
+            {formatRoleDisplay(u.rol || u.rol_nombre, 'Especialista')}
+          </span>
+        ),
       },
       /* Oculto temporalmente: esquema de comisiones/liquidación
       {
@@ -291,7 +296,7 @@ export const AdminUsuariosPage: React.FC = () => {
                 borderColor: '#fecaca',
                 backgroundColor: '#fef2f2',
               }}
-              title="Desvincular de la barbería sin afectar citas pasadas"
+              title="Desvincular del negocio sin afectar citas pasadas"
             >
               <UserMinus size={13} /> Desvincular
             </button>
@@ -309,7 +314,7 @@ export const AdminUsuariosPage: React.FC = () => {
         <div>
           <h2 style={styles.title}>Usuarios Globales</h2>
           <p style={styles.subtitle}>
-            Módulo Administración &bull; Gestión centralizada de credenciales, barberías asignadas, roles y activación
+            Módulo Administración &bull; Gestión centralizada de credenciales, negocios asignados, roles y activación
           </p>
         </div>
         <div style={styles.headerActions}>
@@ -355,6 +360,7 @@ export const AdminUsuariosPage: React.FC = () => {
             u.email,
             u.rol,
             u.rol_nombre,
+            formatRoleDisplay(u.rol || u.rol_nombre, 'Especialista'),
             u.estado,
             u.tenant_id ? tenantMap[u.tenant_id] : '',
           ]
@@ -365,7 +371,7 @@ export const AdminUsuariosPage: React.FC = () => {
         }
         loading={loading}
         emptyIcon={<Users size={40} color="#94a3b8" />}
-        emptyMessage="No hay usuarios registrados en la barbería."
+        emptyMessage="No hay usuarios registrados en la plataforma."
       />
 
       {/* Modal Reutilizable para Crear y Editar Usuario */}
@@ -373,7 +379,7 @@ export const AdminUsuariosPage: React.FC = () => {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         title={editingUserId !== null ? 'Editar Usuario' : 'Crear Nuevo Usuario'}
-        subtitle="Asigna barbería, rol y credenciales en la plataforma"
+        subtitle="Asigna negocio, rol y credenciales en la plataforma"
         icon={<UserCheck size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
         maxWidth="540px"
@@ -397,7 +403,7 @@ export const AdminUsuariosPage: React.FC = () => {
               <input
                 type="email"
                 required
-                placeholder="usuario@sheargrid.com"
+                placeholder="especialista@sheargrid.com"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 style={styles.input}
@@ -417,12 +423,12 @@ export const AdminUsuariosPage: React.FC = () => {
 
           <div>
             <label style={styles.label}>
-              Barbería Asignada (Opcional &bull; Dejar vacío si es independiente o sin asignar)
+              Negocio Asignado (Opcional &bull; Dejar vacío si es independiente o sin asignar)
             </label>
             <SearchableSelect
               required={false}
               allowAllOption={true}
-              allOptionLabel="Sin barbería asignada (Independiente / Sin asignar)"
+              allOptionLabel="Sin negocio asignado (Independiente / Sin asignar)"
               value={form.tenant_id}
               onChange={(val) =>
                 setForm({
@@ -430,8 +436,8 @@ export const AdminUsuariosPage: React.FC = () => {
                   tenant_id: val && val !== 'todas' ? String(val) : '',
                 })
               }
-              placeholder="Escribe para buscar barbería o deja sin asignar..."
-              emptyMessage="No se encontraron barberías que coincidan con tu búsqueda"
+              placeholder="Escribe para buscar negocio o deja sin asignar..."
+              emptyMessage="No se encontraron negocios que coincidan con tu búsqueda"
               options={tenants.map((t) => ({
                 id: t.id,
                 value: t.id,
@@ -458,8 +464,8 @@ export const AdminUsuariosPage: React.FC = () => {
                 }}
                 placeholder="Buscar o seleccionar rol..."
                 options={[
-                  { id: 'BARBER', label: 'BARBER (Barbero)', subLabel: 'Operativo' },
-                  { id: 'OWNER', label: 'OWNER (Dueño de Barbería)', subLabel: 'Administrador Local' },
+                  { id: 'BARBER', label: 'Especialista', subLabel: 'Profesional operativo (Agenda, horarios y bloqueos)' },
+                  { id: 'OWNER', label: 'Administrador', subLabel: 'Dueño / Administrador del negocio' },
                 ]}
               />
             </div>
@@ -502,7 +508,7 @@ export const AdminUsuariosPage: React.FC = () => {
       <Modal
         isOpen={Boolean(unlinkTarget)}
         onClose={() => !submitting && setUnlinkTarget(null)}
-        title="Desvincular Usuario de la Barbería"
+        title="Desvincular Usuario del Negocio"
         subtitle="Baja segura preservando el historial de citas"
         icon={<UserMinus size={20} color="#dc2626" />}
         iconBgColor="#fef2f2"

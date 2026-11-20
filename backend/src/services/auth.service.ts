@@ -91,7 +91,7 @@ export class AuthService {
       }
     }
 
-    // 5. Cargar permisos granulares desde roles_opcion_permisos
+    // 5. Cargar permisos granulares desde roles_opcion y roles_opcion_permisos
     const queryPermisos = `
       SELECT 
         m.codigo AS modulo_codigo,
@@ -99,14 +99,15 @@ export class AuthService {
         o.id AS opcion_id,
         o.nombre AS opcion_nombre,
         o.ruta AS opcion_ruta,
-        rop.puede_crear,
-        rop.puede_editar,
-        rop.puede_consultar,
+        COALESCE(rop.puede_crear, false) AS puede_crear,
+        COALESCE(rop.puede_editar, false) AS puede_editar,
+        COALESCE(rop.puede_consultar, true) AS puede_consultar,
         COALESCE(rop.puede_eliminar, false) AS puede_eliminar
-      FROM roles_opcion_permisos rop
-      INNER JOIN opciones o ON rop.id_opcion = o.id
+      FROM roles_opcion ro
+      INNER JOIN opciones o ON ro.id_opcion = o.id
       INNER JOIN modulos m ON o.id_modulo = m.id
-      WHERE rop.id_rol = $1 
+      LEFT JOIN roles_opcion_permisos rop ON rop.id_rol = ro.id_rol AND rop.id_opcion = ro.id_opcion
+      WHERE ro.id_rol = $1 
         AND COALESCE(o.activo, true) = true 
         AND COALESCE(m.activo, true) = true
       ORDER BY m.orden ASC, o.id ASC;

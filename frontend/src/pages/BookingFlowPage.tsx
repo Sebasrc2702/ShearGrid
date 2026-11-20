@@ -3,6 +3,7 @@ import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { hoyEnBogota } from '../utils/fecha';
 import { Tenant, Servicio, Usuario } from '../types';
+import { useRubroConfig } from '../utils/rubro';
 import {
   ArrowLeft,
   ArrowRight,
@@ -34,12 +35,12 @@ const WIZARD_STEPS: { step: WizardStep; title: string; shortLabel: string; subti
     step: 1,
     title: 'Selecciona tu Servicio',
     shortLabel: 'Servicio',
-    subtitle: 'Elige el corte o servicio que deseas agendar hoy',
+    subtitle: 'Elige el servicio o tratamiento que deseas agendar hoy',
   },
   {
     step: 2,
-    title: 'Selecciona tu Barbero',
-    shortLabel: 'Barbero',
+    title: 'Selecciona tu Especialista',
+    shortLabel: 'Especialista',
     subtitle: 'Elige al profesional que atenderá tu turno',
   },
   {
@@ -98,6 +99,8 @@ export const BookingFlowPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const { rubro } = useRubroConfig(tenant?.id, tenant);
+  const profSing = rubro.profesionalSingular || 'Especialista';
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [pausasBloqueos, setPausasBloqueos] = useState<
@@ -335,7 +338,7 @@ export const BookingFlowPage: React.FC = () => {
   const handleConfirmarSolicitud = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!slug || !selectedServicio || !selectedBarbero || !fecha || !selectedHora) {
-      setErrorMsg('Por favor completa la selección de servicio, barbero, fecha y bloque horario.');
+      setErrorMsg(`Por favor completa la selección de servicio, ${profSing.toLowerCase()}, fecha y bloque horario.`);
       return;
     }
 
@@ -465,7 +468,7 @@ export const BookingFlowPage: React.FC = () => {
                 <span style={styles.resumenVal}>{bookingSuccess.servicio_nombre}</span>
               </div>
               <div style={styles.resumenItem}>
-                <span style={styles.resumenLabel}>Barbero:</span>
+                <span style={styles.resumenLabel}>{profSing}:</span>
                 <span style={styles.resumenVal}>{bookingSuccess.barbero_nombre}</span>
               </div>
               <div style={styles.resumenItem}>
@@ -490,7 +493,7 @@ export const BookingFlowPage: React.FC = () => {
               <Mail size={20} color="#2563eb" style={{ flexShrink: 0, marginTop: 2 }} />
               <div style={{ fontSize: 13, color: '#1e3a8a', lineHeight: 1.5 }}>
                 <strong>Paso final obligatorio:</strong> Revisa tu correo electrónico y haz clic en{' '}
-                <em>"Confirmar Mi Cita Ahora"</em> para asegurar tu turno en la agenda del barbero.
+                <em>"Confirmar Mi Cita Ahora"</em> para asegurar tu turno en la agenda del {profSing.toLowerCase()}.
               </div>
             </div>
 
@@ -765,7 +768,7 @@ export const BookingFlowPage: React.FC = () => {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={styles.barberoName}>{b.nombre_completo}</div>
                           <div style={styles.barberoRole}>
-                            {b.rol === 'OWNER' ? 'Master Barber' : 'Barbero Profesional'}
+                            {b.rol === 'OWNER' ? `${profSing} Principal` : `${profSing} Profesional`}
                           </div>
                         </div>
 
@@ -838,7 +841,7 @@ export const BookingFlowPage: React.FC = () => {
                     <div style={styles.loadingSlotsBox}>
                       <Loader2 size={18} className="spinning" color="#2563eb" />
                       <span style={{ fontSize: 13.5, color: '#64748b' }}>
-                        Verificando horarios libres del barbero...
+                        Verificando horarios libres del {profSing.toLowerCase()}...
                       </span>
                     </div>
                   ) : horasDisponibles.length === 0 ? (
@@ -846,7 +849,7 @@ export const BookingFlowPage: React.FC = () => {
                       <AlertCircle size={18} color="#f59e0b" style={{ flexShrink: 0 }} />
                       <span>
                         No hay bloques disponibles para esta fecha. Prueba con otro día o cambia de
-                        barbero.
+                        {' '}{profSing.toLowerCase()}.
                       </span>
                     </div>
                   ) : (
@@ -983,7 +986,7 @@ export const BookingFlowPage: React.FC = () => {
                     }}
                   >
                     <span>
-                      {currentStep === 1 && 'Siguiente: Elegir Barbero'}
+                      {currentStep === 1 && `Siguiente: Elegir ${profSing}`}
                       {currentStep === 2 && 'Siguiente: Fecha y Hora'}
                       {currentStep === 3 && 'Siguiente: Tus Datos'}
                     </span>

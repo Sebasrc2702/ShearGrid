@@ -21,7 +21,8 @@ import {
   PublicConfirmPage,
   PrivacyPolicy,
   TermsConditions,
-  // CajaPage // Oculto temporalmente: enfoque actual en agendamiento y operación diaria
+  CajaPage,
+  RepartoIngresosPage,
 } from './pages';
 import { useAuth } from './context/AuthContext';
 
@@ -100,11 +101,15 @@ export const AppRouter: React.FC = () => {
           <Route path="agenda/nueva" element={<CitaFormPage />} />
           <Route path="dashboard/agenda" element={<Navigate to="/agenda" replace />} />
           
-          {/* Módulo Finanzas: Caja y Liquidación Diaria (oculto temporalmente) */}
-          {/* <Route path="caja" element={<CajaPage />} /> */}
-          <Route path="caja" element={<Navigate to="/dashboard" replace />} />
-          <Route path="finanzas" element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard/caja" element={<Navigate to="/dashboard" replace />} />
+          {/* Módulo Finanzas: Flujo de Caja y Reparto por Porcentaje (Separación estricta y control RBAC) */}
+          <Route path="caja" element={<CajaPage />} />
+          <Route path="caja/flujo" element={<Navigate to="/caja" replace />} />
+          <Route path="caja/reparto" element={<RepartoIngresosPage />} />
+          <Route path="finanzas" element={<Navigate to="/caja" replace />} />
+          <Route path="finanzas/caja" element={<Navigate to="/caja" replace />} />
+          <Route path="finanzas/reparto" element={<RepartoIngresosPage />} />
+          <Route path="dashboard/caja" element={<Navigate to="/caja" replace />} />
+          <Route path="dashboard/reparto" element={<Navigate to="/finanzas/reparto" replace />} />
           
           {/* Módulo 4: Configuración de Barbería, Personal y Disponibilidad */}
           <Route path="mi-horario" element={<HorariosPage />} />

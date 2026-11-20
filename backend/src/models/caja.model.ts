@@ -10,7 +10,7 @@ export interface TransaccionCaja {
   servicio_nombre?: string;
   cliente_nombre: string;
   monto_total: number;
-  metodo_pago: 'EFECTIVO' | 'NEQUI' | 'DAVIPLATA' | 'BRE_B' | 'DATAFONO' | string;
+  metodo_pago: 'EFECTIVO' | 'NEQUI' | 'TRANSFERENCIA' | 'DATAFONO' | string;
   esquema_comision: string;
   porcentaje_barbero: number;
   monto_barbero: number;
@@ -258,7 +258,7 @@ export class CajaModel {
         t.tenant_id::text,
         t.cita_id::text,
         t.barbero_id::text,
-        COALESCE(u.nombre_completo, 'Barbero no asignado') AS barbero_nombre,
+        COALESCE(u.nombre_completo, 'Especialista no asignado') AS barbero_nombre,
         t.servicio_id::text,
         COALESCE(s.nombre, 'Servicio General') AS servicio_nombre,
         t.cliente_nombre,
@@ -305,8 +305,7 @@ export class CajaModel {
     const metodosDef = [
       { key: 'EFECTIVO', label: 'Efectivo' },
       { key: 'NEQUI', label: 'Nequi' },
-      { key: 'DAVIPLATA', label: 'Daviplata' },
-      { key: 'BRE_B', label: 'Bre-B' },
+      { key: 'TRANSFERENCIA', label: 'Transferencia Bancaria' },
       { key: 'DATAFONO', label: 'Datáfono (Tarjetas)' },
     ];
 
@@ -318,10 +317,13 @@ export class CajaModel {
     let cantTotal = 0;
 
     resMetodos.rows.forEach((r) => {
-      const m = r.metodo_pago.toUpperCase();
+      const rawMetodo = (r.metodo_pago || 'EFECTIVO').toUpperCase().trim();
+      // Consolidar PSE y métodos legacy (DAVIPLATA, BRE_B) dentro de TRANSFERENCIA
+      const m = ['PSE', 'DAVIPLATA', 'BRE_B'].includes(rawMetodo) ? 'TRANSFERENCIA' : rawMetodo;
       const tot = Number(r.total);
       const cnt = Number(r.cantidad);
-      desgloseMap.set(m, { total: tot, cantidad: cnt });
+      const prev = desgloseMap.get(m) || { total: 0, cantidad: 0 };
+      desgloseMap.set(m, { total: prev.total + tot, cantidad: prev.cantidad + cnt });
       totalGeneral += tot;
       cantTotal += cnt;
 
@@ -330,7 +332,7 @@ export class CajaModel {
       } else if (m === 'DATAFONO') {
         totalDatafono += tot;
       } else {
-        // Nequi, Daviplata, Bre-B, etc.
+        // Nequi y Transferencia Bancaria
         totalDigital += tot;
       }
     });

@@ -7,6 +7,7 @@ import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
 import { isBarberUser } from '../utils/roles';
+import { useRubroConfig } from '../utils/rubro';
 import {
   Clock,
   Users,
@@ -94,6 +95,9 @@ function formatDaysGroup(days: number[]): string {
 export const HorariosPage: React.FC = () => {
   const { currentUser, refreshUser } = useAuth();
   const isBarberRole = isBarberUser(currentUser);
+  const { rubro } = useRubroConfig(currentUser?.tenant_id);
+  const profSing = rubro.profesionalSingular || 'Especialista';
+  const profPlur = rubro.profesionalPlural || 'Especialistas';
 
   // Pestaña activa para el rol de barbero
   const [activeTab, setActiveTab] = useState<'jornada' | 'bloqueos'>('jornada');
@@ -192,7 +196,7 @@ export const HorariosPage: React.FC = () => {
         }));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al consultar horarios de los barberos');
+      setErrorMsg(err.message || `Error al consultar horarios de los ${profPlur.toLowerCase()}`);
     } finally {
       setLoading(false);
     }
@@ -353,7 +357,7 @@ export const HorariosPage: React.FC = () => {
   }, [barberos, currentUser]);
 
   const miNombreBarbero =
-    miPerfilBarbero?.nombre_completo || miPerfilBarbero?.nombre || currentUser?.nombre || 'Barbero';
+    miPerfilBarbero?.nombre_completo || miPerfilBarbero?.nombre || currentUser?.nombre || profSing;
   const miCorreoBarbero =
     miPerfilBarbero?.correo || miPerfilBarbero?.email || currentUser?.correo || currentUser?.email || '';
   const miGoogleConnected = Boolean(
@@ -501,7 +505,7 @@ export const HorariosPage: React.FC = () => {
     () => [
       {
         key: 'barbero',
-        header: 'Profesional',
+        header: profSing,
         width: '24%',
         render: (row) => (
           <div>
@@ -584,7 +588,7 @@ export const HorariosPage: React.FC = () => {
                 setIsJornadaModalOpen(true);
               }}
               style={styles.addDayBtn}
-              title="Agregar día laboral a este barbero"
+              title={`Agregar día laboral a este ${profSing.toLowerCase()}`}
             >
               <Plus size={13} />
               <span>Día</span>
@@ -593,7 +597,7 @@ export const HorariosPage: React.FC = () => {
         ),
       },
     ],
-    [horarios, barberos]
+    [horarios, barberos, profSing]
   );
 
   return (
@@ -604,12 +608,12 @@ export const HorariosPage: React.FC = () => {
       <div style={styles.header}>
         <div>
           <h2 style={styles.title}>
-            {isBarberRole ? 'Mi Horario y Disponibilidad ✂️' : 'Horarios y Turnos de Barberos'}
+            {isBarberRole ? 'Mi Horario y Disponibilidad ✨' : `Horarios y Turnos de ${profPlur}`}
           </h2>
           <p style={styles.subtitle}>
             {isBarberRole
               ? 'Configura tu jornada de trabajo semanal y registra pausas o bloqueos personales de forma autónoma'
-              : 'Módulo Configuración • Jornadas semanales recurrentes por profesional y sincronización individual'}
+              : `Módulo Configuración • Jornadas semanales recurrentes por ${profSing.toLowerCase()} y sincronización individual`}
           </p>
         </div>
 
@@ -674,7 +678,7 @@ export const HorariosPage: React.FC = () => {
               <div>
                 <div style={styles.barberProfileNameRow}>
                   <span style={styles.barberProfileName}>{miNombreBarbero}</span>
-                  <span style={styles.barberRolePill}>Barbero</span>
+                  <span style={styles.barberRolePill}>{profSing}</span>
                 </div>
                 {miCorreoBarbero && (
                   <div style={styles.barberProfileEmail}>
@@ -956,26 +960,26 @@ export const HorariosPage: React.FC = () => {
         </div>
       ) : (
         /* =================================================================== */
-        /* 2. VISTA GLOBAL PARA ADMIN / OWNER (TABLA DE TODOS LOS BARBEROS)   */
+        /* 2. VISTA GLOBAL PARA ADMIN / OWNER (TABLA DE TODOS LOS ESPECIALISTAS) */
         /* =================================================================== */
         <DataTable<BarberoScheduleRow>
-          title="Jornadas Semanales por Profesional"
-          subtitle={`${consolidatedHorarios.length} profesionales registrados (${horarios.length} turnos diarios en total)`}
+          title={`Jornadas Semanales por ${profSing}`}
+          subtitle={`${consolidatedHorarios.length} ${profPlur.toLowerCase()} registrados (${horarios.length} turnos diarios en total)`}
           icon={<Clock size={20} color="#2563eb" />}
           iconBgColor="#eff6ff"
           subHeaderBanner={
             <div style={styles.barberosBar}>
               <Users size={16} color="#64748b" />
               <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155' }}>
-                Barberos Activos en Turno:{' '}
-                {barberos.map((b) => b.nombre_completo || b.nombre).join(', ') || 'Sin barberos'}
+                {profPlur} Activos en Turno:{' '}
+                {barberos.map((b) => b.nombre_completo || b.nombre).join(', ') || `Sin ${profPlur.toLowerCase()}`}
               </span>
             </div>
           }
           data={consolidatedHorarios}
           columns={jornadasColumns}
           rowKey={(row) => row.usuario_id}
-          searchPlaceholder="Buscar por barbero, día o rango horario..."
+          searchPlaceholder={`Buscar por ${profSing.toLowerCase()}, día o rango horario...`}
           searchMatcher={(row, q) => row.searchText.includes(q)}
           loading={loading}
           emptyIcon={<Clock size={40} color="#94a3b8" />}
@@ -996,10 +1000,10 @@ export const HorariosPage: React.FC = () => {
         maxWidth="540px"
       >
         <form onSubmit={handleSaveHorario} style={styles.form}>
-          {/* Selección de Barbero (Visible solo para administradores) */}
+          {/* Selección de Especialista (Visible solo para administradores) */}
           {!isBarberRole ? (
             <div style={styles.formGroup}>
-              <label style={styles.label}>Profesional / Barbero *</label>
+              <label style={styles.label}>{profSing} *</label>
               <SearchableSelect
                 options={barberos.map((b) => ({
                   value: String(b.id),
@@ -1007,7 +1011,7 @@ export const HorariosPage: React.FC = () => {
                 }))}
                 value={formData.usuario_id}
                 onChange={(val) => setFormData({ ...formData, usuario_id: val })}
-                placeholder="Seleccionar barbero..."
+                placeholder={`Seleccionar ${profSing.toLowerCase()}...`}
                 required
               />
             </div>
