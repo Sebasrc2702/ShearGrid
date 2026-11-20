@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { Usuario } from '../types';
+import { formatRoleDisplay } from '../utils/rubro';
 import { 
   ShieldAlert, 
   Building2, 
@@ -68,13 +69,13 @@ export const AdminSuperPage: React.FC = () => {
     setErrorMsg(null);
     try {
       await api.createTenant(tenantForm);
-      setSuccessMsg('Nueva barbería tenant registrada con éxito.');
+      setSuccessMsg('Nuevo negocio registrado con éxito.');
       setIsTenantModalOpen(false);
       setTenantForm({ nombre_comercial: '', slug_url: '', direccion: '', telefono: '' });
       setTimeout(() => setSuccessMsg(null), 3500);
       fetchData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al registrar la barbería');
+      setErrorMsg(err.message || 'Error al registrar el negocio');
     }
   };
 
@@ -110,7 +111,7 @@ export const AdminSuperPage: React.FC = () => {
           </button>
           <button onClick={() => setIsTenantModalOpen(true)} style={styles.createBtn}>
             <Plus size={18} />
-            Registrar Barbería
+            Registrar Negocio
           </button>
         </div>
       </div>
@@ -139,7 +140,7 @@ export const AdminSuperPage: React.FC = () => {
             fontWeight: activeTab === 'tenants' ? 700 : 500,
           }}
         >
-          <Building2 size={18} /> Barberías Registradas ({tenants.length})
+          <Building2 size={18} /> Negocios Registrados ({tenants.length})
         </button>
         <button 
           onClick={() => setActiveTab('usuarios')}
@@ -161,10 +162,10 @@ export const AdminSuperPage: React.FC = () => {
             <table style={styles.table}>
               <thead>
                 <tr style={styles.trHead}>
-                  <th style={styles.th}>Barbería / Tenant</th>
+                  <th style={styles.th}>Negocio</th>
                   <th style={styles.th}>Slug URL</th>
                   <th style={styles.th}>Contacto</th>
-                  <th style={styles.th}>Barberos</th>
+                  <th style={styles.th}>Especialistas</th>
                   <th style={styles.th}>Citas</th>
                   <th style={styles.th}>Estado Suscripción</th>
                   <th style={styles.th}>Acción de Control</th>
@@ -266,7 +267,7 @@ export const AdminSuperPage: React.FC = () => {
                     <td style={styles.td}>{u.correo || u.email}</td>
                     <td style={styles.td}>
                       <span style={styles.roleBadge}>
-                        {u.rol || u.rol_nombre}
+                        {formatRoleDisplay(u.rol || u.rol_nombre, 'Especialista')}
                       </span>
                     </td>
                     <td style={styles.td}>
@@ -299,13 +300,13 @@ export const AdminSuperPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Registrar Nueva Barbería */}
+      {/* Modal Registrar Nuevo Negocio */}
       {isTenantModalOpen && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalContainer}>
             <div style={styles.modalHeader}>
               <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
-                Registrar Nueva Barbería en ShearGrid
+                Registrar Nuevo Negocio en ShearGrid
               </h3>
             </div>
             <form onSubmit={handleCreateTenant} style={styles.modalForm}>
@@ -314,7 +315,7 @@ export const AdminSuperPage: React.FC = () => {
                 <input 
                   type="text"
                   required
-                  placeholder="Ej. Barbería Elite Studio"
+                  placeholder="Ej. Lumina Studio & Spa"
                   value={tenantForm.nombre_comercial}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -330,7 +331,7 @@ export const AdminSuperPage: React.FC = () => {
                 <input 
                   type="text"
                   required
-                  placeholder="barberia-elite"
+                  placeholder="lumina-studio"
                   value={tenantForm.slug_url}
                   onChange={(e) => setTenantForm({ ...tenantForm, slug_url: e.target.value })}
                   style={styles.input}
@@ -368,7 +369,7 @@ export const AdminSuperPage: React.FC = () => {
                   Cancelar
                 </button>
                 <button type="submit" style={styles.saveBtn}>
-                  Crear Barbería
+                  Crear Negocio
                 </button>
               </div>
             </form>

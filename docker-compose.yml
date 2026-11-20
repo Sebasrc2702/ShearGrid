@@ -1,5 +1,5 @@
 # ==============================================================================
-# Docker Compose - BarberFlow Local Development Environment (Full-Stack)
+# Docker Compose - sheargrid Local Development Environment (Full-Stack)
 # Levanta Backend (puerto 3001) y Frontend (puerto 3000) con Hot-Reload
 # ==============================================================================
 services:
@@ -7,7 +7,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: barberflow-backend
+    container_name: sheargrid-backend
     restart: always
     ports:
       - "3001:3001"
@@ -29,13 +29,13 @@ services:
       - CHOKIDAR_USEPOLLING=true
     command: npm run dev
     networks:
-      - barberflow-network
+      - sheargrid-network
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: barberflow-frontend
+    container_name: sheargrid-frontend
     restart: always
     ports:
       - "3000:3000"
@@ -53,8 +53,8 @@ services:
       - backend
     command: npm run dev -- --host 0.0.0.0 --port 3000
     networks:
-      - barberflow-network
+      - sheargrid-network
 
 networks:
-  barberflow-network:
+  sheargrid-network:
     driver: bridge

@@ -17,9 +17,16 @@ import {
   Loader2,
   Image as ImageIcon,
   PlusCircle,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { RegistrarMiBarberiaModal } from '../components/RegistrarMiBarberiaModal';
+import {
+  useRubroConfig,
+  RUBROS_CATALOGO,
+  ETIQUETAS_PERSONAL_OPCIONES,
+  RubroNegocioId,
+} from '../utils/rubro';
 
 const MAX_IMAGE_SIZE_MB = 5;
 const MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024;
@@ -31,6 +38,7 @@ export const NegocioPage: React.FC = () => {
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
 
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const { rubro, updateRubro } = useRubroConfig(currentUser?.tenant_id, tenant);
   const [sinBarberia, setSinBarberia] = useState(false);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -86,7 +94,7 @@ export const NegocioPage: React.FC = () => {
         setSinBarberia(true);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al cargar los datos de la barbería');
+      setErrorMsg(err.message || 'Error al cargar los datos del negocio');
     } finally {
       setLoading(false);
     }
@@ -214,7 +222,7 @@ export const NegocioPage: React.FC = () => {
         banner_url: updatedBannerUrl,
       });
 
-      setSuccessMsg('Datos, logo y banner de la barbería actualizados correctamente.');
+      setSuccessMsg('Datos, configuración visual, logo y banner del negocio actualizados correctamente.');
       setTimeout(() => setSuccessMsg(null), 3500);
       await fetchData();
     } catch (err: any) {
@@ -236,7 +244,7 @@ export const NegocioPage: React.FC = () => {
       <div style={styles.container}>
         <div style={styles.header}>
           <div>
-            <h2 style={styles.title}>Registrar mi Barbería</h2>
+            <h2 style={styles.title}>Registrar mi negocio</h2>
             <p style={styles.subtitle}>
               Módulo Configuración &bull; Registra los datos iniciales de tu establecimiento para activar tu cuenta
             </p>
@@ -260,7 +268,7 @@ export const NegocioPage: React.FC = () => {
             }}
           >
             <PlusCircle size={17} />
-            Registrar mi Barbería
+            Registrar mi negocio
           </button>
         </div>
 
@@ -289,10 +297,10 @@ export const NegocioPage: React.FC = () => {
             <Building2 size={32} color="#2563eb" />
           </div>
           <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 700, color: '#0f172a' }}>
-            Aún no has registrado tu barbería
+            Aún no has registrado tu negocio
           </h3>
           <p style={{ margin: 0, maxWidth: '520px', color: '#475569', fontSize: '0.92rem', lineHeight: 1.6 }}>
-            Como Administrador (Owner), puedes crear y configurar tu barbería ahora mismo indicando su nombre comercial, enlace público (slug), dirección, teléfono, logo y banner. Una vez creada, quedará vinculada permanentemente a tu cuenta y sincronizada con la plataforma.
+            Como Administrador (Owner), puedes crear y configurar tu negocio (salón de belleza, spa, centro de estética o barbería) indicando su nombre comercial, enlace público (slug), dirección, teléfono, logo y banner. Una vez creado, quedará vinculado permanentemente a tu cuenta.
           </p>
           <button
             type="button"
@@ -314,7 +322,7 @@ export const NegocioPage: React.FC = () => {
             }}
           >
             <PlusCircle size={18} />
-            Registrar mi Barbería
+            Registrar mi negocio
           </button>
         </div>
 
@@ -324,7 +332,7 @@ export const NegocioPage: React.FC = () => {
           onSuccess={async (createdTenant) => {
             setTenant(createdTenant);
             setSinBarberia(false);
-            setSuccessMsg('¡Tu barbería fue registrada con éxito! Ahora puedes gestionar tu Perfil de Barbería.');
+            setSuccessMsg('¡Tu negocio fue registrado con éxito! Ahora puedes gestionar tu Perfil del negocio.');
             setTimeout(() => setSuccessMsg(null), 4500);
             await fetchData();
           }}
@@ -338,9 +346,9 @@ export const NegocioPage: React.FC = () => {
       {/* Header */}
       <div style={styles.header}>
         <div>
-          <h2 style={styles.title}>Perfil de Barbería</h2>
+          <h2 style={styles.title}>Perfil del negocio</h2>
           <p style={styles.subtitle}>
-            Módulo Configuración &bull; Identidad visual (Logo y Banner), dirección y contacto
+            Módulo Configuración &bull; Identidad visual (Logo y Banner), rubro del establecimiento, dirección y contacto
           </p>
         </div>
         <button onClick={fetchData} style={styles.refreshBtn} type="button">
@@ -448,7 +456,7 @@ export const NegocioPage: React.FC = () => {
                     : 'Subir Logo o Avatar de la Marca'}
                 </div>
                 <p style={styles.dropzoneHint}>
-                  Imagen cuadrada o circular que representa el escudo/isotipo de la barbería.
+                  Imagen cuadrada o circular que representa el isotipo de tu negocio.
                 </p>
 
                 <div style={styles.uploadButtonsRow} onClick={(e) => e.stopPropagation()}>
@@ -485,7 +493,7 @@ export const NegocioPage: React.FC = () => {
           {/* ============================================================== */}
           <div>
             <label style={styles.label}>
-              2. Banner / Portada de Fondo (Imagen horizontal panorámica del local o sillas &bull; Máx. 5 MB)
+              2. Banner / Portada de Fondo (Imagen horizontal panorámica de tu establecimiento &bull; Máx. 5 MB)
             </label>
 
             <input
@@ -572,7 +580,80 @@ export const NegocioPage: React.FC = () => {
           </div>
 
           {/* ============================================================== */}
-          {/* 3. DATOS COMERCIALES DEL ESTABLECIMIENTO                       */}
+          {/* 3. PARAMETRIZACIÓN VISUAL POR TIPO DE NEGOCIO (FRONTEND)       */}
+          {/* ============================================================== */}
+          <div
+            style={{
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '10px',
+              padding: '1.15rem 1.25rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.85rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Sparkles size={17} color="#2563eb" />
+              <span style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                Personalización Visual por Tipo de Negocio (Interfaz)
+              </span>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569', lineHeight: 1.5 }}>
+              Adapta las etiquetas de la interfaz y cómo se denomina a tu equipo de trabajo según el rubro de tu establecimiento (salón de belleza, spa, centro de estética o barbería).
+            </p>
+
+            <div style={styles.formRow}>
+              <div style={{ flex: 1.2 }}>
+                <label style={styles.label}>Rubro / Tipo de Negocio</label>
+                <select
+                  value={rubro.id}
+                  onChange={(e) => {
+                    const nextId = e.target.value as RubroNegocioId;
+                    const preset = RUBROS_CATALOGO[nextId] || RUBROS_CATALOGO.GENERAL;
+                    updateRubro({
+                      rubroId: nextId,
+                      profesionalSingular: preset.profesionalSingular,
+                      profesionalPlural: preset.profesionalPlural,
+                    });
+                  }}
+                  style={styles.input}
+                >
+                  {Object.values(RUBROS_CATALOGO).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nombreRubro}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ flex: 1 }}>
+                <label style={styles.label}>Etiqueta del Personal en el Sistema</label>
+                <select
+                  value={rubro.profesionalSingular}
+                  onChange={(e) => {
+                    const selectedSing = e.target.value;
+                    const match = ETIQUETAS_PERSONAL_OPCIONES.find((o) => o.singular === selectedSing);
+                    updateRubro({
+                      rubroId: rubro.id,
+                      profesionalSingular: selectedSing,
+                      profesionalPlural: match?.plural || `${selectedSing}s`,
+                    });
+                  }}
+                  style={styles.input}
+                >
+                  {ETIQUETAS_PERSONAL_OPCIONES.map((opt) => (
+                    <option key={opt.singular} value={opt.singular}>
+                      {opt.singular} ({opt.plural})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* ============================================================== */}
+          {/* 4. DATOS COMERCIALES DEL ESTABLECIMIENTO                       */}
           {/* ============================================================== */}
           <div>
             <label style={styles.label}>Nombre Comercial del Negocio *</label>
@@ -581,7 +662,7 @@ export const NegocioPage: React.FC = () => {
               required
               value={formData.nombre_comercial}
               onChange={(e) => setFormData({ ...formData, nombre_comercial: e.target.value })}
-              placeholder="Ej. ShearGrid Studio Centro"
+              placeholder="Ej. Lumina Studio & Spa"
               style={styles.input}
             />
           </div>
@@ -602,7 +683,7 @@ export const NegocioPage: React.FC = () => {
                     slug_url: e.target.value.toLowerCase().replace(/\s+/g, '-'),
                   })
                 }
-                placeholder="mi-barberia"
+                placeholder="mi-negocio"
                 style={styles.slugInput}
               />
             </div>
@@ -643,7 +724,7 @@ export const NegocioPage: React.FC = () => {
               rows={4}
               value={formData.descripcion}
               onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
-              placeholder="Redacta la reseña o presentación de tu barbería (ej. historia, especialidad en cortes modernos, perfilado de barba y atención personalizada)..."
+              placeholder={rubro.placeholderDescripcionNegocio}
               style={styles.textarea}
             />
           </div>
@@ -658,7 +739,7 @@ export const NegocioPage: React.FC = () => {
               ) : (
                 <>
                   <Save size={16} />
-                  <span>Guardar Cambios de Barbería</span>
+                  <span>Guardar Cambios del Negocio</span>
                 </>
               )}
             </button>

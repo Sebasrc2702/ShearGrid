@@ -24,12 +24,18 @@ export interface Usuario {
 export interface RolPermiso {
   id_rol: number;
   rol_nombre: string;
+  id_modulo: number;
+  modulo_nombre: string;
+  modulo_codigo?: string;
   id_opcion: number;
   opcion_nombre: string;
-  modulo_nombre: string;
+  opcion_ruta?: string;
+  asignado: boolean;
+  modulo_asignado?: boolean;
   puede_crear: boolean;
   puede_editar: boolean;
   puede_consultar: boolean;
+  puede_eliminar?: boolean;
 }
 
 export interface Rol {
@@ -382,8 +388,24 @@ export class SeguridadModel {
 
       if (data.clonar_id_rol) {
         await client.query(
-          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
-           SELECT $1, id_opcion, puede_consultar, puede_crear, puede_editar
+          `INSERT INTO roles_modulos (id_rol, id_modulo)
+           SELECT $1, id_modulo
+           FROM roles_modulos
+           WHERE id_rol = $2
+           ON CONFLICT DO NOTHING;`,
+          [newRol.id, data.clonar_id_rol]
+        );
+        await client.query(
+          `INSERT INTO roles_opcion (id_rol, id_opcion)
+           SELECT $1, id_opcion
+           FROM roles_opcion
+           WHERE id_rol = $2
+           ON CONFLICT DO NOTHING;`,
+          [newRol.id, data.clonar_id_rol]
+        );
+        await client.query(
+          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
+           SELECT $1, id_opcion, puede_consultar, puede_crear, puede_editar, COALESCE(puede_eliminar, false)
            FROM roles_opcion_permisos
            WHERE id_rol = $2;`,
           [newRol.id, data.clonar_id_rol]
@@ -408,28 +430,228 @@ export class SeguridadModel {
   }
 
   /**
-   * Obtiene la matriz de roles y permisos configurados por opción del sistema.
+   * Obtiene la matriz de roles, asignación de módulos/opciones (roles_modulos / roles_opcion)
+   * y permisos granulares CRUD (roles_opcion_permisos) de forma independiente.
    */
   static async getPermisos(): Promise<RolPermiso[]> {
     const query = `
       SELECT 
-        rop.id_rol,
+        r.id AS id_rol,
         r.nombre AS rol_nombre,
-        rop.id_opcion,
-        o.nombre AS opcion_nombre,
+        m.id AS id_modulo,
         m.nombre AS modulo_nombre,
-        rop.puede_crear,
-        rop.puede_editar,
-        rop.puede_consultar
-      FROM roles_opcion_permisos rop
-      INNER JOIN roles r ON rop.id_rol = r.id
-      INNER JOIN opciones o ON rop.id_opcion = o.id
+        m.codigo AS modulo_codigo,
+        o.id AS id_opcion,
+        o.nombre AS opcion_nombre,
+        o.ruta AS opcion_ruta,
+        (ro.id_opcion IS NOT NULL) AS asignado,
+        (rm.id_modulo IS NOT NULL) AS modulo_asignado,
+        COALESCE(rop.puede_crear, false) AS puede_crear,
+        COALESCE(rop.puede_editar, false) AS puede_editar,
+        COALESCE(rop.puede_consultar, true) AS puede_consultar,
+        COALESCE(rop.puede_eliminar, false) AS puede_eliminar
+      FROM roles r
+      CROSS JOIN opciones o
       INNER JOIN modulos m ON o.id_modulo = m.id
-      WHERE UPPER(r.nombre) <> 'SUPERADMIN' AND rop.id_rol <> 1
+      LEFT JOIN roles_opcion ro ON ro.id_rol = r.id AND ro.id_opcion = o.id
+      LEFT JOIN roles_modulos rm ON rm.id_rol = r.id AND rm.id_modulo = m.id
+      LEFT JOIN roles_opcion_permisos rop ON rop.id_rol = r.id AND rop.id_opcion = o.id
+      WHERE UPPER(r.nombre) <> 'SUPERADMIN' AND r.id <> 1
       ORDER BY r.id ASC, m.orden ASC, o.id ASC;
     `;
     const result = await pool.query(query);
     return result.rows;
+  }
+
+  /**
+   * Asigna o quita una opción completa para un rol en roles_opcion (y sincroniza roles_modulos),
+   * de manera independiente a los permisos granulares CRUD en roles_opcion_permisos.
+   */
+  static async setOpcionAsignacion(
+    id_rol: number,
+    id_opcion: number,
+    asignado: boolean
+  ): Promise<void> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const opcRes = await client.query(
+        `SELECT id_modulo FROM opciones WHERE id = $1;`,
+        [id_opcion]
+      );
+      if (opcRes.rows.length === 0) {
+        throw new Error('La opción indicada no existe');
+      }
+      const id_modulo = opcRes.rows[0].id_modulo;
+
+      if (asignado) {
+        await client.query(
+          `INSERT INTO roles_opcion (id_rol, id_opcion)
+           VALUES ($1, $2)
+           ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+          [id_rol, id_opcion]
+        );
+        await client.query(
+          `INSERT INTO roles_modulos (id_rol, id_modulo)
+           VALUES ($1, $2)
+           ON CONFLICT (id_rol, id_modulo) DO NOTHING;`,
+          [id_rol, id_modulo]
+        );
+        // Asegurar fila base en roles_opcion_permisos sin sobrescribir permisos CRUD previos
+        await client.query(
+          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
+           VALUES ($1, $2, true, false, false, false)
+           ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+          [id_rol, id_opcion]
+        );
+      } else {
+        await client.query(
+          `DELETE FROM roles_opcion WHERE id_rol = $1 AND id_opcion = $2;`,
+          [id_rol, id_opcion]
+        );
+        // Si ya no quedan opciones asignadas de ese módulo para este rol, quitar de roles_modulos
+        const countRes = await client.query(
+          `SELECT COUNT(*)::int AS total
+           FROM roles_opcion ro
+           INNER JOIN opciones o ON ro.id_opcion = o.id
+           WHERE ro.id_rol = $1 AND o.id_modulo = $2;`,
+          [id_rol, id_modulo]
+        );
+        if ((countRes.rows[0]?.total ?? 0) === 0) {
+          await client.query(
+            `DELETE FROM roles_modulos WHERE id_rol = $1 AND id_modulo = $2;`,
+            [id_rol, id_modulo]
+          );
+        }
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Asigna o quita un módulo completo (y todas sus opciones) a un rol en roles_modulos y roles_opcion,
+   * conservando intacta la configuración CRUD en roles_opcion_permisos.
+   */
+  static async setModuloAsignacion(
+    id_rol: number,
+    id_modulo: number,
+    asignado: boolean
+  ): Promise<void> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      if (asignado) {
+        await client.query(
+          `INSERT INTO roles_modulos (id_rol, id_modulo)
+           VALUES ($1, $2)
+           ON CONFLICT (id_rol, id_modulo) DO NOTHING;`,
+          [id_rol, id_modulo]
+        );
+        await client.query(
+          `INSERT INTO roles_opcion (id_rol, id_opcion)
+           SELECT $1, id
+           FROM opciones
+           WHERE id_modulo = $2
+           ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+          [id_rol, id_modulo]
+        );
+        await client.query(
+          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
+           SELECT $1, id, true, false, false, false
+           FROM opciones
+           WHERE id_modulo = $2
+           ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+          [id_rol, id_modulo]
+        );
+      } else {
+        await client.query(
+          `DELETE FROM roles_opcion
+           WHERE id_rol = $1
+             AND id_opcion IN (SELECT id FROM opciones WHERE id_modulo = $2);`,
+          [id_rol, id_modulo]
+        );
+        await client.query(
+          `DELETE FROM roles_modulos WHERE id_rol = $1 AND id_modulo = $2;`,
+          [id_rol, id_modulo]
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Reemplaza de forma atómica la selección completa de módulos y opciones asignadas a un rol
+   * en roles_opcion y roles_modulos, conservando intactos los permisos granulares CRUD en roles_opcion_permisos.
+   */
+  static async setRolAsignacionesBulk(
+    id_rol: number,
+    opciones_ids: number[]
+  ): Promise<void> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const cleanIds = Array.from(
+        new Set(
+          (opciones_ids || [])
+            .map((id) => Number(id))
+            .filter((id) => Number.isInteger(id) && id > 0)
+        )
+      );
+
+      await client.query(`DELETE FROM roles_opcion WHERE id_rol = $1;`, [id_rol]);
+      await client.query(`DELETE FROM roles_modulos WHERE id_rol = $1;`, [id_rol]);
+
+      if (cleanIds.length > 0) {
+        await client.query(
+          `INSERT INTO roles_opcion (id_rol, id_opcion)
+           SELECT $1, id
+           FROM opciones
+           WHERE id = ANY($2::int[])
+           ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+          [id_rol, cleanIds]
+        );
+
+        await client.query(
+          `INSERT INTO roles_modulos (id_rol, id_modulo)
+           SELECT DISTINCT $1, id_modulo
+           FROM opciones
+           WHERE id = ANY($2::int[])
+           ON CONFLICT (id_rol, id_modulo) DO NOTHING;`,
+          [id_rol, cleanIds]
+        );
+
+        await client.query(
+          `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
+           SELECT $1, id, true, false, false, false
+           FROM opciones
+           WHERE id = ANY($2::int[])
+           ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+          [id_rol, cleanIds]
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   /**
@@ -547,10 +769,24 @@ export class SeguridadModel {
       );
       const nuevaOpcion = opcRes.rows[0];
 
-      // Inicializar permisos en roles_opcion_permisos para todos los roles
+      // Inicializar permisos en roles_opcion_permisos para todos los roles y asignar al SUPERADMIN
       const rolesRes = await client.query(`SELECT id, nombre FROM roles;`);
       for (const rol of rolesRes.rows) {
         const esSuper = rol.nombre.toUpperCase() === 'SUPERADMIN';
+        if (esSuper) {
+          await client.query(
+            `INSERT INTO roles_modulos (id_rol, id_modulo)
+             VALUES ($1, $2)
+             ON CONFLICT (id_rol, id_modulo) DO NOTHING;`,
+            [rol.id, data.id_modulo]
+          );
+          await client.query(
+            `INSERT INTO roles_opcion (id_rol, id_opcion)
+             VALUES ($1, $2)
+             ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
+            [rol.id, nuevaOpcion.id]
+          );
+        }
         await client.query(
           `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
            VALUES ($1, $2, $3, $4, $5)

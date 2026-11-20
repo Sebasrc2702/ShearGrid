@@ -174,7 +174,7 @@ export const CategoriasServicioPage: React.FC = () => {
           <div>
             <h2 style={styles.title}>Categorías de Servicios</h2>
             <p style={styles.subtitle}>
-              Módulo Catálogo &bull; Crea, lista y activa o desactiva las categorías propias de tu barbería
+              Módulo Catálogo &bull; Crea, lista y activa o desactiva las categorías propias de tu negocio
             </p>
           </div>
         </div>
@@ -210,7 +210,7 @@ export const CategoriasServicioPage: React.FC = () => {
 
       {/* Tabla con Buscador y Paginación Estándar */}
       <DataTable<CategoriaServicio>
-        title="Categorías de la Barbería"
+        title="Categorías del Negocio"
         subtitle={`${categorias.filter((c) => c.activo).length} activas de ${categorias.length} registradas`}
         icon={<Tag size={20} color="#16a34a" />}
         iconBgColor="#f0fdf4"
@@ -235,7 +235,7 @@ export const CategoriasServicioPage: React.FC = () => {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         title="Nueva Categoría de Servicio"
-        subtitle="Personaliza las agrupaciones disponibles en el catálogo de tu barbería"
+        subtitle="Personaliza las agrupaciones disponibles en el catálogo de tu negocio"
         icon={<Tag size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
         maxWidth="480px"
@@ -250,7 +250,7 @@ export const CategoriasServicioPage: React.FC = () => {
               maxLength={60}
               value={nombreNueva}
               onChange={(e) => setNombreNueva(e.target.value)}
-              placeholder="Ej. Cortes Premium, Colorimetría, Facial..."
+              placeholder="Ej. Cabello, Estética Facial, Spa & Masajes, Cortes..."
               style={styles.input}
             />
           </div>

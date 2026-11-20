@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
 import { Usuario } from '../types';
+import { formatRoleDisplay } from '../utils/rubro';
 import {
   Building2,
   Plus,
@@ -65,7 +66,7 @@ export const AdminTenantsPage: React.FC = () => {
       setTenants(resTenants.data || []);
       setUsuarios(resUsers.data || []);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al consultar barberías');
+      setErrorMsg(err.message || 'Error al consultar negocios');
     } finally {
       setLoading(false);
     }
@@ -252,15 +253,15 @@ export const AdminTenantsPage: React.FC = () => {
 
       setSuccessMsg(
         editingTenantId
-          ? 'Barbería actualizada correctamente.'
-          : 'Nueva barbería registrada con éxito en la plataforma.'
+          ? 'Negocio actualizado correctamente.'
+          : 'Nuevo negocio registrado con éxito en la plataforma.'
       );
       handleCloseModal();
       setTimeout(() => setSuccessMsg(null), 3500);
       await fetchData();
     } catch (err: any) {
       setUploadingLogo(false);
-      setErrorMsg(err.message || 'Error al guardar la barbería');
+      setErrorMsg(err.message || 'Error al guardar el negocio');
     } finally {
       setSubmitting(false);
     }
@@ -270,7 +271,7 @@ export const AdminTenantsPage: React.FC = () => {
     () => [
       {
         key: 'barberia',
-        header: 'Barbería',
+        header: 'Negocio',
         render: (t) => (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <div
@@ -379,7 +380,7 @@ export const AdminTenantsPage: React.FC = () => {
       },
       {
         key: 'barberos',
-        header: 'Barberos',
+        header: 'Especialistas',
         render: (t) => <strong>{t.total_barberos || 0}</strong>,
       },
       {
@@ -438,7 +439,7 @@ export const AdminTenantsPage: React.FC = () => {
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
-              title="Editar datos y administrador de la barbería"
+              title="Editar datos y administrador del negocio"
             >
               <Edit3 size={13} /> Editar
             </button>
@@ -478,12 +479,12 @@ export const AdminTenantsPage: React.FC = () => {
 
   return (
     <div style={styles.container}>
-      {/* Header con botón primario + Nueva Barbería al lado de Refrescar */}
+      {/* Header con botón primario + Nuevo Negocio al lado de Refrescar */}
       <div style={styles.header}>
         <div>
-          <h2 style={styles.title}>Barberías Registradas (Multi-Tenant)</h2>
+          <h2 style={styles.title}>Negocios Registrados</h2>
           <p style={styles.subtitle}>
-            Módulo Administración &bull; Gestión de suscripciones, aislamiento de base de datos y control de accesos
+            Módulo Administración &bull; Gestión de suscripciones, establecimientos y control de accesos
           </p>
         </div>
         <div style={styles.headerActions}>
@@ -493,7 +494,7 @@ export const AdminTenantsPage: React.FC = () => {
           </button>
           <button onClick={handleOpenCreateModal} style={styles.primaryActionBtn}>
             <Plus size={17} />
-            + Nueva Barbería
+            + Nuevo Negocio
           </button>
         </div>
       </div>
@@ -513,8 +514,8 @@ export const AdminTenantsPage: React.FC = () => {
 
       {/* Tabla con Buscador y Paginación Estándar */}
       <DataTable
-        title="Barberías Activas en la Plataforma"
-        subtitle={`${tenants.length} tenants registrados`}
+        title="Negocios Activos en la Plataforma"
+        subtitle={`${tenants.length} establecimientos registrados`}
         icon={<Building2 size={20} color="#2563eb" />}
         iconBgColor="#eff6ff"
         data={tenants}
@@ -538,18 +539,18 @@ export const AdminTenantsPage: React.FC = () => {
         }
         loading={loading}
         emptyIcon={<Building2 size={40} color="#94a3b8" />}
-        emptyMessage="No hay barberías registradas aún en la plataforma."
+        emptyMessage="No hay negocios registrados aún en la plataforma."
       />
 
-      {/* Modal Reutilizable para Crear y Editar Barbería + Administrador Inicial */}
+      {/* Modal Reutilizable para Crear y Editar Negocio + Administrador Inicial */}
       <Modal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
-        title={editingTenantId ? 'Editar Barbería' : 'Registrar Nueva Barbería'}
+        title={editingTenantId ? 'Editar Negocio' : 'Registrar Nuevo Negocio'}
         subtitle={
           editingTenantId
             ? 'Actualiza la información comercial, logo y administrador asignado'
-            : 'Crea un nuevo espacio de trabajo aislado (Multi-Tenant) y vincula su administrador'
+            : 'Crea un nuevo establecimiento en la plataforma y vincula su administrador'
         }
         icon={<Building2 size={20} color="#7c3aed" />}
         iconBgColor="#f5f3ff"
@@ -562,7 +563,7 @@ export const AdminTenantsPage: React.FC = () => {
               <input
                 type="text"
                 required
-                placeholder="Ej. Barbería Elite Studio"
+                placeholder="Ej. Lumina Studio & Spa"
                 value={tenantForm.nombre_comercial}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -583,7 +584,7 @@ export const AdminTenantsPage: React.FC = () => {
               <input
                 type="text"
                 required
-                placeholder="barberia-elite"
+                placeholder="lumina-studio"
                 value={tenantForm.slug_url}
                 onChange={(e) => setTenantForm({ ...tenantForm, slug_url: e.target.value })}
                 style={styles.input}
@@ -616,7 +617,7 @@ export const AdminTenantsPage: React.FC = () => {
           </div>
 
           <div>
-            <label style={styles.label}>Logo de la Barbería</label>
+            <label style={styles.label}>Logo del Negocio</label>
             <div
               style={{
                 display: 'flex',
@@ -671,7 +672,7 @@ export const AdminTenantsPage: React.FC = () => {
               >
                 <Upload size={15} color="#2563eb" />
                 {uploadingLogo
-                  ? 'Subiendo a Supabase...'
+                  ? 'Subiendo imagen...'
                   : logoFile
                   ? logoFile.name
                   : 'Subir archivo de logo'}
@@ -692,7 +693,7 @@ export const AdminTenantsPage: React.FC = () => {
           </div>
 
           <div>
-            <label style={styles.label}>Banner de la Barbería</label>
+            <label style={styles.label}>Banner del Negocio</label>
             <div
               style={{
                 display: 'flex',
@@ -747,7 +748,7 @@ export const AdminTenantsPage: React.FC = () => {
               >
                 <Upload size={15} color="#2563eb" />
                 {uploadingBanner
-                  ? 'Subiendo a Supabase...'
+                  ? 'Subiendo imagen...'
                   : bannerFile
                   ? bannerFile.name
                   : 'Subir archivo de banner'}
@@ -782,7 +783,7 @@ export const AdminTenantsPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
               <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1e293b', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                 <UserCheck size={16} color="#2563eb" />
-                Administrador de la Barbería (OWNER)
+                Administrador del Negocio
               </span>
               <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
                 <button
@@ -1034,7 +1035,7 @@ export const AdminTenantsPage: React.FC = () => {
                                   color: '#475569',
                                 }}
                               >
-                                {u.rol_nombre || u.rol || 'BARBER'}
+                                {formatRoleDisplay(u.rol_nombre || u.rol, 'Especialista')}
                               </span>
                               {isSelected && <Check size={15} color="#2563eb" />}
                             </div>
@@ -1063,7 +1064,7 @@ export const AdminTenantsPage: React.FC = () => {
                   <label style={styles.label}>Correo del Administrador</label>
                   <input
                     type="email"
-                    placeholder="admin@barberia.com"
+                    placeholder="admin@minegocio.com"
                     value={tenantForm.admin_correo}
                     onChange={(e) => setTenantForm({ ...tenantForm, admin_correo: e.target.value })}
                     style={styles.input}
@@ -1101,7 +1102,7 @@ export const AdminTenantsPage: React.FC = () => {
                 ? 'Guardando...'
                 : editingTenantId
                 ? 'Guardar Cambios'
-                : 'Crear Barbería en Plataforma'}
+                : 'Crear Negocio en Plataforma'}
             </button>
           </div>
         </form>

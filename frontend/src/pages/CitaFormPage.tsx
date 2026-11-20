@@ -7,6 +7,7 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { Calendar, ArrowLeft, Save, AlertCircle, CheckCircle2, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { isBarberUser } from '../utils/roles';
+import { useRubroConfig, formatRoleDisplay } from '../utils/rubro';
 
 const CODIGOS_PAIS = [
   { codigo: '57', label: '+57 🇨🇴' },
@@ -26,6 +27,8 @@ const CODIGOS_PAIS = [
 export const CitaFormPage: React.FC = () => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
+  const { rubro } = useRubroConfig(currentUser?.tenant_id);
+  const profSing = rubro.profesionalSingular || 'Especialista';
 
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
@@ -194,23 +197,23 @@ export const CitaFormPage: React.FC = () => {
             </div>
 
             <div style={{ flex: 1 }}>
-              <label style={styles.label}>Barbero Asignado *</label>
+              <label style={styles.label}>{profSing} Asignado *</label>
               <SearchableSelect
                 required
                 value={formData.barbero_id}
                 onChange={(val) => setFormData({ ...formData, barbero_id: val })}
-                placeholder="Buscar o seleccionar barbero..."
+                placeholder={`Buscar o seleccionar ${profSing.toLowerCase()}...`}
                 options={
                   barberos.length > 0
                     ? barberos.map((b) => ({
                         id: String(b.id),
-                        label: b.nombre_completo || b.nombre || 'Barbero',
-                        subLabel: b.rol,
+                        label: b.nombre_completo || b.nombre || profSing,
+                        subLabel: formatRoleDisplay(b.rol || b.rol_nombre, profSing),
                       }))
                     : [
                         {
                           id: String(currentUser?.id || ''),
-                          label: currentUser?.nombre || 'Barbero en turno',
+                          label: currentUser?.nombre || `${profSing} en turno`,
                         },
                       ]
                 }
@@ -317,7 +320,7 @@ export const CitaFormPage: React.FC = () => {
             <label style={styles.label}>Notas o Preferencias Especiales</label>
             <textarea 
               rows={3}
-              placeholder="Ej. Prefiere degradado bajo sin máquina cero, lavado al final..."
+              placeholder={rubro.placeholderNotasCita}
               value={formData.notas}
               onChange={(e) => setFormData({ ...formData, notas: e.target.value })}
               style={{ ...styles.input, resize: 'vertical' }}

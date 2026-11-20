@@ -34,6 +34,21 @@ router.put(
   soloSuperAdmin,
   SeguridadController.updatePermisoPorParams
 );
+router.put(
+  '/roles/:id_rol/opciones/:id_opcion/asignacion',
+  soloSuperAdmin,
+  SeguridadController.updateOpcionAsignacion
+);
+router.put(
+  '/roles/:id_rol/modulos/:id_modulo/asignacion',
+  soloSuperAdmin,
+  SeguridadController.updateModuloAsignacion
+);
+router.put(
+  '/roles/:id_rol/asignaciones',
+  soloSuperAdmin,
+  SeguridadController.updateRolAsignacionesBulk
+);
 
 // Opciones del sistema (Control de Opciones)
 router.get('/opciones', soloSuperAdmin, SeguridadController.getOpciones);

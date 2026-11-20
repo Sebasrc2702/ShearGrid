@@ -17,19 +17,21 @@ import {
   ChevronRight, 
   CheckCircle2, 
   LogOut,
-  DollarSign
+  DollarSign,
+  PieChart
 } from 'lucide-react';
 import { api } from './services/api';
 import { ModuloSistema, OpcionSistema } from './types';
 import { useAuth } from './context/AuthContext';
 import { getEffectiveRole, isBarberUser, isSuperAdminRole } from './utils/roles';
+import { useRubroConfig, formatRoleDisplay } from './utils/rubro';
 import { RegistrarMiBarberiaModal } from './components/RegistrarMiBarberiaModal';
 
 export interface DashboardLayoutProps {
   children?: React.ReactNode;
 }
 
-// Estructura predeterminada jerárquica alineada con PostgreSQL
+// Estructura predeterminada jerárquica
 const DEFAULT_MODULOS: ModuloSistema[] = [
   {
     id: 1,
@@ -37,7 +39,7 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
     codigo: 'MOD_ADMIN',
     orden: 1,
     opciones: [
-      { id: 1, id_modulo: 1, nombre: 'Barberías Registradas', ruta: '/admin/barberias' },
+      { id: 1, id_modulo: 1, nombre: 'Negocios Registrados', ruta: '/admin/barberias' },
       { id: 2, id_modulo: 1, nombre: 'Usuarios Globales', ruta: '/admin/usuarios' },
       { id: 3, id_modulo: 1, nombre: 'Roles y Permisos RBAC', ruta: '/admin/roles' },
     ]
@@ -63,24 +65,23 @@ const DEFAULT_MODULOS: ModuloSistema[] = [
       { id: 7, id_modulo: 4, nombre: 'Agendar Nueva Cita', ruta: '/agenda/nueva' },
     ]
   },
-  /* Oculto temporalmente: enfoque actual en agendamiento y operación diaria
   {
     id: 5,
     nombre: 'Finanzas & Caja',
     codigo: 'MOD_FINANZAS',
     orden: 4,
     opciones: [
-      { id: 12, id_modulo: 5, nombre: 'Caja y Liquidación', ruta: '/caja' },
+      { id: 12, id_modulo: 5, nombre: 'Flujo de Caja', ruta: '/caja' },
+      { id: 14, id_modulo: 5, nombre: 'Reparto por Porcentaje', ruta: '/finanzas/reparto' },
     ]
   },
-  */
   {
     id: 2,
     nombre: 'Configuración',
     codigo: 'MOD_NEGOCIO',
     orden: 5,
     opciones: [
-      { id: 8, id_modulo: 2, nombre: 'Perfil de Barbería', ruta: '/negocio/perfil' },
+      { id: 8, id_modulo: 2, nombre: 'Perfil del negocio', ruta: '/negocio/perfil' },
       { id: 13, id_modulo: 2, nombre: 'Gestión de Personal', ruta: '/negocio/personal' },
       { id: 9, id_modulo: 2, nombre: 'Horarios y Turnos', ruta: '/negocio/horarios' },
       { id: 10, id_modulo: 2, nombre: 'Pausas y Bloqueos de Horario', ruta: '/negocio/bloqueos' },
@@ -184,6 +185,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     if (ruta.includes('nuevo') || ruta.includes('nueva')) return PlusCircle;
     if (ruta.includes('servicios')) return Scissors;
     if (ruta.includes('agenda')) return Calendar;
+    if (ruta.includes('reparto')) return PieChart;
     if (ruta.includes('caja')) return DollarSign;
     if (ruta.includes('bloqueo')) return PauseCircle;
     if (ruta.includes('horarios')) return Clock;
@@ -201,7 +203,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       !current.includes('/categorias')
     )
       return true;
-    if (opcionRuta === '/caja' && current.startsWith('/caja')) return true;
+    if (opcionRuta === '/caja' && (current === '/caja' || current === '/caja/flujo')) return true;
+    if (
+      (opcionRuta === '/finanzas/reparto' || opcionRuta === '/caja/reparto') &&
+      (current === '/finanzas/reparto' || current === '/caja/reparto')
+    )
+      return true;
     return false;
   };
 
@@ -210,28 +217,41 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const isOwnerOrAdmin = ['OWNER', 'ADMIN'].includes(getEffectiveRole(currentUser));
   const isOwnerWithoutTenant = isOwnerOrAdmin && !currentUser?.tenant_id;
   const [isRegisterBarberiaModalOpen, setIsRegisterBarberiaModalOpen] = useState(false);
+  const { rubro } = useRubroConfig(currentUser?.tenant_id);
 
-  // Menú dinámico y adaptado por rol y estado de onboarding del Owner
+  // Menú dinámico gobernado por RBAC desde la base de datos y adaptado por rol / onboarding del Owner
   const modulosVisibles: ModuloSistema[] = useMemo(() => {
-    // Ocultar temporalmente módulo de finanzas/caja y liquidación
     const modulosBase = modulos
-      .filter((m: ModuloSistema) => m.codigo !== 'MOD_FINANZAS')
       .map((m: ModuloSistema) => ({
         ...m,
-        opciones: m.opciones.filter((o: OpcionSistema) => !o.ruta.includes('/caja') && !o.ruta.includes('/finanzas')),
+        opciones: m.opciones
+          .map((o: OpcionSistema) => {
+            if (o.ruta.includes('/negocio/perfil')) {
+              return { ...o, nombre: 'Perfil del negocio' };
+            }
+            if (o.ruta.includes('/admin/barberias')) {
+              return { ...o, nombre: 'Negocios Registrados' };
+            }
+            if (o.ruta === '/caja') {
+              return { ...o, nombre: 'Flujo de Caja' };
+            }
+            if (o.ruta.includes('/reparto')) {
+              return { ...o, nombre: 'Reparto por Porcentaje' };
+            }
+            return o;
+          }),
       }))
       .filter((m: ModuloSistema) => m.opciones.length > 0);
 
     if (isBarber) {
       return modulosBase
-        .filter((m: ModuloSistema) => m.codigo !== 'MOD_ADMIN' && m.codigo !== 'MOD_SERVICIOS')
+        .filter((m: ModuloSistema) => m.codigo !== 'MOD_ADMIN')
         .map((m: ModuloSistema) => {
           if (m.codigo === 'MOD_NEGOCIO') {
             return {
               ...m,
               nombre: 'Mi Disponibilidad',
               opciones: m.opciones
-                .filter((o: OpcionSistema) => !o.ruta.includes('/perfil') && !o.ruta.includes('/personal'))
                 .map((o: OpcionSistema) => {
                   if (o.ruta.includes('/horarios')) {
                     return { ...o, nombre: 'Mi Horario y Turnos' };
@@ -245,8 +265,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         .filter((m: ModuloSistema) => m.opciones.length > 0);
     }
 
-    // Si es OWNER/ADMIN y aún NO tiene barbería registrada, mostrar "Registrar mi Barbería" en Configuración.
-    // Una vez que registra su barbería (currentUser.tenant_id existe), desaparece permanentemente y queda fijo "Perfil de Barbería".
+    // Si es OWNER/ADMIN y aún NO tiene negocio registrado, mostrar "Registrar mi negocio" en Configuración.
+    // Una vez que registra su negocio (currentUser.tenant_id existe), queda fijo "Perfil del negocio".
     if (isOwnerWithoutTenant) {
       return modulosBase.map((m: ModuloSistema) => {
         if (m.codigo === 'MOD_NEGOCIO') {
@@ -254,7 +274,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             ...m,
             opciones: m.opciones.map((o: OpcionSistema) => {
               if (o.ruta.includes('/perfil')) {
-                return { ...o, nombre: 'Registrar mi Barbería' };
+                return { ...o, nombre: 'Registrar mi negocio' };
               }
               return o;
             }),
@@ -294,14 +314,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         .toUpperCase()
     : 'SG';
 
-  const displayRoleLabel = (() => {
-    const raw = (currentUser?.rol_nombre || currentUser?.rol || '').trim();
-    const upper = raw.toUpperCase();
-    if (upper === 'SUPERADMIN') return 'Administrador';
-    if (upper === 'OWNER') return 'OWNER';
-    if (upper === 'BARBER') return 'BARBER';
-    return raw || 'Usuario';
-  })();
+  const displayRoleLabel = formatRoleDisplay(
+    currentUser?.rol_nombre || currentUser?.rol,
+    rubro.profesionalSingular
+  );
 
   return (
     <div className="layout-container">
@@ -317,7 +333,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           <div style={{ flex: 1 }}>
             <h2 style={styles.brandTitle}>ShearGrid</h2>
             <span style={styles.brandSubtitle}>
-              {currentUser?.tenant_id ? 'Barbería Operativa' : 'Plataforma Global'}
+              {currentUser?.tenant_id ? `${rubro.negocioSingular} Operativo` : 'Plataforma Global'}
             </span>
           </div>
           <button
@@ -328,12 +344,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           >
             <X size={18} />
           </button>
-        </div>
-
-        {/* Indicador de estado del sistema */}
-        <div style={styles.dbStatusBox}>
-          <div style={styles.dbStatusDot} />
-          <span style={styles.dbStatusText}>Sistema en Línea &bull; PostgreSQL</span>
         </div>
 
         {/* Enlace rápido al Panel General */}
@@ -351,7 +361,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
             <span style={styles.optionLabel}>Panel General</span>
           </NavLink>
 
-          {/* Opción de Onboarding Único para Owner sin barbería asociada */}
+          {/* Opción de Onboarding Único para Owner sin negocio asociado */}
           {isOwnerWithoutTenant && (
             <button
               type="button"
@@ -378,7 +388,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               }}
             >
               <PlusCircle size={16} style={{ minWidth: '16px' }} />
-              <span style={{ flex: 1 }}>Registrar mi Barbería</span>
+              <span style={{ flex: 1 }}>Registrar mi negocio</span>
             </button>
           )}
         </div>
@@ -458,10 +468,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
 
             <ChevronRight size={16} color="#94a3b8" />
           </div>
-        </div>
-
-        <div style={styles.asideFooter}>
-          <p style={styles.asideFooterText}>ShearGrid Multi-Tenant &bull; Supabase</p>
         </div>
       </aside>
 
@@ -613,7 +619,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 <span style={styles.roleTag}>{displayRoleLabel}</span>
               </div>
               <div style={styles.infoRow}>
-                <span style={styles.infoLabel}>Barbería Asociada:</span>
+                <span style={styles.infoLabel}>Negocio Asociado:</span>
                 <span style={{ fontSize: '0.8rem', color: '#64748b', wordBreak: 'break-all' }}>
                   {currentUser?.tenant_id || 'Sucursal Principal'}
                 </span>
@@ -650,14 +656,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
         </div>
       )}
 
-      {/* MODAL: Autoregistro único de barbería para Owner sin tenant */}
+      {/* MODAL: Autoregistro único de negocio para Owner sin tenant */}
       {isOwnerWithoutTenant && (
         <RegistrarMiBarberiaModal
           isOpen={isRegisterBarberiaModalOpen}
           onClose={() => setIsRegisterBarberiaModalOpen(false)}
           onSuccess={(createdTenant) => {
             setWelcomeToast(
-              `¡Tu barbería "${createdTenant.nombre_comercial}" ha sido creada y activada! Ya puedes administrarla desde Perfil de Barbería.`
+              `¡Tu negocio "${createdTenant.nombre_comercial}" ha sido creado y activado! Ya puedes administrarlo desde Perfil del negocio.`
             );
           }}
         />

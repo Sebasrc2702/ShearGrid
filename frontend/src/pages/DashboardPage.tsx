@@ -28,6 +28,7 @@ import { crearEnlaceWhatsApp, mensajeCita } from '../utils/whatsapp';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getEffectiveRole, isBarberUser, isSuperAdminRole } from '../utils/roles';
+import { useRubroConfig, formatRoleDisplay } from '../utils/rubro';
 import { RegistrarMiBarberiaModal } from '../components/RegistrarMiBarberiaModal';
 
 /** Botón que abre WhatsApp con el cliente de la cita y un mensaje ya escrito. */
@@ -83,6 +84,9 @@ export const DashboardPage: React.FC = () => {
   const isAdminOrOwner = ['ADMIN', 'OWNER'].includes(rol);
   const isOwnerWithoutTenant = isAdminOrOwner && !currentUser?.tenant_id;
   const [isRegisterBarberiaModalOpen, setIsRegisterBarberiaModalOpen] = useState(false);
+  const { rubro } = useRubroConfig(currentUser?.tenant_id);
+  const profSing = rubro.profesionalSingular || 'Especialista';
+  const profPlur = rubro.profesionalPlural || 'Especialistas';
 
   // Estados de paginación y búsqueda para ADMIN / OWNER
   const [agendaPage, setAgendaPage] = useState(1);
@@ -247,15 +251,15 @@ export const DashboardPage: React.FC = () => {
             {isSuperAdmin
               ? 'Panel Global de Administración 🌐'
               : isBarber
-              ? `¡Hola, ${currentUser?.nombre || 'Barbero'}! ✂️`
-              : `¡Bienvenido(a), ${currentUser?.nombre || 'Administrador'}! 💈`}
+              ? `¡Hola, ${currentUser?.nombre || profSing}! ✨`
+              : `¡Bienvenido(a), ${currentUser?.nombre || 'Administrador'}! ✨`}
           </h2>
           <p style={styles.pageSubtitle}>
             {isSuperAdmin
-              ? 'Control de la plataforma multi-tenant y gestión general del sistema'
+              ? 'Control de la plataforma y gestión general del sistema'
               : isBarber
               ? `${kpis.nombreTenant || 'ShearGrid Studio'} • Tu Espacio Personal de Citas`
-              : `${kpis.nombreTenant || 'ShearGrid Studio'} • Tablero Operativo de la Sucursal`}
+              : `${kpis.nombreTenant || 'ShearGrid Studio'} • Tablero Operativo del Negocio`}
           </p>
         </div>
 
@@ -274,7 +278,7 @@ export const DashboardPage: React.FC = () => {
                 backgroundColor: errorMsg ? '#ef4444' : '#22c55e',
               }}
             ></span>
-            {errorMsg ? 'Desconectado' : isSuperAdmin ? 'Plataforma Activa' : 'Barbería Operativa'}
+            {errorMsg ? 'Desconectado' : isSuperAdmin ? 'Plataforma Activa' : `${rubro.negocioSingular} Operativo`}
           </div>
 
           <button onClick={fetchData} style={styles.refreshBtn} title="Recargar métricas">
@@ -301,7 +305,7 @@ export const DashboardPage: React.FC = () => {
           <div style={styles.kpiGrid}>
             <div style={styles.kpiCard}>
               <div style={styles.kpiHeader}>
-                <span style={styles.kpiLabel}>Barberías Registradas</span>
+                <span style={styles.kpiLabel}>Negocios Registrados</span>
                 <div style={{ ...styles.kpiIconBox, backgroundColor: '#eff6ff', color: '#2563eb' }}>
                   <Building2 size={20} />
                 </div>
@@ -309,7 +313,7 @@ export const DashboardPage: React.FC = () => {
               <div style={styles.kpiValue}>{kpis.totalTenants ?? 0}</div>
               <div style={styles.kpiFooter}>
                 <span style={{ color: '#16a34a', fontWeight: 600 }}>
-                  {kpis.tenantsActivos ?? 0} sucursales activas
+                  {kpis.tenantsActivos ?? 0} establecimientos activos
                 </span>
               </div>
             </div>
@@ -331,14 +335,14 @@ export const DashboardPage: React.FC = () => {
 
             <div style={styles.kpiCard}>
               <div style={styles.kpiHeader}>
-                <span style={styles.kpiLabel}>Aislamiento Multi-Tenant</span>
+                <span style={styles.kpiLabel}>Seguridad por Negocio</span>
                 <div style={{ ...styles.kpiIconBox, backgroundColor: '#faf5ff', color: '#9333ea' }}>
                   <ShieldCheck size={20} />
                 </div>
               </div>
-              <div style={{ ...styles.kpiValue, fontSize: '1.4rem', color: '#15803d' }}>Activo</div>
+              <div style={{ ...styles.kpiValue, fontSize: '1.4rem', color: '#15803d' }}>Activa</div>
               <div style={styles.kpiFooter}>
-                <span>Protección RLS estricta por tenant</span>
+                <span>Datos aislados por establecimiento</span>
               </div>
             </div>
 
@@ -351,7 +355,7 @@ export const DashboardPage: React.FC = () => {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
                 <Link to="/admin/barberias" style={styles.cardLink}>
-                  &bull; Gestionar Barberías &rarr;
+                  &bull; Gestionar Negocios &rarr;
                 </Link>
                 <Link to="/admin/usuarios" style={styles.cardLink}>
                   &bull; Gestionar Usuarios &rarr;
@@ -360,19 +364,19 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Tablas de barberías recientes y usuarios */}
+          {/* Tablas de negocios recientes y usuarios */}
           <div style={styles.mainGrid}>
             <div style={styles.sectionCard}>
               <div style={styles.sectionHeader}>
                 <div>
-                  <h3 style={styles.sectionTitle}>Barberías Registradas</h3>
-                  <p style={styles.sectionSubtitle}>Sucursales dadas de alta en la plataforma</p>
+                  <h3 style={styles.sectionTitle}>Negocios Registrados</h3>
+                  <p style={styles.sectionSubtitle}>Establecimientos dados de alta en la plataforma</p>
                 </div>
                 <div style={styles.searchBoxSmall}>
                   <Search size={14} color="#94a3b8" />
                   <input
                     type="text"
-                    placeholder="Buscar barbería..."
+                    placeholder="Buscar negocio..."
                     value={tenantsSearch}
                     onChange={(e) => {
                       setTenantsSearch(e.target.value);
@@ -416,7 +420,7 @@ export const DashboardPage: React.FC = () => {
                   {/* Paginador Tenants */}
                   <div style={styles.paginationBar}>
                     <span style={styles.paginationInfo}>
-                      Página {tenantsPage} de {totalTenantsPages} ({filteredTenants.length} barberías)
+                      Página {tenantsPage} de {totalTenantsPages} ({filteredTenants.length} negocios)
                     </span>
                     <div style={styles.paginationBtns}>
                       <button
@@ -441,7 +445,7 @@ export const DashboardPage: React.FC = () => {
               ) : (
                 <div style={styles.emptyState}>
                   <Building2 size={36} color="#94a3b8" />
-                  <p style={{ marginTop: 12, color: '#64748b' }}>No se encontraron barberías registradas.</p>
+                  <p style={{ marginTop: 12, color: '#64748b' }}>No se encontraron negocios registrados.</p>
                 </div>
               )}
             </div>
@@ -450,7 +454,7 @@ export const DashboardPage: React.FC = () => {
               <div style={styles.sectionHeader}>
                 <div>
                   <h3 style={styles.sectionTitle}>Últimos Usuarios Registrados</h3>
-                  <p style={styles.sectionSubtitle}>Cuentas de administradores y profesionales</p>
+                  <p style={styles.sectionSubtitle}>Cuentas de administradores y especialistas</p>
                 </div>
                 <div style={styles.searchBoxSmall}>
                   <Search size={14} color="#94a3b8" />
@@ -473,7 +477,7 @@ export const DashboardPage: React.FC = () => {
                     <thead>
                       <tr style={styles.trHead}>
                         <th style={styles.th}>Usuario</th>
-                        <th style={styles.th}>Barbería</th>
+                        <th style={styles.th}>Negocio</th>
                         <th style={styles.th}>Rol</th>
                         <th style={styles.th}>Estado</th>
                       </tr>
@@ -487,7 +491,7 @@ export const DashboardPage: React.FC = () => {
                           </td>
                           <td style={styles.td}>{u.tenant_nombre || 'Global'}</td>
                           <td style={styles.td}>
-                            <span style={styles.roleTag}>{u.rol}</span>
+                            <span style={styles.roleTag}>{formatRoleDisplay(u.rol, 'Especialista')}</span>
                           </td>
                           <td style={styles.td}>
                             <span style={styles.activeBadge}>{u.estado || 'ACTIVO'}</span>
@@ -812,10 +816,10 @@ export const DashboardPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, color: '#1e3a8a' }}>
-                    ¡Bienvenido! Registra tu barbería para activar tu sucursal
+                    ¡Bienvenido! Registra tu negocio para activar tu establecimiento
                   </h3>
                   <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.86rem', color: '#1e40af', lineHeight: 1.45 }}>
-                    Tu cuenta de Administrador (Owner) aún no tiene una barbería asociada. Haz clic en el botón para crear tu barbería y vincularla automáticamente.
+                    Tu cuenta de Administrador (Owner) aún no tiene un negocio asociado. Haz clic en el botón para crear tu establecimiento y vincularlo automáticamente.
                   </p>
                 </div>
               </div>
@@ -838,7 +842,7 @@ export const DashboardPage: React.FC = () => {
                 }}
               >
                 <PlusCircle size={17} />
-                Registrar mi Barbería
+                Registrar mi negocio
               </button>
 
               <RegistrarMiBarberiaModal
@@ -862,7 +866,7 @@ export const DashboardPage: React.FC = () => {
               <div style={styles.kpiValue}>{kpis.citasHoy}</div>
               <div style={styles.kpiFooter}>
                 <span style={{ color: '#16a34a', fontWeight: 600 }}>
-                  {kpis.citasConfirmadas} confirmadas en sucursal
+                  {kpis.citasConfirmadas} confirmadas en el negocio
                 </span>
               </div>
             </div>
@@ -876,7 +880,7 @@ export const DashboardPage: React.FC = () => {
               </div>
               <div style={styles.kpiValue}>{formatCurrency(kpis.ingresosEstimadosHoy)}</div>
               <div style={styles.kpiFooter}>
-                <span>Total proyectado de todos los barberos</span>
+                <span>Total proyectado de todos los {profPlur.toLowerCase()}</span>
               </div>
             </div>
 
@@ -897,7 +901,7 @@ export const DashboardPage: React.FC = () => {
 
             <div style={styles.kpiCard}>
               <div style={styles.kpiHeader}>
-                <span style={styles.kpiLabel}>Barberos en Turno</span>
+                <span style={styles.kpiLabel}>{profPlur} en Turno</span>
                 <div style={{ ...styles.kpiIconBox, backgroundColor: '#fff7ed', color: '#ea580c' }}>
                   <Users size={20} />
                 </div>
@@ -930,7 +934,7 @@ export const DashboardPage: React.FC = () => {
                   <Search size={15} color="#94a3b8" />
                   <input
                     type="text"
-                    placeholder="Buscar por cliente, barbero o servicio..."
+                    placeholder={`Buscar por cliente, ${profSing.toLowerCase()} o servicio...`}
                     value={agendaSearch}
                     onChange={(e) => {
                       setAgendaSearch(e.target.value);
@@ -968,7 +972,7 @@ export const DashboardPage: React.FC = () => {
                         <th style={styles.th}>Hora</th>
                         <th style={styles.th}>Cliente</th>
                         <th style={styles.th}>Servicio</th>
-                        <th style={styles.th}>Barbero</th>
+                        <th style={styles.th}>{profSing}</th>
                         <th style={styles.th}>Estado</th>
                       </tr>
                     </thead>
@@ -1111,7 +1115,7 @@ export const DashboardPage: React.FC = () => {
                     ))
                   ) : (
                     <p style={{ color: '#64748b', fontSize: 13, textAlign: 'center', padding: 12 }}>
-                      No hay barberos activos configurados.
+                      No hay {profPlur.toLowerCase()} activos configurados.
                     </p>
                   )}
                 </div>

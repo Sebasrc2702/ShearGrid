@@ -168,9 +168,14 @@ export interface Rol {
 export interface RolPermiso {
   id_rol: number;
   rol_nombre: string;
+  id_modulo?: number;
+  modulo_nombre: string;
+  modulo_codigo?: string;
   id_opcion: number;
   opcion_nombre: string;
-  modulo_nombre: string;
+  opcion_ruta?: string;
+  asignado?: boolean;
+  modulo_asignado?: boolean;
   puede_crear: boolean;
   puede_editar: boolean;
   puede_consultar: boolean;
@@ -196,7 +201,7 @@ export interface TransaccionCaja {
   servicio_nombre?: string;
   cliente_nombre: string;
   monto_total: number;
-  metodo_pago: 'EFECTIVO' | 'NEQUI' | 'DAVIPLATA' | 'BRE_B' | 'DATAFONO' | string;
+  metodo_pago: 'EFECTIVO' | 'NEQUI' | 'TRANSFERENCIA' | 'DATAFONO' | string;
   esquema_comision: string;
   porcentaje_barbero: number;
   monto_barbero: number;

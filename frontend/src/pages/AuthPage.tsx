@@ -78,7 +78,7 @@ export const AuthPage: React.FC = () => {
           </div>
           <h1 style={styles.brandTitle}>ShearGrid</h1>
           <p style={styles.brandSubtitle}>
-            Plataforma de Gestión de Barberías, Citas y Turnos
+            Plataforma de Agendamiento, Citas y Gestión de Negocios
           </p>
         </div>
 
@@ -159,7 +159,7 @@ export const AuthPage: React.FC = () => {
         </form>
 
         <p style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.85rem', color: '#64748b' }}>
-          ¿No tienes cuenta? Pídele al administrador de tu barbería que la cree.
+          ¿No tienes cuenta? Pídele al administrador de tu negocio que la cree.
         </p>
 
         <div style={{ marginTop: '1rem', textAlign: 'center' }}>

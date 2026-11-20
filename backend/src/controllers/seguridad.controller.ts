@@ -468,6 +468,108 @@ export class SeguridadController {
   }
 
   /**
+   * PUT /api/v1/seguridad/roles/:id_rol/opciones/:id_opcion/asignacion
+   * Asigna o quita una opción completa para un rol (roles_opcion), separado de los permisos CRUD.
+   */
+  static async updateOpcionAsignacion(req: Request, res: Response): Promise<void> {
+    try {
+      const id_rol = parseInt(req.params.id_rol, 10);
+      const id_opcion = parseInt(req.params.id_opcion, 10);
+      const { asignado } = req.body;
+
+      if (isNaN(id_rol) || isNaN(id_opcion) || typeof asignado !== 'boolean') {
+        res.status(400).json({
+          success: false,
+          message: 'id_rol, id_opcion y el booleano "asignado" son obligatorios',
+        });
+        return;
+      }
+
+      await SeguridadModel.setOpcionAsignacion(id_rol, id_opcion, asignado);
+
+      res.status(200).json({
+        success: true,
+        message: asignado
+          ? 'Opción asignada al rol exitosamente'
+          : 'Opción quitada del rol exitosamente',
+      });
+    } catch (error: any) {
+      console.error('❌ [SeguridadController.updateOpcionAsignacion] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Error al actualizar la asignación de la opción para el rol',
+      });
+    }
+  }
+
+  /**
+   * PUT /api/v1/seguridad/roles/:id_rol/modulos/:id_modulo/asignacion
+   * Asigna o quita un módulo completo (y todas sus opciones) para un rol (roles_modulos y roles_opcion).
+   */
+  static async updateModuloAsignacion(req: Request, res: Response): Promise<void> {
+    try {
+      const id_rol = parseInt(req.params.id_rol, 10);
+      const id_modulo = parseInt(req.params.id_modulo, 10);
+      const { asignado } = req.body;
+
+      if (isNaN(id_rol) || isNaN(id_modulo) || typeof asignado !== 'boolean') {
+        res.status(400).json({
+          success: false,
+          message: 'id_rol, id_modulo y el booleano "asignado" son obligatorios',
+        });
+        return;
+      }
+
+      await SeguridadModel.setModuloAsignacion(id_rol, id_modulo, asignado);
+
+      res.status(200).json({
+        success: true,
+        message: asignado
+          ? 'Módulo completo asignado al rol exitosamente'
+          : 'Módulo completo quitado del rol exitosamente',
+      });
+    } catch (error: any) {
+      console.error('❌ [SeguridadController.updateModuloAsignacion] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Error al actualizar la asignación del módulo para el rol',
+      });
+    }
+  }
+
+  /**
+   * PUT /api/v1/seguridad/roles/:id_rol/asignaciones
+   * Guarda en bloque la selección de módulos y opciones habilitadas para un rol.
+   */
+  static async updateRolAsignacionesBulk(req: Request, res: Response): Promise<void> {
+    try {
+      const id_rol = parseInt(req.params.id_rol, 10);
+      const { opciones_ids } = req.body;
+
+      if (isNaN(id_rol) || !Array.isArray(opciones_ids)) {
+        res.status(400).json({
+          success: false,
+          message: 'id_rol y el arreglo "opciones_ids" son obligatorios',
+        });
+        return;
+      }
+
+      await SeguridadModel.setRolAsignacionesBulk(id_rol, opciones_ids);
+
+      res.status(200).json({
+        success: true,
+        message: 'Módulos y opciones del rol actualizados exitosamente',
+      });
+    } catch (error: any) {
+      console.error('❌ [SeguridadController.updateRolAsignacionesBulk] Error:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Error al guardar los módulos y opciones del rol',
+      });
+    }
+  }
+
+  /**
    * GET /api/v1/seguridad/opciones
    * Lista todas las opciones del sistema para el Superadmin
    */

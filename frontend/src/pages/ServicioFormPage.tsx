@@ -162,7 +162,7 @@ export const ServicioFormPage: React.FC = () => {
               required
               value={formData.nombre}
               onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-              placeholder="Ej. Corte Clásico & Fade Militar"
+              placeholder="Ej. Limpieza Facial Profunda, Corte & Styling, Masaje Relajante"
               style={styles.input}
             />
           </div>
@@ -280,7 +280,7 @@ export const ServicioFormPage: React.FC = () => {
               rows={4}
               value={formData.descripcion}
               onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
-              placeholder="Explica qué incluye el servicio (lavado capilar, toalla caliente, perfilado de patillas, etc.)..."
+              placeholder="Explica qué incluye el servicio (productos utilizados, preparación, técnicas aplicadas, recomendaciones, etc.)..."
               style={{ ...styles.input, resize: 'vertical' }}
             />
           </div>

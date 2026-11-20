@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { Tenant, Servicio, Usuario } from '../types';
+import { useRubroConfig } from '../utils/rubro';
 import {
   MapPin,
   Phone,
@@ -23,6 +24,9 @@ export const PublicBookingPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const { rubro } = useRubroConfig(tenant?.id, tenant);
+  const profSing = rubro.profesionalSingular || 'Especialista';
+  const profPlur = rubro.profesionalPlural || 'Especialistas';
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
   const [selectedCategoria, setSelectedCategoria] = useState<string>('TODOS');
@@ -41,7 +45,7 @@ export const PublicBookingPage: React.FC = () => {
         setBarberos(data.barberos || []);
       })
       .catch((err) => {
-        setErrorMsg(err.message || 'No fue posible cargar el catálogo de la barbería.');
+        setErrorMsg(err.message || 'No fue posible cargar el catálogo del negocio.');
       })
       .finally(() => {
         setLoading(false);
@@ -157,7 +161,7 @@ export const PublicBookingPage: React.FC = () => {
               <div style={styles.brandTextCol}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <h1 style={styles.barberiaTitle}>{tenant?.nombre_comercial}</h1>
-                  <span style={styles.barberiaBadge}>Barbería</span>
+                  <span style={styles.barberiaBadge}>{rubro.badgePublico}</span>
                 </div>
 
                 <div style={styles.subtleMetaBar}>
@@ -192,12 +196,12 @@ export const PublicBookingPage: React.FC = () => {
         <section style={styles.openPresentationSection}>
           <div style={styles.openPresentationRow}>
             <div style={styles.openAboutBlock}>
-              <span style={styles.openSectionBadge}>Expertos en Estilo &bull; ShearGrid</span>
+              <span style={styles.openSectionBadge}>Atención Profesional &bull; ShearGrid</span>
               <h2 style={styles.openAboutHeading}>Sobre {tenant?.nombre_comercial}</h2>
               <p style={styles.openAboutParagraph}>
                 {tenant?.descripcion && tenant.descripcion.trim().length > 0
                   ? tenant.descripcion
-                  : `Brindamos cortes de alta calidad y atención personalizada. ¡Tu estilo y confort son nuestra prioridad!`}
+                  : `Brindamos servicios de alta calidad y atención personalizada. ¡Tu bienestar, imagen y confort son nuestra prioridad!`}
               </p>
             </div>
 
@@ -212,7 +216,7 @@ export const PublicBookingPage: React.FC = () => {
                 <span style={styles.checkIconBlue}>✓</span>
                 <span>
                   <strong style={{ color: '#0f172a' }}>
-                    {barberos.length} {barberos.length === 1 ? 'Barbero Profesional' : 'Barberos Profesionales'}
+                    {barberos.length} {barberos.length === 1 ? `${profSing} Profesional` : `${profPlur} Profesionales`}
                   </strong>
                 </span>
               </div>
@@ -346,7 +350,7 @@ export const PublicBookingPage: React.FC = () => {
 
                       <p style={styles.serviceDesc}>
                         {srv.descripcion ||
-                          'Atención personalizada con técnicas modernas de barbería y acabado de primera calidad.'}
+                          'Atención personalizada con especialistas calificados y resultados de primera calidad.'}
                       </p>
 
                       <div style={styles.metaPriceRow}>
