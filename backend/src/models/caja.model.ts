@@ -316,7 +316,7 @@ export class CajaModel {
     let totalDatafono = 0;
     let cantTotal = 0;
 
-    resMetodos.rows.forEach((r) => {
+    resMetodos.rows.forEach((r: any) => {
       const rawMetodo = (r.metodo_pago || 'EFECTIVO').toUpperCase().trim();
       // Consolidar PSE y métodos legacy (DAVIPLATA, BRE_B) dentro de TRANSFERENCIA
       const m = ['PSE', 'DAVIPLATA', 'BRE_B'].includes(rawMetodo) ? 'TRANSFERENCIA' : rawMetodo;
@@ -374,7 +374,7 @@ export class CajaModel {
 
     const resLiquidacion = await pool.query(liquidacionQuery, [tenantId, targetFecha]);
 
-    const liquidaciones_barberos: LiquidacionBarbero[] = resLiquidacion.rows.map((row) => ({
+    const liquidaciones_barberos: LiquidacionBarbero[] = resLiquidacion.rows.map((row: any) => ({
       barbero_id: row.barbero_id,
       barbero_nombre: row.barbero_nombre,
       tipo_comision: row.tipo_comision,

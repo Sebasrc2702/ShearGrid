@@ -68,7 +68,7 @@ const getAllowedOrigins = (): string[] => {
 };
 
 export const corsOptions: CorsOptions = {
-  origin: (origin, callback) => {
+  origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
     const allowedOrigins = getAllowedOrigins();
 
     // Permitir peticiones same-origin o herramientas internas del servidor sin cabecera Origin

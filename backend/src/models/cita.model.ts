@@ -101,7 +101,7 @@ export class CitaModel {
 
         for (const p of pausasRows) {
           const yaExisteEnCitas = citasRows.some(
-            (c) =>
+            (c: any) =>
               c.tipo_evento === 'BLOQUEO_MANUAL' &&
               String(c.barbero_id) === String(p.barbero_id) &&
               String(c.fecha).substring(0, 10) === String(p.fecha).substring(0, 10) &&
