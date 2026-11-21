@@ -14,13 +14,16 @@ if (!rawConnectionString && process.env.VERCEL) {
   console.error('⚠️ [Database] ADVERTENCIA: DATABASE_URL o DIRECT_URL no están configuradas en Vercel. La conexión fallará.');
 }
 
-// Normalizar la cadena de conexión eliminando sslmode del query string
+// Normalizar la cadena de conexión eliminando sslmode y ssl del query string
 // para que la opción explícita ssl: { rejectUnauthorized: false } del Pool de PostgreSQL
 // tenga precedencia sin que pg-connection-string la sobrescriba, permitiendo conectar
 // con el pooler de Supabase sin advertencias ni errores de certificado y sin desactivar
-// globalmente la verificación TLS en Node.js.
+// globalmente la verificación TLS en Node.js (NODE_TLS_REJECT_UNAUTHORIZED = '0').
 const connectionString = rawConnectionString
-  ? rawConnectionString.replace(/([?&])sslmode=[^&]+(&|$)/, (_m, p1, p2) => (p2 === '&' ? p1 : '')).replace(/[?&]$/, '')
+  ? rawConnectionString
+      .replace(/([?&])sslmode=[^&]+(&|$)/i, (_m, p1, p2) => (p2 === '&' ? p1 : ''))
+      .replace(/([?&])ssl=[^&]+(&|$)/i, (_m, p1, p2) => (p2 === '&' ? p1 : ''))
+      .replace(/[?&]$/, '')
   : undefined;
 
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
