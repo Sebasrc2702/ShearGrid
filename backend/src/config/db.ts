@@ -8,9 +8,6 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 
-// Permitir TLS para certificados intermedios de Supabase Transaction Pooler
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 const connectionString = process.env.DATABASE_URL || process.env.DIRECT_URL;
 
 if (!connectionString && process.env.VERCEL) {
