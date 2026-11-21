@@ -49,13 +49,20 @@ try {
   console.warn('⚠️ [Server] Advertencia al configurar express.static para /uploads:', staticErr);
 }
 
-// Ruta de comprobación de salud del sistema (Health Check sin exposición de metadatos sensibles)
-app.get('/health', (_req: Request, res: Response) => {
+// Rutas de comprobación de salud del sistema (Health Check ligero para Render y monitorización)
+const healthCheckHandler = (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'ok',
+    service: 'sheargrid-backend',
     timestamp: new Date().toISOString(),
+    uptime: Math.floor(process.uptime()),
   });
-});
+};
+
+app.get('/health', healthCheckHandler);
+app.get('/api/health', healthCheckHandler);
+app.get('/api/v1/health', healthCheckHandler);
+app.get('/', healthCheckHandler);
 
 // 4. Rate Limiting global para endpoints generales de consulta (100 req / minuto por IP)
 app.use('/api', generalApiLimiter);

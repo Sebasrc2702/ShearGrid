@@ -42,6 +42,9 @@ const getAllowedOrigins = (): string[] => {
     'http://localhost:4173',
     'http://localhost:3000',
     'http://127.0.0.1:3000',
+    'https://sheargrid.com',
+    'https://www.sheargrid.com',
+    'http://sheargrid.com',
   ];
 
   const envOrigins = (
@@ -77,7 +80,11 @@ export const corsOptions: CorsOptions = {
     const normalizedOrigin = origin.trim().replace(/\/+$/, '');
     if (
       allowedOrigins.includes(normalizedOrigin) ||
-      normalizedOrigin.endsWith('.vercel.app')
+      normalizedOrigin.endsWith('.vercel.app') ||
+      normalizedOrigin.endsWith('.sheargrid.com') ||
+      normalizedOrigin.endsWith('.onrender.com') ||
+      normalizedOrigin === 'https://sheargrid.com' ||
+      normalizedOrigin === 'http://sheargrid.com'
     ) {
       callback(null, true);
     } else {

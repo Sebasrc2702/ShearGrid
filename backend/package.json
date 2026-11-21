@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "description": "ShearGrid Backend API - Sistema Multi-Tenant para Barberías y Agendamiento",
   "main": "dist/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
-    "build": "tsc && esbuild src/app.ts --bundle --platform=node --target=node20 --outfile=dist/app.js --format=cjs --external:pg-native",
+    "build": "tsc && esbuild src/server.ts --bundle --platform=node --target=node20 --outfile=dist/server.js --format=cjs --external:pg-native && esbuild src/app.ts --bundle --platform=node --target=node20 --outfile=dist/app.js --format=cjs --external:pg-native",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "user:reset-password": "tsx src/scripts/resetPassword.ts",
@@ -39,7 +42,9 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.3.1",
     "pg": "^8.13.3",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.3"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -49,8 +54,6 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^22.13.9",
     "@types/pg": "^8.11.11",
-    "esbuild": "^0.28.2",
-    "tsx": "^4.19.3",
-    "typescript": "^5.7.3"
+    "tsx": "^4.19.3"
   }
 }
