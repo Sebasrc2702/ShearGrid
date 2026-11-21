@@ -4,11 +4,12 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
+const HOST = process.env.HOST || '0.0.0.0';
 
 if (!process.env.VERCEL) {
-  const server = app.listen(PORT, () => {
-    console.log(`🚀 [Server] Servidor backend iniciado correctamente en el puerto ${PORT}`);
-    console.log(`🩺 [Server] Health check disponible en http://localhost:${PORT}/health`);
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`🚀 [Server] Servidor backend iniciado correctamente en http://${HOST}:${PORT}`);
+    console.log(`🩺 [Server] Health check disponible en http://${HOST}:${PORT}/health`);
   });
 
   // Manejo de señales para cierre ordenado (Graceful Shutdown)

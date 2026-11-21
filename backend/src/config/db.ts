@@ -23,10 +23,12 @@ const poolConfig: PoolConfig = connectionString
   ? {
       connectionString,
       ssl: { rejectUnauthorized: false },
-      // En serverless limitamos a 2 conexiones por instancia para no agotar el pool de Supabase
+      // En serverless limitamos a 2 conexiones; en Render Web Service 10 conexiones es óptimo
       max: isServerless ? 2 : 10,
       idleTimeoutMillis: isServerless ? 5000 : 30000,
       connectionTimeoutMillis: 10000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10000,
     }
   : {
       host: process.env.DB_HOST || 'localhost',
