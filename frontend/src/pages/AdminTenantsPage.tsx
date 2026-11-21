@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { Modal } from '../components/Modal';
 import { DataTable, DataTableColumn } from '../components/DataTable';
-import { Usuario } from '../types';
+import { Usuario, Sede } from '../types';
 import { formatRoleDisplay } from '../utils/rubro';
 import {
   Building2,
@@ -22,6 +22,7 @@ import {
   Check,
   X,
   ChevronDown,
+  GitBranch,
 } from 'lucide-react';
 
 export const AdminTenantsPage: React.FC = () => {
@@ -41,6 +42,21 @@ export const AdminTenantsPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // Estados para Modal de Gestión de Sedes / Franquicia
+  const [isSedesModalOpen, setIsSedesModalOpen] = useState(false);
+  const [selectedTenantForSedes, setSelectedTenantForSedes] = useState<any | null>(null);
+  const [sedesList, setSedesList] = useState<Sede[]>([]);
+  const [loadingSedes, setLoadingSedes] = useState(false);
+  const [editingSedeId, setEditingSedeId] = useState<string | null>(null);
+  const [sedeForm, setSedeForm] = useState({
+    nombre: '',
+    direccion: '',
+    telefono: '',
+    ciudad: '',
+    es_principal: false,
+    estado: 'ACTIVO' as 'ACTIVO' | 'INACTIVO',
+  });
+
   const [tenantForm, setTenantForm] = useState({
     nombre_comercial: '',
     slug_url: '',
@@ -49,6 +65,8 @@ export const AdminTenantsPage: React.FC = () => {
     descripcion: '',
     logo_url: '',
     banner_url: '',
+    es_franquicia: false,
+    max_sedes: 1,
     admin_usuario_id: '',
     admin_nombre: '',
     admin_correo: '',
@@ -105,6 +123,8 @@ export const AdminTenantsPage: React.FC = () => {
       descripcion: '',
       logo_url: '',
       banner_url: '',
+      es_franquicia: false,
+      max_sedes: 1,
       admin_usuario_id: '',
       admin_nombre: '',
       admin_correo: '',
@@ -132,6 +152,8 @@ export const AdminTenantsPage: React.FC = () => {
       descripcion: t.descripcion || '',
       logo_url: t.logo_url || '',
       banner_url: t.banner_url || '',
+      es_franquicia: Boolean(t.es_franquicia),
+      max_sedes: Number(t.max_sedes) || 1,
       admin_usuario_id: t.admin_id ? String(t.admin_id) : '',
       admin_nombre: t.admin_nombre || '',
       admin_correo: t.admin_correo || '',
@@ -149,6 +171,101 @@ export const AdminTenantsPage: React.FC = () => {
     setUploadingBanner(false);
     setUserSearchQuery('');
     setIsUserComboOpen(false);
+  };
+
+  const handleOpenSedesModal = async (t: any) => {
+    setSelectedTenantForSedes(t);
+    setEditingSedeId(null);
+    setSedeForm({
+      nombre: '',
+      direccion: '',
+      telefono: '',
+      ciudad: '',
+      es_principal: false,
+      estado: 'ACTIVO',
+    });
+    setIsSedesModalOpen(true);
+    setLoadingSedes(true);
+    try {
+      const res = await api.getSedes(t.id);
+      setSedesList(res.data || []);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al consultar las sedes del negocio');
+    } finally {
+      setLoadingSedes(false);
+    }
+  };
+
+  const handleCloseSedesModal = () => {
+    setIsSedesModalOpen(false);
+    setSelectedTenantForSedes(null);
+    setEditingSedeId(null);
+    setSedesList([]);
+  };
+
+  const handleEditSede = (s: Sede) => {
+    setEditingSedeId(s.id);
+    setSedeForm({
+      nombre: s.nombre || '',
+      direccion: s.direccion || '',
+      telefono: s.telefono || '',
+      ciudad: s.ciudad || '',
+      es_principal: Boolean(s.es_principal),
+      estado: (s.estado as 'ACTIVO' | 'INACTIVO') || 'ACTIVO',
+    });
+  };
+
+  const handleCancelEditSede = () => {
+    setEditingSedeId(null);
+    setSedeForm({
+      nombre: '',
+      direccion: '',
+      telefono: '',
+      ciudad: '',
+      es_principal: false,
+      estado: 'ACTIVO',
+    });
+  };
+
+  const handleSaveSede = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTenantForSedes || !sedeForm.nombre.trim()) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      if (editingSedeId) {
+        await api.updateSede(editingSedeId, {
+          nombre: sedeForm.nombre.trim(),
+          direccion: sedeForm.direccion.trim() || undefined,
+          telefono: sedeForm.telefono.trim() || undefined,
+          ciudad: sedeForm.ciudad.trim() || undefined,
+          es_principal: sedeForm.es_principal,
+          estado: sedeForm.estado,
+        });
+        setSuccessMsg('Sucursal actualizada con éxito.');
+      } else {
+        await api.createSede({
+          tenant_id: selectedTenantForSedes.id,
+          nombre: sedeForm.nombre.trim(),
+          direccion: sedeForm.direccion.trim() || undefined,
+          telefono: sedeForm.telefono.trim() || undefined,
+          ciudad: sedeForm.ciudad.trim() || undefined,
+          es_principal: sedeForm.es_principal,
+          estado: sedeForm.estado,
+        });
+        setSuccessMsg('Nueva sucursal registrada con éxito.');
+      }
+
+      handleCancelEditSede();
+      const res = await api.getSedes(selectedTenantForSedes.id);
+      setSedesList(res.data || []);
+      await fetchData();
+      setTimeout(() => setSuccessMsg(null), 3500);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error al guardar la sucursal');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   /**
@@ -232,6 +349,8 @@ export const AdminTenantsPage: React.FC = () => {
         descripcion: tenantForm.descripcion.trim(),
         logo_url: finalLogoUrl,
         banner_url: finalBannerUrl,
+        es_franquicia: Boolean(tenantForm.es_franquicia),
+        max_sedes: Math.max(1, Number(tenantForm.max_sedes) || 1),
       };
 
       if (adminMode === 'existing' && tenantForm.admin_usuario_id) {
@@ -379,6 +498,37 @@ export const AdminTenantsPage: React.FC = () => {
         ),
       },
       {
+        key: 'sedes',
+        header: 'Franquicia / Sedes',
+        render: (t) => {
+          const totalSedes = Number(t.total_sedes) || 1;
+          const maxSedes = Number(t.max_sedes) || 1;
+          const isFranquicia = Boolean(t.es_franquicia);
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.25rem 0.55rem',
+                  borderRadius: '6px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  backgroundColor: isFranquicia ? '#f3e8ff' : '#f1f5f9',
+                  color: isFranquicia ? '#7e22ce' : '#475569',
+                  border: `1px solid ${isFranquicia ? '#d8b4fe' : '#e2e8f0'}`,
+                  width: 'fit-content',
+                }}
+              >
+                <GitBranch size={12} />
+                {isFranquicia ? `Franquicia (${totalSedes}/${maxSedes})` : `Sede Única (${totalSedes})`}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
         key: 'barberos',
         header: 'Especialistas',
         render: (t) => <strong>{t.total_barberos || 0}</strong>,
@@ -424,6 +574,25 @@ export const AdminTenantsPage: React.FC = () => {
         align: 'right',
         render: (t) => (
           <div style={{ display: 'inline-flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => handleOpenSedesModal(t)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                padding: '0.35rem 0.65rem',
+                borderRadius: '6px',
+                border: '1px solid #c084fc',
+                backgroundColor: '#faf5ff',
+                color: '#7e22ce',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+              title="Ver y gestionar sucursales de este negocio"
+            >
+              <GitBranch size={13} /> Sedes ({t.total_sedes || 1})
+            </button>
             <button
               onClick={() => handleOpenEditModal(t)}
               style={{
@@ -616,6 +785,105 @@ export const AdminTenantsPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Configuración de Franquicia / Red Multi-Sede */}
+          <div
+            style={{
+              backgroundColor: '#faf5ff',
+              border: '1px solid #e9d5ff',
+              borderRadius: '10px',
+              padding: '0.85rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.65rem',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+              }}
+            >
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  color: '#581c87',
+                  fontSize: '0.86rem',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={tenantForm.es_franquicia}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setTenantForm({
+                      ...tenantForm,
+                      es_franquicia: checked,
+                      max_sedes: checked ? Math.max(Number(tenantForm.max_sedes) || 2, 2) : 1,
+                    });
+                  }}
+                  style={{ width: 17, height: 17, accentColor: '#7c3aed', cursor: 'pointer' }}
+                />
+                <GitBranch size={16} color="#7c3aed" />
+                ¿Es Franquicia / Red Multi-sede?
+              </label>
+              <span style={{ fontSize: '0.74rem', color: '#7e22ce', fontWeight: 600 }}>
+                {tenantForm.es_franquicia
+                  ? 'Permite habilitar sucursales'
+                  : 'Sede única estándar'}
+              </span>
+            </div>
+
+            {tenantForm.es_franquicia && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.85rem',
+                  paddingTop: '0.35rem',
+                  borderTop: '1px dashed #d8b4fe',
+                }}
+              >
+                <div style={{ width: '140px' }}>
+                  <label style={{ ...styles.label, color: '#581c87', marginBottom: '0.2rem' }}>
+                    Límite de Sedes *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    required
+                    value={tenantForm.max_sedes}
+                    onChange={(e) =>
+                      setTenantForm({
+                        ...tenantForm,
+                        max_sedes: Math.max(1, parseInt(e.target.value, 10) || 1),
+                      })
+                    }
+                    style={{ ...styles.input, borderColor: '#c084fc', backgroundColor: '#ffffff' }}
+                  />
+                </div>
+                <div
+                  style={{
+                    fontSize: '0.74rem',
+                    color: '#6b21a8',
+                    lineHeight: 1.4,
+                    flex: 1,
+                    paddingTop: '0.8rem',
+                  }}
+                >
+                  Define cuántas sedes o sucursales físicas puede registrar y administrar este negocio en la plataforma.
+                </div>
+              </div>
+            )}
+          </div>
+
           <div>
             <label style={styles.label}>Logo del Negocio</label>
             <div
@@ -678,7 +946,7 @@ export const AdminTenantsPage: React.FC = () => {
                   : 'Subir archivo de logo'}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
                   disabled={uploadingLogo}
                   onChange={(e) => handleSelectLogoFile(e.target.files?.[0] || null)}
                   style={{ display: 'none' }}
@@ -754,7 +1022,7 @@ export const AdminTenantsPage: React.FC = () => {
                   : 'Subir archivo de banner'}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
                   disabled={uploadingBanner}
                   onChange={(e) => handleSelectBannerFile(e.target.files?.[0] || null)}
                   style={{ display: 'none' }}
@@ -1106,6 +1374,382 @@ export const AdminTenantsPage: React.FC = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal de Gestión de Sedes y Franquicia */}
+      <Modal
+        isOpen={isSedesModalOpen}
+        onClose={handleCloseSedesModal}
+        title={`Sucursales de ${selectedTenantForSedes?.nombre_comercial || 'Negocio'}`}
+        subtitle={`Franquicia Multi-sede • ${sedesList.length} de ${selectedTenantForSedes?.max_sedes || 1} sedes registradas`}
+        icon={<GitBranch size={20} color="#7c3aed" />}
+        iconBgColor="#f5f3ff"
+        maxWidth="720px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          {/* Formulario para Crear / Editar Sede */}
+          <form
+            onSubmit={handleSaveSede}
+            style={{
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '10px',
+              padding: '1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.85rem',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.88rem',
+                  color: '#1e293b',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                }}
+              >
+                <Building2 size={16} color="#7c3aed" />
+                {editingSedeId ? 'Editar Sucursal' : '+ Registrar Nueva Sucursal'}
+              </span>
+              {editingSedeId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditSede}
+                  style={{
+                    border: 'none',
+                    background: 'none',
+                    color: '#64748b',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancelar Edición
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '0.75rem' }}>
+              <div>
+                <label style={styles.label}>Nombre de la Sede *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Sede Norte, Sede Poblado..."
+                  value={sedeForm.nombre}
+                  onChange={(e) => setSedeForm({ ...sedeForm, nombre: e.target.value })}
+                  style={styles.input}
+                />
+              </div>
+              <div>
+                <label style={styles.label}>Ciudad</label>
+                <input
+                  type="text"
+                  placeholder="Ej. Medellín, Bogotá..."
+                  value={sedeForm.ciudad}
+                  onChange={(e) => setSedeForm({ ...sedeForm, ciudad: e.target.value })}
+                  style={styles.input}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '0.75rem' }}>
+              <div>
+                <label style={styles.label}>Dirección Física</label>
+                <input
+                  type="text"
+                  placeholder="Calle 10 # 43E-12"
+                  value={sedeForm.direccion}
+                  onChange={(e) => setSedeForm({ ...sedeForm, direccion: e.target.value })}
+                  style={styles.input}
+                />
+              </div>
+              <div>
+                <label style={styles.label}>Teléfono de la Sede</label>
+                <input
+                  type="tel"
+                  placeholder="3001234567"
+                  value={sedeForm.telefono}
+                  onChange={(e) => setSedeForm({ ...sedeForm, telefono: e.target.value })}
+                  style={styles.input}
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+                paddingTop: '0.4rem',
+                borderTop: '1px solid #e2e8f0',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    color: '#334155',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={sedeForm.es_principal}
+                    onChange={(e) =>
+                      setSedeForm({ ...sedeForm, es_principal: e.target.checked })
+                    }
+                    style={{ width: 16, height: 16, accentColor: '#7c3aed' }}
+                  />
+                  Sede Principal
+                </label>
+
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    color: '#334155',
+                  }}
+                >
+                  <span>Estado:</span>
+                  <select
+                    value={sedeForm.estado}
+                    onChange={(e) =>
+                      setSedeForm({
+                        ...sedeForm,
+                        estado: e.target.value as 'ACTIVO' | 'INACTIVO',
+                      })
+                    }
+                    style={{
+                      padding: '0.3rem 0.6rem',
+                      borderRadius: '6px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.8rem',
+                      backgroundColor: '#ffffff',
+                    }}
+                  >
+                    <option value="ACTIVO">ACTIVO</option>
+                    <option value="INACTIVO">INACTIVO</option>
+                  </select>
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  (!editingSedeId &&
+                    sedesList.length >= (selectedTenantForSedes?.max_sedes || 1))
+                }
+                style={{
+                  ...styles.submitBtn,
+                  backgroundColor: '#7c3aed',
+                  padding: '0.5rem 1.15rem',
+                  fontSize: '0.82rem',
+                  opacity:
+                    !editingSedeId &&
+                    sedesList.length >= (selectedTenantForSedes?.max_sedes || 1)
+                      ? 0.6
+                      : 1,
+                  cursor:
+                    !editingSedeId &&
+                    sedesList.length >= (selectedTenantForSedes?.max_sedes || 1)
+                      ? 'not-allowed'
+                      : 'pointer',
+                }}
+              >
+                {submitting
+                  ? 'Guardando...'
+                  : editingSedeId
+                  ? 'Actualizar Sede'
+                  : '+ Agregar Sede'}
+              </button>
+            </div>
+
+            {!editingSedeId &&
+              sedesList.length >= (selectedTenantForSedes?.max_sedes || 1) && (
+                <div
+                  style={{
+                    fontSize: '0.76rem',
+                    color: '#b45309',
+                    backgroundColor: '#fffbeb',
+                    padding: '0.45rem 0.75rem',
+                    borderRadius: '6px',
+                    border: '1px solid #fef3c7',
+                  }}
+                >
+                  ⚠️ Se ha alcanzado el límite de {selectedTenantForSedes?.max_sedes || 1} sedes
+                  permitidas para este negocio. Si requieres más, edita el negocio y amplía el
+                  límite.
+                </div>
+              )}
+          </form>
+
+          {/* Listado de Sedes Existentes */}
+          <div>
+            <div
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                color: '#0f172a',
+                marginBottom: '0.65rem',
+              }}
+            >
+              Sucursales Registradas ({sedesList.length})
+            </div>
+
+            {loadingSedes ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '2rem',
+                  color: '#64748b',
+                  fontSize: '0.85rem',
+                }}
+              >
+                Cargando sucursales...
+              </div>
+            ) : sedesList.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '1.5rem',
+                  color: '#94a3b8',
+                  fontSize: '0.85rem',
+                  backgroundColor: '#f8fafc',
+                  borderRadius: '8px',
+                  border: '1px dashed #cbd5e1',
+                }}
+              >
+                No hay sucursales registradas.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                {sedesList.map((s) => (
+                  <div
+                    key={s.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0.75rem 1rem',
+                      borderRadius: '8px',
+                      border: '1px solid #e2e8f0',
+                      backgroundColor: editingSedeId === s.id ? '#f5f3ff' : '#ffffff',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      <div
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '8px',
+                          backgroundColor: s.es_principal ? '#eff6ff' : '#f8fafc',
+                          border: `1px solid ${s.es_principal ? '#bfdbfe' : '#e2e8f0'}`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <MapPin size={16} color={s.es_principal ? '#2563eb' : '#64748b'} />
+                      </div>
+                      <div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <span
+                            style={{ fontWeight: 700, fontSize: '0.88rem', color: '#1e293b' }}
+                          >
+                            {s.nombre}
+                          </span>
+                          {s.es_principal && (
+                            <span
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '0.15rem 0.45rem',
+                                borderRadius: '4px',
+                                backgroundColor: '#dbeafe',
+                                color: '#1d4ed8',
+                              }}
+                            >
+                              Principal
+                            </span>
+                          )}
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              padding: '0.15rem 0.45rem',
+                              borderRadius: '4px',
+                              backgroundColor:
+                                s.estado === 'ACTIVO' ? '#dcfce7' : '#fee2e2',
+                              color: s.estado === 'ACTIVO' ? '#15803d' : '#991b1b',
+                            }}
+                          >
+                            {s.estado}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.76rem',
+                            color: '#64748b',
+                            marginTop: '0.15rem',
+                            display: 'flex',
+                            gap: '0.65rem',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          {s.direccion && <span>{s.direccion}</span>}
+                          {s.ciudad && <span>&bull; {s.ciudad}</span>}
+                          {s.telefono && <span>&bull; Tel: {s.telefono}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleEditSede(s)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        padding: '0.35rem 0.65rem',
+                        borderRadius: '6px',
+                        border: '1px solid #cbd5e1',
+                        backgroundColor: '#f8fafc',
+                        color: '#334155',
+                        fontSize: '0.76rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Edit3 size={13} /> Editar
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </Modal>
     </div>
   );

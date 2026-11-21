@@ -18,7 +18,8 @@ import {
   CheckCircle2, 
   LogOut,
   DollarSign,
-  PieChart
+  PieChart,
+  GitBranch,
 } from 'lucide-react';
 import { api } from './services/api';
 import { ModuloSistema, OpcionSistema } from './types';
@@ -179,6 +180,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   };
 
   const getOpcionIcon = (ruta: string) => {
+    if (ruta.includes('franquicia')) return GitBranch;
     if (ruta.includes('barberias')) return Building2;
     if (ruta.includes('usuarios') || ruta.includes('personal')) return Users;
     if (ruta.includes('roles')) return Shield;
@@ -196,6 +198,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const isRouteActive = (opcionRuta: string) => {
     const current = location.pathname;
     if (current === opcionRuta) return true;
+    if (opcionRuta === '/negocio/franquicia' && current.startsWith('/negocio/franquicia')) return true;
     if (
       opcionRuta === '/servicios' &&
       current.startsWith('/servicios/') &&
@@ -217,7 +220,20 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const isOwnerOrAdmin = ['OWNER', 'ADMIN'].includes(getEffectiveRole(currentUser));
   const isOwnerWithoutTenant = isOwnerOrAdmin && !currentUser?.tenant_id;
   const [isRegisterBarberiaModalOpen, setIsRegisterBarberiaModalOpen] = useState(false);
+  const [isFranquicia, setIsFranquicia] = useState(false);
   const { rubro } = useRubroConfig(currentUser?.tenant_id);
+
+  useEffect(() => {
+    if (currentUser?.tenant_id) {
+      api.getNegocio()
+        .then((res) => {
+          if (res.data) {
+            setIsFranquicia(Boolean(res.data.es_franquicia || Number(res.data.max_sedes) > 1));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [currentUser?.tenant_id]);
 
   // Menú dinámico gobernado por RBAC desde la base de datos y adaptado por rol / onboarding del Owner
   const modulosVisibles: ModuloSistema[] = useMemo(() => {
@@ -284,8 +300,34 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       });
     }
 
+    // Si el negocio es franquicia (multi-sede) y el usuario no es barbero, inyectar "Administrar Franquicia"
+    if (isFranquicia) {
+      return modulosBase.map((m: ModuloSistema) => {
+        if (m.codigo === 'MOD_NEGOCIO') {
+          const yaExiste = m.opciones.some((o) => o.ruta.includes('/franquicia'));
+          if (!yaExiste) {
+            const perfilIdx = m.opciones.findIndex((o) => o.ruta.includes('/perfil'));
+            const opcionFranquicia: OpcionSistema = {
+              id: 99,
+              id_modulo: m.id,
+              nombre: 'Administrar Franquicia',
+              ruta: '/negocio/franquicia',
+            };
+            const newOps = [...m.opciones];
+            if (perfilIdx >= 0) {
+              newOps.splice(perfilIdx + 1, 0, opcionFranquicia);
+            } else {
+              newOps.unshift(opcionFranquicia);
+            }
+            return { ...m, opciones: newOps };
+          }
+        }
+        return m;
+      });
+    }
+
     return modulosBase;
-  }, [modulos, isBarber, isOwnerWithoutTenant]);
+  }, [modulos, isBarber, isOwnerWithoutTenant, isFranquicia]);
 
   const allowedRoutes = modulosVisibles.flatMap((m: ModuloSistema) => m.opciones.map((o: OpcionSistema) => o.ruta));
   
@@ -294,6 +336,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     location.pathname === '/dashboard' ||
     location.pathname === '/' ||
     location.pathname === '/mi-horario' ||
+    location.pathname === '/franquicia' ||
+    location.pathname.startsWith('/negocio/franquicia') ||
     (!isBarber && location.pathname === '/negocio/personal') ||
     allowedRoutes.some((r: string) => isRouteActive(r));
 
@@ -390,6 +434,48 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               <PlusCircle size={16} style={{ minWidth: '16px' }} />
               <span style={{ flex: 1 }}>Registrar mi negocio</span>
             </button>
+          )}
+
+          {/* Acceso dedicado para Franquicia Multi-Sede */}
+          {!isOwnerWithoutTenant && isFranquicia && !isBarber && (
+            <NavLink
+              to="/negocio/franquicia"
+              onClick={() => setSidebarOpen(false)}
+              style={() => ({
+                width: '100%',
+                marginTop: '0.6rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem',
+                padding: '0.6rem 0.85rem',
+                borderRadius: '8px',
+                border: '1px solid rgba(59, 130, 246, 0.35)',
+                background: location.pathname.startsWith('/negocio/franquicia')
+                  ? 'rgba(37, 99, 235, 0.25)'
+                  : 'rgba(30, 41, 59, 0.65)',
+                color: location.pathname.startsWith('/negocio/franquicia') ? '#93c5fd' : '#e2e8f0',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                textDecoration: 'none',
+                boxSizing: 'border-box',
+                transition: 'all 0.15s ease',
+              })}
+            >
+              <GitBranch size={15} color="#60a5fa" style={{ minWidth: '15px' }} />
+              <span style={{ flex: 1 }}>Administrar Franquicia</span>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  backgroundColor: '#2563eb',
+                  color: '#ffffff',
+                  padding: '2px 6px',
+                  borderRadius: '10px',
+                  fontWeight: 700,
+                }}
+              >
+                Multi-Sede
+              </span>
+            </NavLink>
           )}
         </div>
 

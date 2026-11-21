@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { CitaModel } from '../models/cita.model';
+import { CajaModel } from '../models/caja.model';
 import { pool } from '../config/db';
 import { googleCalendarService } from '../services/googleCalendar.service';
 import { esRolAdministrativo, esRolSuperAdmin } from '../utils/roles';
@@ -109,6 +110,7 @@ export class CitaController {
       const {
         barbero_id: rawBarberoId,
         servicio_id,
+        sede_id,
         fecha,
         hora_inicio,
         hora_fin,
@@ -199,6 +201,7 @@ export class CitaController {
         return CitaModel.create(
           {
             tenant_id: tenantId,
+            sede_id: sede_id ? String(sede_id) : null,
             barbero_id: String(barbero_id),
             servicio_id,
             fecha,
@@ -361,6 +364,44 @@ export class CitaController {
           }
         } catch (gcalErr: any) {
           console.warn('⚠️ [CitaController.updateEstado] Aviso de sincronización Google Calendar:', gcalErr?.message || gcalErr);
+        }
+      }
+
+      // Regla de Flujo de Caja: registrar movimiento de ingreso en caja ÚNICAMENTE cuando la cita pasa a COMPLETADA
+      if (estado === 'COMPLETADA' && String(existente.estado).toUpperCase() !== 'COMPLETADA' && tenantId) {
+        try {
+          let montoCobro =
+            req.body?.monto_total !== undefined && req.body?.monto_total !== null
+              ? Number(req.body.monto_total)
+              : 0;
+
+          if (montoCobro <= 0 && existente.servicio_id) {
+            const { rows: srvRows } = await pool.query(
+              'SELECT precio_referencial FROM servicios WHERE id::text = $1::text AND tenant_id = $2::uuid LIMIT 1',
+              [String(existente.servicio_id), tenantId]
+            );
+            if (srvRows.length > 0 && srvRows[0].precio_referencial) {
+              montoCobro = Number(srvRows[0].precio_referencial);
+            }
+          }
+
+          const metodoPago = String(req.body?.metodo_pago || 'EFECTIVO').toUpperCase().trim();
+
+          await CajaModel.createTransaccion(tenantId, {
+            cita_id: String(id),
+            barbero_id: String(existente.barbero_id),
+            servicio_id: existente.servicio_id ? String(existente.servicio_id) : null,
+            cliente_nombre: existente.cliente_nombre || 'Cliente Cita',
+            monto_total: montoCobro,
+            metodo_pago: metodoPago,
+            sede_id: existente.sede_id || undefined,
+            notas:
+              req.body?.notas ||
+              `Ingreso automático al completar cita (${existente.fecha} ${existente.hora_inicio || ''})`.trim(),
+            fecha: existente.fecha ? String(existente.fecha).substring(0, 10) : undefined,
+          });
+        } catch (cajaErr: any) {
+          console.warn('⚠️ [CitaController.updateEstado] Aviso al registrar ingreso en caja:', cajaErr?.message || cajaErr);
         }
       }
 

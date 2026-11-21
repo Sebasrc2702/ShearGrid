@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { Tenant } from '../types';
 import {
@@ -125,8 +126,8 @@ export const NegocioPage: React.FC = () => {
   }, [logoPreviewUrl, bannerPreviewUrl]);
 
   const validateImageFile = (file: File): boolean => {
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setErrorMsg('Formato de imagen no válido. Sube únicamente archivos PNG, JPG o WEBP.');
+    if (!file.type.startsWith('image/') && !ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setErrorMsg('Formato de imagen no válido. Sube archivos de imagen habituales como PNG, JPG o WEBP.');
       return false;
     }
 
@@ -404,13 +405,13 @@ export const NegocioPage: React.FC = () => {
           {/* ============================================================== */}
           <div>
             <label style={styles.label}>
-              1. Logo del Negocio (Isotipo / Avatar circular o cuadrado &bull; PNG, JPG, WEBP máx. 5 MB)
+              1. Logo del Negocio (PNG, JPG o WEBP habitual &bull; sin dimensiones rígidas, máx. 5 MB)
             </label>
 
             <input
               ref={logoInputRef}
               type="file"
-              accept="image/png, image/jpeg, image/webp"
+              accept="image/png, image/jpeg, image/jpg, image/webp"
               onChange={(e) => processLogoFile(e.target.files?.[0])}
               style={{ display: 'none' }}
             />
@@ -493,13 +494,13 @@ export const NegocioPage: React.FC = () => {
           {/* ============================================================== */}
           <div>
             <label style={styles.label}>
-              2. Banner / Portada de Fondo (Imagen horizontal panorámica de tu establecimiento &bull; Máx. 5 MB)
+              2. Banner / Portada de Fondo (PNG, JPG o WEBP &bull; se adapta automáticamente sin dimensiones rígidas, máx. 5 MB)
             </label>
 
             <input
               ref={bannerInputRef}
               type="file"
-              accept="image/png, image/jpeg, image/webp"
+              accept="image/png, image/jpeg, image/jpg, image/webp"
               onChange={(e) => processBannerFile(e.target.files?.[0])}
               style={{ display: 'none' }}
             />
@@ -746,6 +747,58 @@ export const NegocioPage: React.FC = () => {
           </div>
         </form>
       </div>
+
+      {/* Acceso a Franquicia (Multi-Sede) */}
+      {tenant && (tenant.es_franquicia || Number(tenant.max_sedes) > 1) && (
+        <div
+          style={{
+            backgroundColor: '#f8fafc',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0',
+            padding: '1.25rem 1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+            <div style={{ width: 42, height: 42, borderRadius: '10px', backgroundColor: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Building2 size={22} color="#2563eb" />
+            </div>
+            <div>
+              <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: '#0f172a' }}>
+                Negocio Multi-Sede / Franquicia
+              </h4>
+              <p style={{ margin: '0.2rem 0 0', fontSize: '0.83rem', color: '#64748b' }}>
+                La gestión de tus sucursales y la distribución de personal se administran en la sección dedicada.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/negocio/franquicia"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              backgroundColor: '#0f172a',
+              color: '#ffffff',
+              padding: '0.6rem 1.15rem',
+              borderRadius: '8px',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.15)',
+            }}
+          >
+            <span>Administrar Franquicia</span>
+            <span style={{ fontSize: '1rem' }}>→</span>
+          </Link>
+        </div>
+      )}
+
+
     </div>
   );
 };

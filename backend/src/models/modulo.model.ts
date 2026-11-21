@@ -44,13 +44,13 @@ export class ModuloModel {
           rop.puede_editar
         FROM modulos m
         INNER JOIN opciones o ON m.id = o.id_modulo AND ($2::boolean = true OR COALESCE(o.activo, true) = true)
-        INNER JOIN roles_opcion ro ON o.id = ro.id_opcion AND ro.id_rol = $1
-        LEFT JOIN roles_opcion_permisos rop ON o.id = rop.id_opcion AND rop.id_rol = $1
+        INNER JOIN roles_opcion ro ON o.id = ro.id_opcion AND ro.id_rol = $1::integer
+        LEFT JOIN roles_opcion_permisos rop ON o.id = rop.id_opcion AND rop.id_rol = $1::integer
         WHERE COALESCE(m.activo, true) = true
           AND ($2::boolean = true OR COALESCE(rop.puede_consultar, true) = true)
         ORDER BY m.orden ASC, o.id ASC;
       `;
-      params = [id_rol, Boolean(includeInactive)];
+      params = [Number(id_rol), Boolean(includeInactive)];
     } else {
       // Consulta general o para superadmin: 100% parametrizado con $1
       query = `

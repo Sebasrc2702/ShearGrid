@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { pool } from '../config/db';
 import { emailService } from '../services/email.service';
 import { googleCalendarService } from '../services/googleCalendar.service';
+import { SedeModel } from '../models/sede.model';
 import {
   AgendaError,
   MAX_DIAS_ANTICIPACION,
@@ -67,7 +68,7 @@ export class PublicController {
 
       // 4. Consultar barberos activos de la barbería (sin correo: es una respuesta pública)
       const { rows: barberos } = await pool.query(`
-        SELECT id, nombre_completo, foto_url, rol
+        SELECT id, nombre_completo, foto_url, rol, sede_id::text AS sede_id
         FROM usuarios
         WHERE tenant_id = $1 AND estado = 'ACTIVO' AND rol IN ('BARBER', 'OWNER')
         ORDER BY nombre_completo ASC
@@ -91,10 +92,14 @@ export class PublicController {
         WHERE c.tenant_id = $1 AND c.tipo_evento = 'BLOQUEO_MANUAL' AND c.estado NOT IN ('CANCELADA')
       `, [tenant.id]);
 
+      // 7. Consultar sedes activas de la barbería
+      const sedes = await SedeModel.findActiveByTenant(tenant.id);
+
       res.status(200).json({
         success: true,
         data: {
           tenant,
+          sedes,
           servicios,
           barberos,
           horarios,
@@ -201,7 +206,8 @@ export class PublicController {
         cliente_nombre,
         cliente_telefono,
         cliente_correo,
-        notas
+        notas,
+        sede_id,
       } = req.body;
 
       // 1. Validaciones de presencia
@@ -291,6 +297,18 @@ export class PublicController {
       const horaInicio = String(hora_inicio).substring(0, 5);
       const horaFin = fromMinutes(toMinutes(horaInicio) + duracion);
 
+      // 5.1 Determinar sede_id válida
+      let finalSedeId: string | null = sede_id ? String(sede_id).trim() : null;
+      if (!finalSedeId) {
+        const { rows: defaultSedeRows } = await pool.query(
+          'SELECT id FROM sedes WHERE tenant_id = $1 AND estado = $2 ORDER BY es_principal DESC, created_at ASC LIMIT 1',
+          [tenant.id, 'ACTIVO']
+        );
+        if (defaultSedeRows.length > 0) {
+          finalSedeId = defaultSedeRows[0].id;
+        }
+      }
+
       // 6. Bloquear la agenda del barbero ese día, confirmar que el turno sigue libre e insertar.
       //    Dentro de la transacción ninguna otra reserva puede tomar el mismo turno a la vez.
       const cita = await conAgendaBloqueada(barbero_id, fecha, async (db) => {
@@ -307,20 +325,21 @@ export class PublicController {
 
         const { rows } = await db.query(`
           INSERT INTO citas (
-            tenant_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
+            tenant_id, sede_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
             cliente_nombre, cliente_telefono, cliente_correo, notas,
             estado, tipo_evento, token_confirmacion, token_cancelacion
           ) VALUES (
-            $1, $2, $3, $4, $5, $6,
-            $7, $8, $9, $10,
+            $1, $2, $3, $4, $5, $6, $7,
+            $8, $9, $10, $11,
             'PENDIENTE', 'CITA_CLIENTE', gen_random_uuid(), gen_random_uuid()
           )
-          RETURNING id, tenant_id, barbero_id, servicio_id, fecha::text,
+          RETURNING id, tenant_id, sede_id, barbero_id, servicio_id, fecha::text,
                     hora_inicio::text, hora_fin::text, estado, tipo_evento,
                     cliente_nombre, cliente_telefono, cliente_correo,
                     token_confirmacion, token_cancelacion, notas, created_at
         `, [
           tenant.id,
+          finalSedeId,
           barbero_id,
           servicio_id,
           fecha,

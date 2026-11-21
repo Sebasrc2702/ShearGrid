@@ -55,7 +55,15 @@ export class SeguridadController {
       const email = req.body.correo || req.body.email;
       const telefono = req.body.telefono !== undefined ? String(req.body.telefono).trim() : undefined;
       const password = req.body.contrasena || req.body.password;
-      let id_rol = req.body.id_rol ? parseInt(req.body.id_rol, 10) : undefined;
+      let id_rol: number | undefined = undefined;
+      if (req.body.id_rol !== undefined && req.body.id_rol !== null && String(req.body.id_rol).trim() !== '') {
+        const parsed = Number(req.body.id_rol);
+        if (!Number.isInteger(parsed)) {
+          res.status(400).json({ success: false, message: 'id_rol debe ser un valor numérico entero válido' });
+          return;
+        }
+        id_rol = parsed;
+      }
       let rol = req.body.rol;
       let tenant_id = req.body.tenant_id;
       const estado = req.body.estado || 'ACTIVO';
@@ -187,7 +195,15 @@ export class SeguridadController {
       const telefono = req.body.telefono !== undefined ? String(req.body.telefono).trim() : undefined;
       const password = req.body.password || req.body.contrasena;
       const { id_rol, estado, tenant_id, tipo_comision, porcentaje_barbero, porcentaje_negocio, alquiler_silla_fijo } = req.body;
-      const rolNumerico = id_rol ? parseInt(id_rol, 10) : undefined;
+      let rolNumerico: number | undefined = undefined;
+      if (id_rol !== undefined && id_rol !== null && String(id_rol).trim() !== '') {
+        const parsed = Number(id_rol);
+        if (!Number.isInteger(parsed)) {
+          res.status(400).json({ success: false, message: 'id_rol debe ser un valor numérico entero válido' });
+          return;
+        }
+        rolNumerico = parsed;
+      }
 
       // Impedir escalamiento de privilegios a SUPERADMIN si quien edita no es SUPERADMIN
       if (!esSuperAdmin && rolNumerico === 1) {
@@ -377,10 +393,20 @@ export class SeguridadController {
         return;
       }
 
+      let clonarRolNum: number | undefined = undefined;
+      if (clonar_id_rol !== undefined && clonar_id_rol !== null && String(clonar_id_rol).trim() !== '') {
+        const parsed = Number(clonar_id_rol);
+        if (!Number.isInteger(parsed)) {
+          res.status(400).json({ success: false, message: 'clonar_id_rol debe ser un valor numérico entero válido' });
+          return;
+        }
+        clonarRolNum = parsed;
+      }
+
       const nuevoRol = await SeguridadModel.createRol({
         nombre,
         descripcion,
-        clonar_id_rol: clonar_id_rol ? parseInt(clonar_id_rol, 10) : undefined,
+        clonar_id_rol: clonarRolNum,
       });
 
       res.status(201).json({
@@ -419,16 +445,22 @@ export class SeguridadController {
    */
   static async updatePermiso(req: Request, res: Response): Promise<void> {
     try {
-      const { id_rol, id_opcion, puede_consultar, puede_crear, puede_editar } = req.body;
-      if (!id_rol || !id_opcion) {
-        res.status(400).json({ success: false, message: 'id_rol e id_opcion son obligatorios' });
+      const { id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar } = req.body;
+      const rolNum = Number(id_rol);
+      const opcionNum = Number(id_opcion);
+      if (!id_rol || !id_opcion || !Number.isInteger(rolNum) || !Number.isInteger(opcionNum)) {
+        res.status(400).json({
+          success: false,
+          message: 'id_rol e id_opcion son obligatorios y deben ser valores numéricos enteros válidos',
+        });
         return;
       }
 
-      await SeguridadModel.updatePermiso(id_rol, id_opcion, {
+      await SeguridadModel.updatePermiso(rolNum, opcionNum, {
         puede_consultar,
         puede_crear,
         puede_editar,
+        puede_eliminar,
       });
 
       res.status(200).json({
@@ -449,6 +481,14 @@ export class SeguridadController {
       const id_rol = parseInt(req.params.id_rol, 10);
       const id_opcion = parseInt(req.params.id_opcion, 10);
       const { puede_consultar, puede_crear, puede_editar, puede_eliminar } = req.body;
+
+      if (isNaN(id_rol) || isNaN(id_opcion)) {
+        res.status(400).json({
+          success: false,
+          message: 'id_rol e id_opcion deben ser valores numéricos enteros válidos',
+        });
+        return;
+      }
 
       await SeguridadModel.updatePermiso(id_rol, id_opcion, {
         puede_consultar,
@@ -480,7 +520,7 @@ export class SeguridadController {
       if (isNaN(id_rol) || isNaN(id_opcion) || typeof asignado !== 'boolean') {
         res.status(400).json({
           success: false,
-          message: 'id_rol, id_opcion y el booleano "asignado" son obligatorios',
+          message: 'id_rol e id_opcion deben ser valores numéricos enteros válidos y "asignado" un booleano',
         });
         return;
       }
@@ -515,7 +555,7 @@ export class SeguridadController {
       if (isNaN(id_rol) || isNaN(id_modulo) || typeof asignado !== 'boolean') {
         res.status(400).json({
           success: false,
-          message: 'id_rol, id_modulo y el booleano "asignado" son obligatorios',
+          message: 'id_rol e id_modulo deben ser valores numéricos enteros válidos y "asignado" un booleano',
         });
         return;
       }
@@ -549,7 +589,7 @@ export class SeguridadController {
       if (isNaN(id_rol) || !Array.isArray(opciones_ids)) {
         res.status(400).json({
           success: false,
-          message: 'id_rol y el arreglo "opciones_ids" son obligatorios',
+          message: 'id_rol debe ser un valor numérico entero válido y "opciones_ids" un arreglo de números',
         });
         return;
       }

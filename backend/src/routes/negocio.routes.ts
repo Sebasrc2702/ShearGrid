@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { NegocioController } from '../controllers/negocio.controller';
+import { SedeController } from '../controllers/sede.controller';
 import { authenticateToken, tenantContext, requirePermission } from '../middlewares/auth.middleware';
-import { uploadLogoMiddleware, uploadBannerMiddleware } from '../middlewares/upload.middleware';
+import { uploadLogoMiddleware, uploadBannerMiddleware, uploadSedeImagenMiddleware } from '../middlewares/upload.middleware';
 
 const router = Router();
 
@@ -35,5 +36,13 @@ router.post('/logo', requirePermission('MOD_NEGOCIO', 'editar'), uploadLogoMiddl
 router.post('/banner', requirePermission('MOD_NEGOCIO', 'editar'), uploadBannerMiddleware, NegocioController.uploadBanner);
 router.post('/horarios', canManageHorarios, NegocioController.saveHorario);
 router.delete('/horarios/:id', canManageHorarios, NegocioController.deleteHorario);
+
+// Gestión de sedes / sucursales del negocio
+router.get('/sedes', SedeController.getSedes);
+router.post('/sedes', canManageNegocio, uploadSedeImagenMiddleware, SedeController.createSede);
+router.put('/sedes/:id', canManageNegocio, uploadSedeImagenMiddleware, SedeController.updateSede);
+router.post('/sedes/:id/imagen', canManageNegocio, uploadSedeImagenMiddleware, SedeController.uploadImagen);
+router.post('/sedes/:id/personal', canManageNegocio, SedeController.assignPersonal);
+router.put('/sedes/personal/:usuarioId', canManageNegocio, SedeController.assignPersonal);
 
 export default router;

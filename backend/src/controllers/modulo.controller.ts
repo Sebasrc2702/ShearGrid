@@ -16,8 +16,14 @@ export class ModuloController {
 
       if (esSuperAdmin) {
         includeInactive = req.query.all === 'true';
-        const idRolParam = req.query.id_rol ? parseInt(req.query.id_rol as string, 10) : undefined;
-        idRol = idRolParam && !isNaN(idRolParam) ? idRolParam : undefined;
+        if (req.query.id_rol !== undefined && req.query.id_rol !== null && String(req.query.id_rol).trim() !== '') {
+          const idRolParam = parseInt(req.query.id_rol as string, 10);
+          if (isNaN(idRolParam)) {
+            res.status(400).json({ success: false, message: 'id_rol debe ser un valor numérico entero válido' });
+            return;
+          }
+          idRol = idRolParam;
+        }
       } else if (!idRol) {
         // Sin rol asignado no hay opciones que mostrar
         res.status(200).json({ success: true, data: [] });

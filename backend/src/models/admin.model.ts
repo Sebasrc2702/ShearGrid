@@ -2,6 +2,7 @@ import { pool } from '../config/db';
 import { hashPassword } from '../utils/hash';
 import { invalidateSessionUser } from '../services/sessionUser.service';
 import type { Consultor } from '../services/agenda.service';
+import { SedeModel } from './sede.model';
 
 const LONGITUD_MINIMA_CONTRASENA = 8;
 
@@ -22,6 +23,8 @@ export interface TenantCreateOrUpdatePayload {
   logo_url?: string | null;
   banner_url?: string | null;
   estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
+  es_franquicia?: boolean;
+  max_sedes?: number;
   // Vinculación o creación de administrador inicial (OWNER)
   admin_usuario_id?: string | null;
   usuario_id?: string | null;
@@ -66,14 +69,18 @@ function normalizarTelefonoTenant(rawTelefono?: string | null): string | null {
 
 export class AdminModel {
   static async getAllTenants() {
+    await SedeModel.ensureSchemaReady();
     const { rows } = await pool.query(`
       SELECT 
         t.id, t.nombre_comercial, t.slug_url, t.estado_cuenta,
         t.direccion, t.telefono, t.descripcion, t.logo_url, t.banner_url,
+        COALESCE(t.es_franquicia, false) AS es_franquicia,
+        COALESCE(t.max_sedes, 1)::int AS max_sedes,
         t.created_at, t.updated_at,
         COUNT(DISTINCT u.id) FILTER (WHERE u.rol = 'BARBER') AS total_barberos,
         COUNT(DISTINCT s.id) AS total_servicios,
         COUNT(DISTINCT c.id) AS total_citas,
+        (SELECT COUNT(*)::int FROM public.sedes sd WHERE sd.tenant_id = t.id AND UPPER(sd.estado) = 'ACTIVO') AS total_sedes,
         adm.id AS admin_id,
         adm.nombre_completo AS admin_nombre,
         adm.correo AS admin_correo
@@ -283,6 +290,7 @@ export class AdminModel {
   }
 
   static async createTenant(data: TenantCreateOrUpdatePayload) {
+    await SedeModel.ensureSchemaReady();
     const nombreLimpio = String(data.nombre_comercial || '').trim();
     if (!nombreLimpio) {
       throw new AdminInputError('El nombre comercial de la barbería es obligatorio.');
@@ -295,9 +303,9 @@ export class AdminModel {
       await client.query('BEGIN');
 
       const { rows } = await client.query(
-        `INSERT INTO tenants (nombre_comercial, slug_url, direccion, telefono, descripcion, logo_url, banner_url, estado_cuenta)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::estado_cuenta_enum, 'ACTIVO'::estado_cuenta_enum))
-         RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at`,
+        `INSERT INTO tenants (nombre_comercial, slug_url, direccion, telefono, descripcion, logo_url, banner_url, estado_cuenta, es_franquicia, max_sedes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::estado_cuenta_enum, 'ACTIVO'::estado_cuenta_enum), COALESCE($9::boolean, false), COALESCE($10::int, 1))
+         RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, es_franquicia, max_sedes, created_at, updated_at`,
         [
           nombreLimpio,
           slugLimpio,
@@ -307,9 +315,19 @@ export class AdminModel {
           data.logo_url ? data.logo_url.trim() : null,
           data.banner_url ? data.banner_url.trim() : null,
           data.estado_cuenta || 'ACTIVO',
+          data.es_franquicia !== undefined ? Boolean(data.es_franquicia) : false,
+          data.max_sedes !== undefined ? Math.max(1, Number(data.max_sedes)) : 1,
         ]
       );
       const createdTenant = rows[0];
+
+      // Auto-crear la primera fila en sedes con es_principal = true
+      await client.query(
+        `INSERT INTO public.sedes (tenant_id, nombre, direccion, telefono, es_principal, estado)
+         VALUES ($1::uuid, 'Sede Principal', $2, $3, true, 'ACTIVO')
+         ON CONFLICT DO NOTHING`,
+        [createdTenant.id, data.direccion ? data.direccion.trim() : null, telefonoLimpio]
+      );
 
       const linkedAdmin = await this.linkOrCreateTenantAdmin(client, createdTenant.id, data);
 
@@ -329,6 +347,7 @@ export class AdminModel {
   }
 
   static async updateTenant(id: string, data: Partial<TenantCreateOrUpdatePayload>) {
+    await SedeModel.ensureSchemaReady();
     const nombreLimpio = data.nombre_comercial ? String(data.nombre_comercial).trim() : '';
     if (!nombreLimpio) {
       throw new AdminInputError('El nombre comercial de la barbería es obligatorio.');
@@ -338,6 +357,8 @@ export class AdminModel {
 
     const hasLogoField = data.logo_url !== undefined;
     const hasBannerField = data.banner_url !== undefined;
+    const hasFranquiciaField = data.es_franquicia !== undefined;
+    const hasMaxSedesField = data.max_sedes !== undefined;
 
     const client = await pool.connect();
     try {
@@ -353,9 +374,11 @@ export class AdminModel {
              logo_url = CASE WHEN $6::boolean THEN $7 ELSE logo_url END,
              banner_url = CASE WHEN $8::boolean THEN $9 ELSE banner_url END,
              estado_cuenta = COALESCE($10::estado_cuenta_enum, estado_cuenta),
+             es_franquicia = CASE WHEN $12::boolean THEN $13::boolean ELSE es_franquicia END,
+             max_sedes = CASE WHEN $14::boolean THEN $15::int ELSE max_sedes END,
              updated_at = clock_timestamp()
          WHERE id = $11::uuid
-         RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at`,
+         RETURNING id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, es_franquicia, max_sedes, created_at, updated_at`,
         [
           nombreLimpio,
           slugLimpio,
@@ -368,6 +391,10 @@ export class AdminModel {
           hasBannerField && data.banner_url ? data.banner_url.trim() : null,
           data.estado_cuenta || null,
           id,
+          hasFranquiciaField,
+          hasFranquiciaField ? Boolean(data.es_franquicia) : false,
+          hasMaxSedesField,
+          hasMaxSedesField ? Math.max(1, Number(data.max_sedes)) : 1,
         ]
       );
 

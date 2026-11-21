@@ -112,6 +112,7 @@ export const reservaConfirmacionLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   statusCode: 429,
+  skip: () => process.env.NODE_ENV === 'test' || process.env.SKIP_RATE_LIMIT === 'true',
   handler: (_req: Request, res: Response) => {
     res.status(429).json({
       success: false,
@@ -130,6 +131,7 @@ export const generalApiLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   statusCode: 429,
+  skip: () => process.env.NODE_ENV === 'test' || process.env.SKIP_RATE_LIMIT === 'true',
   handler: (_req: Request, res: Response) => {
     res.status(429).json({
       success: false,

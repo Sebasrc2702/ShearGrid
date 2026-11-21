@@ -3,6 +3,8 @@ import { pool } from '../config/db';
 export interface TransaccionCaja {
   id: string;
   tenant_id: string;
+  sede_id?: string | null;
+  sede_nombre?: string | null;
   cita_id?: string | null;
   barbero_id: string;
   barbero_nombre?: string;
@@ -65,6 +67,7 @@ export class CajaModel {
       cliente_nombre: string;
       monto_total: number;
       metodo_pago: string;
+      sede_id?: string | null;
       notas?: string | null;
       monto_barbero?: number;
       monto_negocio?: number;
@@ -74,6 +77,19 @@ export class CajaModel {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+
+      // 0. Si viene de una cita, verificar que no tenga ya un cobro/transacción registrada para evitar duplicados
+      if (data.cita_id) {
+        const dupRes = await client.query(
+          `SELECT id FROM transacciones_caja WHERE cita_id::text = $1::text AND tenant_id = $2::uuid LIMIT 1`,
+          [data.cita_id, tenantId]
+        );
+        if (dupRes.rows.length > 0) {
+          await client.query('COMMIT');
+          const existingTx = await CajaModel.getTransaccionById(tenantId, dupRes.rows[0].id);
+          return existingTx!;
+        }
+      }
 
       // 1. Obtener datos del barbero para su esquema de comisión si no vienen calculados
       const userRes = await client.query(
@@ -111,6 +127,7 @@ export class CajaModel {
       const insertQuery = `
         INSERT INTO transacciones_caja (
           tenant_id,
+          sede_id,
           cita_id,
           barbero_id,
           servicio_id,
@@ -125,12 +142,13 @@ export class CajaModel {
           notas,
           fecha
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'COMPLETADO', $12, $13)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'COMPLETADO', $13, $14)
         RETURNING id::text AS id;
       `;
 
       const insertValues = [
         tenantId,
+        data.sede_id || null,
         data.cita_id || null,
         data.barbero_id,
         data.servicio_id || null,
@@ -256,6 +274,8 @@ export class CajaModel {
       SELECT 
         t.id::text,
         t.tenant_id::text,
+        t.sede_id::text,
+        sd.nombre AS sede_nombre,
         t.cita_id::text,
         t.barbero_id::text,
         COALESCE(u.nombre_completo, 'Especialista no asignado') AS barbero_nombre,
@@ -275,6 +295,7 @@ export class CajaModel {
       FROM transacciones_caja t
       LEFT JOIN usuarios u ON t.barbero_id = u.id
       LEFT JOIN servicios s ON t.servicio_id = s.id
+      LEFT JOIN sedes sd ON t.sede_id = sd.id
       WHERE ${whereClauses.join(' AND ')}
       ORDER BY t.created_at DESC
       ${limitClause};

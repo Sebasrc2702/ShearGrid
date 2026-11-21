@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
-import { Tenant, Servicio, Usuario } from '../types';
+import { Tenant, Servicio, Usuario, Sede } from '../types';
 import { useRubroConfig } from '../utils/rubro';
 import {
   MapPin,
@@ -12,6 +12,7 @@ import {
   Loader2,
   Image as ImageIcon,
   Search,
+  Building2,
 } from 'lucide-react';
 
 const DEFAULT_BANNER_URL =
@@ -29,6 +30,7 @@ export const PublicBookingPage: React.FC = () => {
   const profPlur = rubro.profesionalPlural || 'Especialistas';
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
+  const [sedes, setSedes] = useState<Sede[]>([]);
   const [selectedCategoria, setSelectedCategoria] = useState<string>('TODOS');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -43,6 +45,7 @@ export const PublicBookingPage: React.FC = () => {
         setTenant(data.tenant);
         setServicios(data.servicios || []);
         setBarberos(data.barberos || []);
+        setSedes((data.sedes || []).filter((s) => s.estado === 'ACTIVO'));
       })
       .catch((err) => {
         setErrorMsg(err.message || 'No fue posible cargar el catálogo del negocio.');
@@ -165,12 +168,17 @@ export const PublicBookingPage: React.FC = () => {
                 </div>
 
                 <div style={styles.subtleMetaBar}>
-                  {tenant?.direccion && (
+                  {sedes.length > 1 ? (
+                    <span style={styles.subtleMetaItem} title={`Sedes: ${sedes.map((s) => s.nombre).join(', ')}`}>
+                      <MapPin size={15} color="#93c5fd" />
+                      <span>{sedes.length} Sedes disponibles ({sedes.map((s) => s.nombre).join(', ')})</span>
+                    </span>
+                  ) : tenant?.direccion ? (
                     <span style={styles.subtleMetaItem}>
                       <MapPin size={15} color="#93c5fd" />
                       <span>{tenant.direccion}</span>
                     </span>
-                  )}
+                  ) : null}
                   {tenant?.telefono && (
                     <a href={`tel:${tenant.telefono}`} style={styles.subtleMetaItem}>
                       <Phone size={15} color="#86efac" />
@@ -192,6 +200,225 @@ export const PublicBookingPage: React.FC = () => {
       {/* 2. CUERPO PRINCIPAL                                  */}
       {/* ==================================================== */}
       <main style={styles.mainContainer}>
+        {/* ==================================================== */}
+        {/* VISTA INICIAL: ELIGE UNA SEDE (MULTI-SUCURSAL)       */}
+        {/* ==================================================== */}
+        {sedes.length > 1 && (
+          <section
+            style={{
+              marginBottom: '2.5rem',
+              backgroundColor: '#ffffff',
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              padding: '1.75rem',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.05)',
+            }}
+          >
+            <div style={{ marginBottom: '1.5rem' }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.3rem 0.75rem',
+                  borderRadius: '20px',
+                  backgroundColor: '#eff6ff',
+                  color: '#2563eb',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  marginBottom: '0.5rem',
+                }}
+              >
+                <Building2 size={15} />
+                <span>Nuestras Sucursales ({sedes.length} disponibles)</span>
+              </div>
+              <h2 style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', margin: '0.25rem 0' }}>
+                Elige una sede para tu cita
+              </h2>
+              <p style={{ fontSize: '0.92rem', color: '#64748b', margin: 0, lineHeight: 1.5 }}>
+                Selecciona la sucursal más conveniente para consultar los especialistas y horarios disponibles en ese local.
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: '1.25rem',
+              }}
+            >
+              {sedes.map((s) => (
+                <div
+                  key={s.id}
+                  style={{
+                    borderRadius: '14px',
+                    border: '1px solid #e2e8f0',
+                    backgroundColor: '#ffffff',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    boxShadow: '0 2px 5px rgba(0,0,0,0.04)',
+                    transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-3px)';
+                    e.currentTarget.style.boxShadow = '0 10px 20px -3px rgba(0,0,0,0.08)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 2px 5px rgba(0,0,0,0.04)';
+                  }}
+                >
+                  <div>
+                    {/* Foto del local */}
+                    <div
+                      style={{
+                        position: 'relative',
+                        height: 165,
+                        backgroundColor: '#f1f5f9',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {s.imagen_url ? (
+                        <img
+                          src={s.imagen_url}
+                          alt={s.nombre}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: '#94a3b8' }}>
+                          <Building2 size={36} color="#94a3b8" />
+                          <span style={{ fontSize: '0.78rem' }}>Instalaciones {tenant?.nombre_comercial}</span>
+                        </div>
+                      )}
+
+                      {/* Badges superiores */}
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 10,
+                          left: 10,
+                          right: 10,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        {s.es_principal ? (
+                          <span
+                            style={{
+                              backgroundColor: 'rgba(245, 158, 11, 0.95)',
+                              color: '#ffffff',
+                              padding: '3px 10px',
+                              borderRadius: '12px',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              backdropFilter: 'blur(4px)',
+                            }}
+                          >
+                            ⭐ Sede Principal
+                          </span>
+                        ) : <span />}
+
+                        {s.ciudad && (
+                          <span
+                            style={{
+                              backgroundColor: 'rgba(15, 23, 42, 0.82)',
+                              color: '#ffffff',
+                              padding: '3px 10px',
+                              borderRadius: '12px',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              backdropFilter: 'blur(4px)',
+                            }}
+                          >
+                            📍 {s.ciudad}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Información del local */}
+                    <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
+                        {s.nombre}
+                      </h3>
+
+                      {s.descripcion && (
+                        <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', lineHeight: 1.45 }}>
+                          {s.descripcion}
+                        </p>
+                      )}
+
+                      {s.direccion && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#475569', marginTop: '0.2rem' }}>
+                          <MapPin size={15} color="#2563eb" style={{ flexShrink: 0 }} />
+                          <span>{s.direccion}</span>
+                        </div>
+                      )}
+
+                      {s.telefono && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#475569' }}>
+                          <Phone size={15} color="#16a34a" style={{ flexShrink: 0 }} />
+                          <a href={`tel:${s.telefono}`} style={{ color: '#475569', textDecoration: 'none' }}>
+                            {s.telefono}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Botón Reservar en esta sede */}
+                  <div style={{ padding: '1rem 1.25rem', borderTop: '1px solid #f1f5f9', backgroundColor: '#f8fafc' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate(`/${slug}/reservar`, {
+                          state: {
+                            sedeId: s.id,
+                            sede: s,
+                          },
+                        });
+                      }}
+                      style={{
+                        width: '100%',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.5rem',
+                        padding: '0.7rem 1.2rem',
+                        borderRadius: '10px',
+                        border: 'none',
+                        backgroundColor: '#2563eb',
+                        color: '#ffffff',
+                        fontWeight: 700,
+                        fontSize: '0.92rem',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)',
+                        transition: 'all 0.15s ease',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = '#1d4ed8';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = '#2563eb';
+                      }}
+                    >
+                      <CalendarPlus size={17} />
+                      <span>Reservar en esta Sede</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* PRESENTACIÓN TIPOGRÁFICA FLUIDA E INTEGRADA (SIN BORDES DE TARJETA) */}
         <section style={styles.openPresentationSection}>
           <div style={styles.openPresentationRow}>

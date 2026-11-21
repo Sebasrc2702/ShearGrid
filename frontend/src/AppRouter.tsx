@@ -8,7 +8,8 @@ import {
   CategoriasServicioPage,
   AgendaPage, 
   CitaFormPage,
-  NegocioPage, 
+  NegocioPage,
+  FranquiciaPage,
   PersonalPage,
   HorariosPage,
   BloqueosPage,
@@ -115,6 +116,8 @@ export const AppRouter: React.FC = () => {
           <Route path="mi-horario" element={<HorariosPage />} />
           <Route path="negocio" element={<Navigate to="/negocio/perfil" replace />} />
           <Route path="negocio/perfil" element={<NegocioPage />} />
+          <Route path="negocio/franquicia" element={<FranquiciaPage />} />
+          <Route path="franquicia" element={<Navigate to="/negocio/franquicia" replace />} />
           <Route path="negocio/personal" element={<PersonalPage />} />
           <Route path="negocio/horarios" element={<HorariosPage />} />
           <Route path="negocio/bloqueos" element={<BloqueosPage />} />

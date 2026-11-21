@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { AdminController } from '../controllers/admin.controller';
+import { SedeController } from '../controllers/sede.controller';
 import { authenticateToken, requireRole } from '../middlewares/auth.middleware';
 import { uploadLogoMiddleware, uploadBannerMiddleware } from '../middlewares/upload.middleware';
 
@@ -17,5 +18,10 @@ router.post('/tenants/:id/logo', uploadLogoMiddleware, AdminController.uploadTen
 router.post('/tenants/:id/banner', uploadBannerMiddleware, AdminController.uploadTenantBanner);
 router.post('/upload/logo', uploadLogoMiddleware, AdminController.uploadLogoFile);
 router.post('/upload/banner', uploadBannerMiddleware, AdminController.uploadBannerFile);
+
+// Gestión directa de sedes por tenant desde Superadmin
+router.get('/tenants/:id/sedes', (req, res, next) => { req.query.tenant_id = req.params.id; next(); }, SedeController.getSedes);
+router.post('/tenants/:id/sedes', (req, res, next) => { req.body.tenant_id = req.params.id; next(); }, SedeController.createSede);
+router.put('/tenants/:id/sedes/:sedeId', (req, res, next) => { req.body.tenant_id = req.params.id; req.params.id = req.params.sedeId; next(); }, SedeController.updateSede);
 
 export default router;
