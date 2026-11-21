@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { hoyEnBogota } from '../utils/fecha';
-import { Tenant, Servicio, Usuario } from '../types';
+import { Tenant, Servicio, Usuario, Sede } from '../types';
 import { useRubroConfig } from '../utils/rubro';
 import {
   ArrowLeft,
@@ -20,15 +20,20 @@ import {
   Search,
   Sparkles,
   Image as ImageIcon,
+  MapPin,
+  Building2,
+  Phone,
 } from 'lucide-react';
 
 interface BookingLocationState {
   servicioId?: string;
   servicioNombre?: string;
   servicio?: Servicio;
+  sedeId?: string;
+  sede?: Sede;
 }
 
-type WizardStep = 1 | 2 | 3 | 4;
+type WizardStep = 0 | 1 | 2 | 3 | 4;
 
 const WIZARD_STEPS: { step: WizardStep; title: string; shortLabel: string; subtitle: string }[] = [
   {
@@ -103,6 +108,8 @@ export const BookingFlowPage: React.FC = () => {
   const profSing = rubro.profesionalSingular || 'Especialista';
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [barberos, setBarberos] = useState<Usuario[]>([]);
+  const [sedes, setSedes] = useState<Sede[]>([]);
+  const [selectedSede, setSelectedSede] = useState<Sede | null>(null);
   const [pausasBloqueos, setPausasBloqueos] = useState<
     { barbero_id: string; fecha: string; hora_inicio: string; hora_fin: string; motivo?: string }[]
   >([]);
@@ -153,8 +160,17 @@ export const BookingFlowPage: React.FC = () => {
         setTenant(data.tenant);
         const listaServicios: Servicio[] = data.servicios || [];
         const listaBarberos: Usuario[] = data.barberos || [];
+        const listaSedes: Sede[] = (data.sedes || []).filter((s) => s.estado === 'ACTIVO');
         setServicios(listaServicios);
         setBarberos(listaBarberos);
+        setSedes(listaSedes);
+        if (listaSedes.length > 0) {
+          const preSelected = routeState?.sedeId
+            ? listaSedes.find((s) => String(s.id) === String(routeState.sedeId))
+            : null;
+          const principal = preSelected || listaSedes.find((s) => s.es_principal) || listaSedes[0];
+          setSelectedSede(principal);
+        }
         setPausasBloqueos(data.pausas_bloqueos || []);
 
         if (listaServicios.length === 0) {
@@ -174,11 +190,17 @@ export const BookingFlowPage: React.FC = () => {
             listaServicios[0] ||
             null;
           setSelectedServicio(foundService);
-          // Si ya eligió el servicio desde el catálogo, avanzar directamente al Paso 2 (Barbero)
-          // manteniendo el Paso 1 completado y accesible con un toque en el indicador o botón Atrás
-          setCurrentStep(2);
         } else {
           setSelectedServicio(listaServicios[0] || null);
+        }
+
+        // Si el negocio cuenta con múltiples sedes activas y el usuario no eligió sede previa, comenzar en el selector
+        if (listaSedes.length > 1 && !routeState?.sedeId) {
+          setCurrentStep(0);
+        } else if (stateServiceId) {
+          // Si ya eligió el servicio desde el catálogo, ir directamente a selección de Especialista
+          setCurrentStep(2);
+        } else {
           setCurrentStep(1);
         }
       })
@@ -286,7 +308,25 @@ export const BookingFlowPage: React.FC = () => {
     });
   }, [servicios, selectedCategory, serviceSearch]);
 
+  const hasMultipleSedes = sedes.length > 1;
+
+  const wizardSteps = useMemo(() => {
+    if (hasMultipleSedes) {
+      return [
+        {
+          step: 0 as WizardStep,
+          title: 'Selecciona tu Sucursal',
+          shortLabel: 'Sucursal',
+          subtitle: 'Elige la sede o sucursal donde deseas recibir tu atención',
+        },
+        ...WIZARD_STEPS,
+      ];
+    }
+    return WIZARD_STEPS;
+  }, [hasMultipleSedes]);
+
   const canAdvanceFromStep = (step: WizardStep): boolean => {
+    if (step === 0) return Boolean(selectedSede);
     if (step === 1) return Boolean(selectedServicio);
     if (step === 2) return Boolean(selectedServicio && selectedBarbero);
     if (step === 3) return Boolean(selectedServicio && selectedBarbero && fecha && selectedHora);
@@ -294,8 +334,9 @@ export const BookingFlowPage: React.FC = () => {
   };
 
   const isStepUnlocked = (target: WizardStep): boolean => {
-    if (target === 1) return true;
-    if (target === 2) return Boolean(selectedServicio);
+    if (target === 0) return true;
+    if (target === 1) return !hasMultipleSedes || Boolean(selectedSede);
+    if (target === 2) return Boolean(selectedServicio) && (!hasMultipleSedes || Boolean(selectedSede));
     if (target === 3) return Boolean(selectedServicio && selectedBarbero);
     if (target === 4) return Boolean(selectedServicio && selectedBarbero && fecha && selectedHora);
     return false;
@@ -310,13 +351,17 @@ export const BookingFlowPage: React.FC = () => {
 
   const handleNextStep = () => {
     if (!canAdvanceFromStep(currentStep)) return;
-    if (currentStep < 4) {
+    if (currentStep === 0) {
+      goToStep(1);
+    } else if (currentStep < 4) {
       goToStep((currentStep + 1) as WizardStep);
     }
   };
 
   const handlePrevStep = () => {
-    if (currentStep > 1) {
+    if (currentStep === 1 && hasMultipleSedes) {
+      goToStep(0);
+    } else if (currentStep > 1) {
       goToStep((currentStep - 1) as WizardStep);
     }
   };
@@ -367,6 +412,7 @@ export const BookingFlowPage: React.FC = () => {
         cliente_nombre: clienteNombre.trim(),
         cliente_telefono: telefonoUnificado,
         cliente_correo: clienteCorreo.trim(),
+        sede_id: selectedSede?.id,
       });
 
       setBookingSuccess(res.data);
@@ -406,8 +452,11 @@ export const BookingFlowPage: React.FC = () => {
     );
   }
 
-  const activeStepMeta = WIZARD_STEPS.find((s) => s.step === currentStep) || WIZARD_STEPS[0];
-  const progressPercent = (currentStep / 4) * 100;
+  const activeStepMeta = wizardSteps.find((s) => s.step === currentStep) || wizardSteps[0];
+  const activeStepIndex = wizardSteps.findIndex((s) => s.step === currentStep);
+  const currentStepNumber = activeStepIndex >= 0 ? activeStepIndex + 1 : 1;
+  const totalSteps = wizardSteps.length;
+  const progressPercent = (currentStepNumber / totalSteps) * 100;
 
   return (
     <div style={styles.page}>
@@ -463,6 +512,15 @@ export const BookingFlowPage: React.FC = () => {
 
             <div style={styles.resumenBox}>
               <h3 style={styles.resumenTitle}>Resumen de tu Cita:</h3>
+              {(bookingSuccess.sede_nombre || selectedSede) && (
+                <div style={styles.resumenItem}>
+                  <span style={styles.resumenLabel}>Sede:</span>
+                  <span style={{ ...styles.resumenVal, color: '#2563eb' }}>
+                    {bookingSuccess.sede_nombre || selectedSede?.nombre}
+                    {selectedSede?.direccion ? ` (${selectedSede.direccion})` : ''}
+                  </span>
+                </div>
+              )}
               <div style={styles.resumenItem}>
                 <span style={styles.resumenLabel}>Servicio:</span>
                 <span style={styles.resumenVal}>{bookingSuccess.servicio_nombre}</span>
@@ -513,7 +571,7 @@ export const BookingFlowPage: React.FC = () => {
             <div style={styles.wizardProgressCard}>
               <div style={styles.wizardProgressTopRow}>
                 <span style={styles.stepCounterBadge}>
-                  Paso {currentStep} de 4
+                  Paso {currentStepNumber} de {totalSteps}
                 </span>
                 <span style={styles.stepProgressPercent}>
                   {Math.round(progressPercent)}% completado
@@ -530,9 +588,9 @@ export const BookingFlowPage: React.FC = () => {
                 />
               </div>
 
-              {/* Pestañas compactas de los 4 pasos */}
+              {/* Pestañas compactas dinámicas */}
               <div style={styles.wizardTabsGrid}>
-                {WIZARD_STEPS.map((item) => {
+                {wizardSteps.map((item, idx) => {
                   const isActive = currentStep === item.step;
                   const isCompleted = currentStep > item.step;
                   const unlocked = isStepUnlocked(item.step);
@@ -556,7 +614,7 @@ export const BookingFlowPage: React.FC = () => {
                           ...(isCompleted ? styles.wizardTabCircleDone : {}),
                         }}
                       >
-                        {isCompleted ? <Check size={12} /> : item.step}
+                        {isCompleted ? <Check size={12} /> : idx + 1}
                       </span>
                       <span style={styles.wizardTabLabel}>{item.shortLabel}</span>
                     </button>
@@ -565,8 +623,19 @@ export const BookingFlowPage: React.FC = () => {
               </div>
 
               {/* Resumen compacto interactivo de las selecciones acumuladas */}
-              {(selectedServicio || selectedBarbero || selectedHora) && (
+              {(selectedServicio || selectedBarbero || selectedHora || (selectedSede && hasMultipleSedes)) && (
                 <div style={styles.liveSummaryStrip}>
+                  {selectedSede && hasMultipleSedes && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(0)}
+                      style={styles.summaryChipBtn}
+                      title="Cambiar sucursal"
+                    >
+                      <MapPin size={12} color="#2563eb" />
+                      <span>{selectedSede.nombre}</span>
+                    </button>
+                  )}
                   {selectedServicio && (
                     <button
                       type="button"
@@ -614,19 +683,230 @@ export const BookingFlowPage: React.FC = () => {
             )}
 
             {/* ================================================================= */}
-            {/* PASO 1 DE 4: SELECCIÓN RÁPIDA DE SERVICIO                         */}
+            {/* PASO 0: SELECCIÓN PREVIA DE SUCURSAL (MULTI-SEDE)                 */}
+            {/* ================================================================= */}
+            {currentStep === 0 && hasMultipleSedes && (
+              <section style={styles.stepCard}>
+                <div style={styles.stepHeaderRow}>
+                  <div style={styles.stepTitleGroup}>
+                    <span style={styles.stepNumber}>1</span>
+                    <div>
+                      <h1 style={styles.stepTitle}>Selecciona tu Sucursal</h1>
+                      <p style={styles.stepDesc}>
+                        Elige la sede o sucursal donde deseas recibir tu atención antes de continuar
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                    gap: '0.85rem',
+                    marginTop: '0.75rem',
+                  }}
+                >
+                  {sedes.map((s) => {
+                    const isSelected = selectedSede?.id === s.id;
+                    return (
+                      <div
+                        key={s.id}
+                        onClick={() => setSelectedSede(s)}
+                        style={{
+                          padding: '1.15rem 1.25rem',
+                          borderRadius: '12px',
+                          border: `2px solid ${isSelected ? '#2563eb' : '#e2e8f0'}`,
+                          backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: '0.75rem',
+                          boxShadow: isSelected
+                            ? '0 4px 12px rgba(37, 99, 235, 0.12)'
+                            : '0 1px 3px rgba(0,0,0,0.04)',
+                          transition: 'all 0.18s ease',
+                        }}
+                      >
+                        <div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              marginBottom: '0.5rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                              <div
+                                style={{
+                                  width: 36,
+                                  height: 36,
+                                  borderRadius: '8px',
+                                  backgroundColor: isSelected ? '#dbeafe' : '#f1f5f9',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <Building2 size={18} color={isSelected ? '#2563eb' : '#64748b'} />
+                              </div>
+                              <div>
+                                <div
+                                  style={{
+                                    fontWeight: 700,
+                                    fontSize: '0.96rem',
+                                    color: isSelected ? '#1d4ed8' : '#0f172a',
+                                  }}
+                                >
+                                  {s.nombre}
+                                </div>
+                                {s.ciudad && (
+                                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                    {s.ciudad}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div
+                              style={{
+                                ...styles.radioDot,
+                                ...(isSelected ? styles.radioDotActive : {}),
+                              }}
+                            >
+                              {isSelected && <Check size={12} color="#ffffff" />}
+                            </div>
+                          </div>
+
+                          {s.imagen_url && (
+                            <div style={{ height: 90, borderRadius: '6px', overflow: 'hidden', marginBottom: '0.4rem' }}>
+                              <img src={s.imagen_url} alt={s.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </div>
+                          )}
+
+                          {s.descripcion && (
+                            <div style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '0.35rem', lineHeight: 1.35 }}>
+                              {s.descripcion}
+                            </div>
+                          )}
+
+                          {s.direccion && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                fontSize: '0.82rem',
+                                color: '#475569',
+                                marginTop: '0.35rem',
+                              }}
+                            >
+                              <MapPin size={14} color="#64748b" style={{ flexShrink: 0 }} />
+                              <span>{s.direccion}</span>
+                            </div>
+                          )}
+                          {s.telefono && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                fontSize: '0.8rem',
+                                color: '#64748b',
+                                marginTop: '0.2rem',
+                              }}
+                            >
+                              <Phone size={13} color="#64748b" style={{ flexShrink: 0 }} />
+                              <span>{s.telefono}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {s.es_principal && (
+                          <span
+                            style={{
+                              alignSelf: 'flex-start',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              padding: '0.15rem 0.5rem',
+                              borderRadius: '4px',
+                              backgroundColor: '#dbeafe',
+                              color: '#1e40af',
+                            }}
+                          >
+                            Sede Principal
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* ================================================================= */}
+            {/* PASO 1: SELECCIÓN RÁPIDA DE SERVICIO                              */}
             {/* ================================================================= */}
             {currentStep === 1 && (
               <section style={styles.stepCard}>
                 <div style={styles.stepHeaderRow}>
                   <div style={styles.stepTitleGroup}>
-                    <span style={styles.stepNumber}>1</span>
+                    <span style={styles.stepNumber}>{hasMultipleSedes ? 2 : 1}</span>
                     <div>
                       <h1 style={styles.stepTitle}>{activeStepMeta.title}</h1>
                       <p style={styles.stepDesc}>{activeStepMeta.subtitle}</p>
                     </div>
                   </div>
                 </div>
+
+                {/* Si es multi-sede, pill recordatorio de la sucursal activa con enlace para cambiar */}
+                {hasMultipleSedes && selectedSede && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: '1rem',
+                      padding: '0.65rem 0.95rem',
+                      borderRadius: '10px',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        fontSize: '0.84rem',
+                        color: '#1e40af',
+                      }}
+                    >
+                      <MapPin size={15} color="#2563eb" />
+                      <span>
+                        Sede seleccionada: <strong>{selectedSede.nombre}</strong>
+                        {selectedSede.direccion ? ` (${selectedSede.direccion})` : ''}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(0)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#2563eb',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Cambiar Sede
+                    </button>
+                  </div>
+                )}
 
                 {/* Buscador rápido y filtro de categorías compacto */}
                 {servicios.length > 3 && (
@@ -742,47 +1022,56 @@ export const BookingFlowPage: React.FC = () => {
                 </div>
 
                 <div style={styles.barberosGrid}>
-                  {barberos.map((b) => {
-                    const isSelected = String(selectedBarbero?.id) === String(b.id);
-                    return (
-                      <div
-                        key={b.id}
-                        onClick={() => setSelectedBarbero(b)}
-                        style={{
-                          ...styles.barberoCard,
-                          ...(isSelected ? styles.barberoCardActive : {}),
-                        }}
-                      >
-                        <div style={styles.barberoAvatar}>
-                          {b.foto_url ? (
-                            <img
-                              src={b.foto_url}
-                              alt={b.nombre_completo}
-                              style={styles.avatarImg}
-                            />
-                          ) : (
-                            <User size={20} color="#2563eb" />
-                          )}
-                        </div>
+                  {(() => {
+                    const barberosFiltrados = barberos.filter((b) => {
+                      if (!selectedSede) return true;
+                      if (b.sede_id) return String(b.sede_id) === String(selectedSede.id);
+                      return true;
+                    });
+                    const listaParaMostrar = barberosFiltrados.length > 0 ? barberosFiltrados : barberos;
 
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={styles.barberoName}>{b.nombre_completo}</div>
-                          <div style={styles.barberoRole}>
-                            {b.rol === 'OWNER' ? `${profSing} Principal` : `${profSing} Profesional`}
-                          </div>
-                        </div>
-
+                    return listaParaMostrar.map((b) => {
+                      const isSelected = String(selectedBarbero?.id) === String(b.id);
+                      return (
                         <div
+                          key={b.id}
+                          onClick={() => setSelectedBarbero(b)}
                           style={{
-                            ...styles.radioDot,
-                            ...(isSelected ? styles.radioDotActive : {}),
+                            ...styles.barberoCard,
+                            ...(isSelected ? styles.barberoCardActive : {}),
                           }}
                         >
-                          {isSelected && <Check size={12} color="#ffffff" />}
+                          <div style={styles.barberoAvatar}>
+                            {b.foto_url ? (
+                              <img
+                                src={b.foto_url}
+                                alt={b.nombre_completo}
+                                style={styles.avatarImg}
+                              />
+                            ) : (
+                              <User size={20} color="#2563eb" />
+                            )}
+                          </div>
+
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={styles.barberoName}>{b.nombre_completo}</div>
+                            <div style={styles.barberoRole}>
+                              {b.rol === 'OWNER' ? `${profSing} Principal` : `${profSing} Profesional`}
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              ...styles.radioDot,
+                              ...(isSelected ? styles.radioDotActive : {}),
+                            }}
+                          >
+                            {isSelected && <Check size={12} color="#ffffff" />}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    });
+                  })()}
                 </div>
               </section>
             )}
@@ -894,6 +1183,29 @@ export const BookingFlowPage: React.FC = () => {
                 </div>
 
                 <div style={styles.contactFieldsStack}>
+                  {selectedSede && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        padding: '0.75rem 1rem',
+                        borderRadius: '10px',
+                        backgroundColor: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        fontSize: '0.84rem',
+                        color: '#1e40af',
+                      }}
+                    >
+                      <MapPin size={16} color="#2563eb" style={{ flexShrink: 0 }} />
+                      <span>
+                        Sede de tu cita: <strong>{selectedSede.nombre}</strong>
+                        {selectedSede.direccion ? ` • ${selectedSede.direccion}` : ''}
+                        {selectedSede.ciudad ? ` (${selectedSede.ciudad})` : ''}
+                      </span>
+                    </div>
+                  )}
+
                   {/* Fila 1: Nombre completo (100% ancho) */}
                   <div style={styles.fieldGroup}>
                     <label style={styles.inputLabel}>Nombre Completo *</label>
@@ -965,7 +1277,7 @@ export const BookingFlowPage: React.FC = () => {
             <div style={styles.stickyActionDock}>
               {currentStep < 4 ? (
                 <div style={styles.wizardNavRow}>
-                  {currentStep > 1 && (
+                  {((currentStep > 1) || (currentStep === 1 && hasMultipleSedes)) && (
                     <button
                       type="button"
                       onClick={handlePrevStep}
@@ -986,6 +1298,7 @@ export const BookingFlowPage: React.FC = () => {
                     }}
                   >
                     <span>
+                      {currentStep === 0 && 'Siguiente: Elegir Servicio'}
                       {currentStep === 1 && `Siguiente: Elegir ${profSing}`}
                       {currentStep === 2 && 'Siguiente: Fecha y Hora'}
                       {currentStep === 3 && 'Siguiente: Tus Datos'}

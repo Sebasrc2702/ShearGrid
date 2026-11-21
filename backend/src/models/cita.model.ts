@@ -4,6 +4,8 @@ import type { Consultor } from '../services/agenda.service';
 export interface CitaDTO {
   id: string;
   tenant_id: string;
+  sede_id?: string | null;
+  sede_nombre?: string | null;
   barbero_id: string;
   barbero_nombre?: string;
   servicio_id?: string | null;
@@ -35,6 +37,8 @@ export class CitaModel {
       SELECT 
         c.id::text AS id,
         c.tenant_id,
+        c.sede_id,
+        sd.nombre AS sede_nombre,
         c.barbero_id,
         u.nombre_completo AS barbero_nombre,
         c.servicio_id,
@@ -58,6 +62,7 @@ export class CitaModel {
       FROM citas c
       LEFT JOIN usuarios u ON c.barbero_id = u.id
       LEFT JOIN servicios s ON c.servicio_id = s.id
+      LEFT JOIN sedes sd ON c.sede_id = sd.id
       WHERE ($1::uuid IS NULL OR c.tenant_id = $1::uuid)
         AND ($2::date IS NULL OR c.fecha = $2::date)
         AND ($3::uuid IS NULL OR c.barbero_id = $3::uuid)
@@ -182,7 +187,8 @@ export class CitaModel {
 
     const query = `
       SELECT 
-        c.id::text AS id, c.tenant_id, c.barbero_id, u.nombre_completo AS barbero_nombre,
+        c.id::text AS id, c.tenant_id, c.sede_id, sd.nombre AS sede_nombre,
+        c.barbero_id, u.nombre_completo AS barbero_nombre,
         c.servicio_id, s.nombre AS servicio_nombre, s.precio_referencial::numeric AS precio_servicio,
         c.fecha::text AS fecha, c.hora_inicio::text AS hora_inicio, c.hora_fin::text AS hora_fin,
         c.estado, COALESCE(c.tipo_evento::text, 'CITA_CLIENTE') AS tipo_evento,
@@ -192,6 +198,7 @@ export class CitaModel {
       FROM citas c
       LEFT JOIN usuarios u ON c.barbero_id = u.id
       LEFT JOIN servicios s ON c.servicio_id = s.id
+      LEFT JOIN sedes sd ON c.sede_id = sd.id
       WHERE c.id = $1::uuid AND ($2::uuid IS NULL OR c.tenant_id = $2::uuid)
     `;
     const { rows } = await db.query(query, [id, tenantId || null]);
@@ -200,6 +207,7 @@ export class CitaModel {
 
   static async create(data: {
     tenant_id: string;
+    sede_id?: string | null;
     barbero_id: string;
     servicio_id?: string;
     fecha: string;
@@ -215,14 +223,15 @@ export class CitaModel {
     // Se ejecuta dentro de la transacción de conAgendaBloqueada (db es el cliente de esa transacción)
     const { rows } = await db.query(`
       INSERT INTO citas (
-        tenant_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
+        tenant_id, sede_id, barbero_id, servicio_id, fecha, hora_inicio, hora_fin,
         cliente_nombre, cliente_telefono, cliente_correo, notas, estado, tipo_evento
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::tipo_evento_agenda_enum)
-      RETURNING id, tenant_id, barbero_id, servicio_id, fecha::text, hora_inicio::text,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::tipo_evento_agenda_enum)
+      RETURNING id, tenant_id, sede_id, barbero_id, servicio_id, fecha::text, hora_inicio::text,
                 hora_fin::text, estado, tipo_evento::text AS tipo_evento, cliente_nombre, cliente_telefono, cliente_correo,
                 google_event_id, token_cancelacion, token_confirmacion, notas, created_at, updated_at
     `, [
       data.tenant_id,
+      data.sede_id || null,
       data.barbero_id,
       data.servicio_id || null,
       data.fecha,

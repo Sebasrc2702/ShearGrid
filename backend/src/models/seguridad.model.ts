@@ -12,6 +12,8 @@ export interface Usuario {
   rol?: string;
   rol_nombre?: string;
   tenant_id?: string | null;
+  sede_id?: string | null;
+  sede_nombre?: string | null;
   estado: string;
   google_calendar_connected?: boolean;
   tipo_comision?: string;
@@ -69,6 +71,8 @@ export class SeguridadModel {
         UPPER(COALESCE(r.nombre, u.rol::text, 'BARBER')) AS rol,
         UPPER(COALESCE(r.nombre, u.rol::text, 'BARBER')) AS rol_nombre,
         u.tenant_id,
+        u.sede_id::text AS sede_id,
+        s.nombre AS sede_nombre,
         LOWER(u.estado) AS estado,
         COALESCE(u.google_calendar_connected, false) AS google_calendar_connected,
         COALESCE(u.tipo_comision, 'PORCENTAJE') AS tipo_comision,
@@ -78,6 +82,7 @@ export class SeguridadModel {
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
+      LEFT JOIN sedes s ON u.sede_id = s.id
       WHERE ($1::uuid IS NULL OR u.tenant_id = $1::uuid)
         AND UPPER(COALESCE(u.rol::text, '')) <> 'SUPERADMIN'
         AND UPPER(COALESCE(r.nombre, '')) <> 'SUPERADMIN'
@@ -96,6 +101,8 @@ export class SeguridadModel {
       SELECT 
         u.id::text AS id,
         u.tenant_id::text AS tenant_id,
+        u.sede_id::text AS sede_id,
+        s.nombre AS sede_nombre,
         u.nombre_completo AS nombre,
         u.correo AS email,
         u.telefono,
@@ -111,6 +118,7 @@ export class SeguridadModel {
         u.created_at::text AS created_at
       FROM usuarios u
       LEFT JOIN roles r ON u.id_rol = r.id
+      LEFT JOIN sedes s ON u.sede_id = s.id
       WHERE u.id::text = $1::text;
     `;
     const result = await pool.query(query, [String(id)]);
@@ -192,7 +200,7 @@ export class SeguridadModel {
         porcentaje_negocio,
         alquiler_silla_fijo
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      VALUES ($1, $2, $3, $4, $5::integer, $6, $7, $8, $9, $10, $11, $12)
       RETURNING id::text AS id;
     `;
     const values = [
@@ -200,7 +208,7 @@ export class SeguridadModel {
       data.email.trim().toLowerCase(),
       telefonoClean,
       hashedPassword,
-      rolId,
+      rolId ? Number(rolId) : 3,
       rolCodigo,
       estado,
       tenantId,
@@ -257,7 +265,7 @@ export class SeguridadModel {
       data.nombre !== undefined ? data.nombre.trim() : null,
       data.email !== undefined ? data.email.trim().toLowerCase() : null,
       cleanPassword,
-      data.id_rol !== undefined ? data.id_rol : null,
+      data.id_rol !== undefined && data.id_rol !== null ? Number(data.id_rol) : null,
       rolCodigo,
       data.estado !== undefined ? data.estado.toUpperCase() : null,
       String(id),
@@ -277,7 +285,7 @@ export class SeguridadModel {
       SET nombre_completo = COALESCE($1, nombre_completo),
           correo = COALESCE($2, correo),
           contrasena_hash = COALESCE($3, contrasena_hash),
-          id_rol = COALESCE($4, id_rol),
+          id_rol = COALESCE($4::integer, id_rol),
           rol = COALESCE($5, rol),
           estado = COALESCE($6, estado),
           tenant_id = CASE WHEN $10::boolean THEN $9::uuid ELSE tenant_id END,
@@ -389,33 +397,33 @@ export class SeguridadModel {
       if (data.clonar_id_rol) {
         await client.query(
           `INSERT INTO roles_modulos (id_rol, id_modulo)
-           SELECT $1, id_modulo
+           SELECT $1::integer, id_modulo
            FROM roles_modulos
-           WHERE id_rol = $2
+           WHERE id_rol = $2::integer
            ON CONFLICT DO NOTHING;`,
-          [newRol.id, data.clonar_id_rol]
+          [Number(newRol.id), Number(data.clonar_id_rol)]
         );
         await client.query(
           `INSERT INTO roles_opcion (id_rol, id_opcion)
-           SELECT $1, id_opcion
+           SELECT $1::integer, id_opcion
            FROM roles_opcion
-           WHERE id_rol = $2
+           WHERE id_rol = $2::integer
            ON CONFLICT DO NOTHING;`,
-          [newRol.id, data.clonar_id_rol]
+          [Number(newRol.id), Number(data.clonar_id_rol)]
         );
         await client.query(
           `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
-           SELECT $1, id_opcion, puede_consultar, puede_crear, puede_editar, COALESCE(puede_eliminar, false)
+           SELECT $1::integer, id_opcion, puede_consultar, puede_crear, puede_editar, COALESCE(puede_eliminar, false)
            FROM roles_opcion_permisos
-           WHERE id_rol = $2;`,
-          [newRol.id, data.clonar_id_rol]
+           WHERE id_rol = $2::integer;`,
+          [Number(newRol.id), Number(data.clonar_id_rol)]
         );
       } else {
         await client.query(
           `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar)
-           SELECT $1, id, true, false, false
+           SELECT $1::integer, id, true, false, false
            FROM opciones;`,
-          [newRol.id]
+          [Number(newRol.id)]
         );
       }
 
@@ -488,40 +496,40 @@ export class SeguridadModel {
       if (asignado) {
         await client.query(
           `INSERT INTO roles_opcion (id_rol, id_opcion)
-           VALUES ($1, $2)
+           VALUES ($1::integer, $2::integer)
            ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
-          [id_rol, id_opcion]
+          [Number(id_rol), Number(id_opcion)]
         );
         await client.query(
           `INSERT INTO roles_modulos (id_rol, id_modulo)
-           VALUES ($1, $2)
+           VALUES ($1::integer, $2::integer)
            ON CONFLICT (id_rol, id_modulo) DO NOTHING;`,
-          [id_rol, id_modulo]
+          [Number(id_rol), Number(id_modulo)]
         );
         // Asegurar fila base en roles_opcion_permisos sin sobrescribir permisos CRUD previos
         await client.query(
           `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
-           VALUES ($1, $2, true, false, false, false)
+           VALUES ($1::integer, $2::integer, true, false, false, false)
            ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
-          [id_rol, id_opcion]
+          [Number(id_rol), Number(id_opcion)]
         );
       } else {
         await client.query(
-          `DELETE FROM roles_opcion WHERE id_rol = $1 AND id_opcion = $2;`,
-          [id_rol, id_opcion]
+          `DELETE FROM roles_opcion WHERE id_rol = $1::integer AND id_opcion = $2::integer;`,
+          [Number(id_rol), Number(id_opcion)]
         );
         // Si ya no quedan opciones asignadas de ese módulo para este rol, quitar de roles_modulos
         const countRes = await client.query(
           `SELECT COUNT(*)::int AS total
            FROM roles_opcion ro
            INNER JOIN opciones o ON ro.id_opcion = o.id
-           WHERE ro.id_rol = $1 AND o.id_modulo = $2;`,
-          [id_rol, id_modulo]
+           WHERE ro.id_rol = $1::integer AND o.id_modulo = $2::integer;`,
+          [Number(id_rol), Number(id_modulo)]
         );
         if ((countRes.rows[0]?.total ?? 0) === 0) {
           await client.query(
-            `DELETE FROM roles_modulos WHERE id_rol = $1 AND id_modulo = $2;`,
-            [id_rol, id_modulo]
+            `DELETE FROM roles_modulos WHERE id_rol = $1::integer AND id_modulo = $2::integer;`,
+            [Number(id_rol), Number(id_modulo)]
           );
         }
       }
@@ -551,36 +559,36 @@ export class SeguridadModel {
       if (asignado) {
         await client.query(
           `INSERT INTO roles_modulos (id_rol, id_modulo)
-           VALUES ($1, $2)
+           VALUES ($1::integer, $2::integer)
            ON CONFLICT (id_rol, id_modulo) DO NOTHING;`,
-          [id_rol, id_modulo]
+          [Number(id_rol), Number(id_modulo)]
         );
         await client.query(
           `INSERT INTO roles_opcion (id_rol, id_opcion)
-           SELECT $1, id
+           SELECT $1::integer, id
            FROM opciones
-           WHERE id_modulo = $2
+           WHERE id_modulo = $2::integer
            ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
-          [id_rol, id_modulo]
+          [Number(id_rol), Number(id_modulo)]
         );
         await client.query(
           `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
-           SELECT $1, id, true, false, false, false
+           SELECT $1::integer, id, true, false, false, false
            FROM opciones
-           WHERE id_modulo = $2
+           WHERE id_modulo = $2::integer
            ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
-          [id_rol, id_modulo]
+          [Number(id_rol), Number(id_modulo)]
         );
       } else {
         await client.query(
           `DELETE FROM roles_opcion
-           WHERE id_rol = $1
-             AND id_opcion IN (SELECT id FROM opciones WHERE id_modulo = $2);`,
-          [id_rol, id_modulo]
+           WHERE id_rol = $1::integer
+             AND id_opcion IN (SELECT id FROM opciones WHERE id_modulo = $2::integer);`,
+          [Number(id_rol), Number(id_modulo)]
         );
         await client.query(
-          `DELETE FROM roles_modulos WHERE id_rol = $1 AND id_modulo = $2;`,
-          [id_rol, id_modulo]
+          `DELETE FROM roles_modulos WHERE id_rol = $1::integer AND id_modulo = $2::integer;`,
+          [Number(id_rol), Number(id_modulo)]
         );
       }
 
@@ -613,35 +621,35 @@ export class SeguridadModel {
         )
       );
 
-      await client.query(`DELETE FROM roles_opcion WHERE id_rol = $1;`, [id_rol]);
-      await client.query(`DELETE FROM roles_modulos WHERE id_rol = $1;`, [id_rol]);
+      await client.query(`DELETE FROM roles_opcion WHERE id_rol = $1::integer;`, [Number(id_rol)]);
+      await client.query(`DELETE FROM roles_modulos WHERE id_rol = $1::integer;`, [Number(id_rol)]);
 
       if (cleanIds.length > 0) {
         await client.query(
           `INSERT INTO roles_opcion (id_rol, id_opcion)
-           SELECT $1, id
+           SELECT $1::integer, id
            FROM opciones
            WHERE id = ANY($2::int[])
            ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
-          [id_rol, cleanIds]
+          [Number(id_rol), cleanIds]
         );
 
         await client.query(
           `INSERT INTO roles_modulos (id_rol, id_modulo)
-           SELECT DISTINCT $1, id_modulo
+           SELECT DISTINCT $1::integer, id_modulo
            FROM opciones
            WHERE id = ANY($2::int[])
            ON CONFLICT (id_rol, id_modulo) DO NOTHING;`,
-          [id_rol, cleanIds]
+          [Number(id_rol), cleanIds]
         );
 
         await client.query(
           `INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
-           SELECT $1, id, true, false, false, false
+           SELECT $1::integer, id, true, false, false, false
            FROM opciones
            WHERE id = ANY($2::int[])
            ON CONFLICT (id_rol, id_opcion) DO NOTHING;`,
-          [id_rol, cleanIds]
+          [Number(id_rol), cleanIds]
         );
       }
 
@@ -664,7 +672,7 @@ export class SeguridadModel {
   ): Promise<void> {
     const query = `
       INSERT INTO roles_opcion_permisos (id_rol, id_opcion, puede_consultar, puede_crear, puede_editar, puede_eliminar)
-      VALUES ($1, $2, COALESCE($3, true), COALESCE($4, false), COALESCE($5, false), COALESCE($6, false))
+      VALUES ($1::integer, $2::integer, COALESCE($3, true), COALESCE($4, false), COALESCE($5, false), COALESCE($6, false))
       ON CONFLICT (id_rol, id_opcion) DO UPDATE SET
         puede_consultar = COALESCE($3, roles_opcion_permisos.puede_consultar),
         puede_crear = COALESCE($4, roles_opcion_permisos.puede_crear),
@@ -672,8 +680,8 @@ export class SeguridadModel {
         puede_eliminar = COALESCE($6, roles_opcion_permisos.puede_eliminar);
     `;
     await pool.query(query, [
-      id_rol,
-      id_opcion,
+      Number(id_rol),
+      Number(id_opcion),
       permisos.puede_consultar,
       permisos.puede_crear,
       permisos.puede_editar,

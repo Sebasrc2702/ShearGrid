@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { PublicController } from '../controllers/public.controller';
+import { SedeController } from '../controllers/sede.controller';
 import { reservaConfirmacionLimiter, generalApiLimiter } from '../middlewares/security.middleware';
 import {
   validateRequest,
@@ -33,6 +34,14 @@ router.post(
   reservaConfirmacionLimiter,
   validateRequest({ params: slugParamSchema, body: reservarCitaBodySchema }),
   PublicController.reservarCita
+);
+
+// 3.1 Consulta pública de sedes activas
+router.get(
+  '/:slug/sedes',
+  generalApiLimiter,
+  validateRequest({ params: slugParamSchema }),
+  SedeController.getPublicSedes
 );
 
 // 4. Consulta pública de información de la barbería por slug dinámico (máx. 100 req / 1 min por IP + validación Zod)

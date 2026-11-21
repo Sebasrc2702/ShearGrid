@@ -12,7 +12,8 @@ import {
   HorarioBarbero,
   DashboardResumen,
   TransaccionCaja,
-  ResumenCajaDiario
+  ResumenCajaDiario,
+  Sede
 } from '../types';
 
 const API_BASE_URL: string = (() => {
@@ -400,6 +401,94 @@ export const api = {
     };
   },
 
+  async getSedes(tenantId?: string): Promise<{
+    data: Sede[];
+    total_sedes?: number;
+    max_sedes?: number;
+    es_franquicia?: boolean;
+    meta?: { total_sedes: number; max_sedes: number; es_franquicia: boolean };
+  }> {
+    const query = tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : '';
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/sedes${query}`);
+    if (!res.ok) {
+      throw new Error(`Error HTTP ${res.status}: No se pudo consultar las sedes`);
+    }
+    const json = await res.json();
+    return {
+      data: json.data || [],
+      total_sedes: json.total_sedes ?? json.meta?.total_sedes ?? json.data?.length ?? 1,
+      max_sedes: json.max_sedes ?? json.meta?.max_sedes ?? 1,
+      es_franquicia: Boolean(json.es_franquicia ?? json.meta?.es_franquicia),
+      meta: json.meta,
+    };
+  },
+
+  async createSede(datos: Partial<Sede> & { tenant_id?: string }): Promise<{ data: Sede; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/sedes`, {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al crear la sede');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async updateSede(
+    id: string,
+    datos: Partial<Sede>
+  ): Promise<{ data: Sede; message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/sedes/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(datos),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al actualizar la sede');
+    }
+    return { data: json.data, message: json.message };
+  },
+
+  async uploadSedeImagen(id: string, file: File): Promise<{ data: Sede; imagen_url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('imagen', file);
+
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/sedes/${id}/imagen`, {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al subir la foto de la sede');
+    }
+    return { data: json.data, imagen_url: json.imagen_url, message: json.message };
+  },
+
+  async assignPersonalToSede(sedeId: string, usuarioIds: string[]): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/sedes/${sedeId}/personal`, {
+      method: 'POST',
+      body: JSON.stringify({ usuario_ids: usuarioIds }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al asignar el personal a la sede');
+    }
+    return { message: json.message };
+  },
+
+  async reassignUsuarioSede(usuarioId: string, sedeId: string | null): Promise<{ message: string }> {
+    const res = await fetchWithAuth(`${API_BASE_URL}/negocio/sedes/personal/${usuarioId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ usuario_id: usuarioId, sede_id: sedeId }),
+    });
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'Error al reasignar el especialista');
+    }
+    return { message: json.message };
+  },
+
   async uploadNegocioOnboardingLogo(file: File): Promise<{ logo_url: string; message: string }> {
     const formData = new FormData();
     formData.append('logo', file);
@@ -585,6 +674,8 @@ export const api = {
     logo_url?: string | null;
     banner_url?: string | null;
     estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
+    es_franquicia?: boolean;
+    max_sedes?: number;
     admin_usuario_id?: string | null;
     admin_nombre?: string | null;
     admin_correo?: string | null;
@@ -612,6 +703,8 @@ export const api = {
       logo_url?: string | null;
       banner_url?: string | null;
       estado_cuenta?: 'ACTIVO' | 'PAUSADO' | 'SUSPENDIDO';
+      es_franquicia?: boolean;
+      max_sedes?: number;
       admin_usuario_id?: string | null;
       admin_nombre?: string | null;
       admin_correo?: string | null;
@@ -980,6 +1073,7 @@ export const api = {
 
   async getPublicBarberia(slug: string): Promise<{
     tenant: Tenant;
+    sedes?: Sede[];
     servicios: Servicio[];
     barberos: Usuario[];
     horarios: HorarioBarbero[];
@@ -998,6 +1092,15 @@ export const api = {
       throw new Error(json.message || 'No se pudo cargar la información de la barbería');
     }
     return json.data;
+  },
+
+  async getPublicSedes(slug: string): Promise<{ data: Sede[] }> {
+    const res = await fetch(`${API_BASE_URL}/public/${slug}/sedes`);
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || 'No se pudo consultar las sedes');
+    }
+    return { data: json.data || [] };
   },
 
   async getPublicDisponibilidad(
@@ -1034,6 +1137,7 @@ export const api = {
       cliente_telefono: string;
       cliente_correo: string;
       notas?: string;
+      sede_id?: string;
     }
   ): Promise<{ success: boolean; message: string; data: any }> {
     const res = await fetch(`${API_BASE_URL}/public/${slug}/reservar`, {

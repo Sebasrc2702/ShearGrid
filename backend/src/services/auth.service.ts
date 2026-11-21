@@ -107,13 +107,13 @@ export class AuthService {
       INNER JOIN opciones o ON ro.id_opcion = o.id
       INNER JOIN modulos m ON o.id_modulo = m.id
       LEFT JOIN roles_opcion_permisos rop ON rop.id_rol = ro.id_rol AND rop.id_opcion = ro.id_opcion
-      WHERE ro.id_rol = $1 
+      WHERE ro.id_rol = $1::integer 
         AND COALESCE(o.activo, true) = true 
         AND COALESCE(m.activo, true) = true
       ORDER BY m.orden ASC, o.id ASC;
     `;
 
-    const permisosRes = await pool.query(queryPermisos, [user.id_rol]);
+    const permisosRes = await pool.query(queryPermisos, [user.id_rol ? Number(user.id_rol) : 3]);
 
     // Agrupar permisos por módulo
     const modulosMap = new Map<string, PermisoModulo>();

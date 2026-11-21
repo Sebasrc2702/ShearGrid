@@ -5,6 +5,7 @@ export * from './CategoriasServicioPage';
 export * from './AgendaPage';
 export * from './CitaFormPage';
 export * from './NegocioPage';
+export * from './FranquiciaPage';
 export * from './PersonalPage';
 export * from './HorariosPage';
 export * from './BloqueosPage';

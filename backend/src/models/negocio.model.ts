@@ -3,7 +3,10 @@ import { pool } from '../config/db';
 export class NegocioModel {
   static async getTenantInfo(tenantId: string) {
     const { rows } = await pool.query(`
-      SELECT id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url, created_at, updated_at
+      SELECT id, nombre_comercial, slug_url, estado_cuenta, direccion, telefono, descripcion, logo_url, banner_url,
+             COALESCE(es_franquicia, false) AS es_franquicia,
+             COALESCE(max_sedes, 1)::int AS max_sedes,
+             created_at, updated_at
       FROM tenants
       WHERE id = $1
     `, [tenantId]);

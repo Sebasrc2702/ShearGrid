@@ -46,7 +46,16 @@ export const LOGOS_UPLOAD_DIR = path.join(UPLOADS_ROOT_DIR, 'logos');
 export const BANNERS_UPLOAD_DIR = path.join(UPLOADS_ROOT_DIR, 'banners');
 export const SERVICIOS_UPLOAD_DIR = path.join(UPLOADS_ROOT_DIR, 'servicios');
 
-const ALLOWED_MIME_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+const ALLOWED_MIME_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/jfif',
+  'image/pjpeg',
+  'image/x-png',
+];
+const ALLOWED_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.jfif'];
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 // Almacenamiento exclusivamente en memoria (RAM) para que NUNCA se guarden archivos
@@ -54,10 +63,13 @@ const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const memoryStorage = multer.memoryStorage();
 
 const fileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
-  if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+  const mime = (file.mimetype || '').toLowerCase();
+  const ext = path.extname(file.originalname || '').toLowerCase();
+
+  if (ALLOWED_MIME_TYPES.includes(mime) || ALLOWED_EXTENSIONS.includes(ext) || mime.startsWith('image/')) {
     cb(null, true);
   } else {
-    cb(new Error('Formato no permitido. Sube únicamente imágenes PNG, JPG o WEBP.'));
+    cb(new Error('Formato no permitido. Sube imágenes en formato habitual (JPG, PNG o WEBP) sin dimensiones rígidas.'));
   }
 };
 
@@ -74,6 +86,12 @@ export const bannerUpload = multer({
 });
 
 export const servicioUpload = multer({
+  storage: memoryStorage,
+  fileFilter,
+  limits: { fileSize: MAX_FILE_SIZE_BYTES },
+});
+
+export const sedeUpload = multer({
   storage: memoryStorage,
   fileFilter,
   limits: { fileSize: MAX_FILE_SIZE_BYTES },
@@ -114,6 +132,7 @@ function createSingleUploadMiddleware(uploader: multer.Multer, fieldName: string
 export const uploadLogoMiddleware = createSingleUploadMiddleware(logoUpload, 'logo');
 export const uploadBannerMiddleware = createSingleUploadMiddleware(bannerUpload, 'banner');
 export const uploadServicioImagenMiddleware = createSingleUploadMiddleware(servicioUpload, 'imagen');
+export const uploadSedeImagenMiddleware = createSingleUploadMiddleware(sedeUpload, 'imagen');
 
 let bucketProvisioned = false;
 
@@ -126,7 +145,7 @@ async function ensureSupabaseBucketReady(bucketName: string): Promise<void> {
   try {
     await pool.query(
       `INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-       VALUES ($1, $1, true, 5242880, ARRAY['image/png', 'image/jpeg', 'image/jpg', 'image/webp'])
+       VALUES ($1, $1, true, 5242880, ARRAY['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/jfif', 'image/pjpeg', 'image/x-png'])
        ON CONFLICT (id) DO UPDATE SET public = true`,
       [bucketName]
     );
@@ -163,7 +182,7 @@ function resolveSupabaseUrl(): string {
  */
 export async function resolveUploadedFileUrl(
   req: Request,
-  folder: 'logos' | 'banners' | 'servicios',
+  folder: 'logos' | 'banners' | 'servicios' | 'sedes',
   file: Express.Multer.File
 ): Promise<string> {
   ensureSupabaseEnvVarsLoaded();
@@ -184,7 +203,7 @@ export async function resolveUploadedFileUrl(
     'global';
   const safeTenantId = String(rawTenantId).replace(/[^a-zA-Z0-9_-]/g, '');
   const ext = path.extname(file.originalname || '').toLowerCase() || '.webp';
-  const prefix = folder === 'logos' ? 'logo' : folder === 'banners' ? 'banner' : 'servicio';
+  const prefix = folder === 'logos' ? 'logo' : folder === 'banners' ? 'banner' : folder === 'sedes' ? 'sede' : 'servicio';
   const uniqueFilename = `${prefix}-${safeTenantId}-${Date.now()}${ext}`;
   const objectPath = `${folder}/${uniqueFilename}`;
 

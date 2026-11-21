@@ -8,6 +8,9 @@ export interface Tenant {
   direccion?: string | null;
   telefono?: string | null;
   descripcion?: string | null;
+  es_franquicia?: boolean;
+  max_sedes?: number;
+  total_sedes?: number | string;
   total_barberos?: number | string;
   total_servicios?: number | string;
   total_citas?: number | string;
@@ -30,6 +33,8 @@ export interface Usuario {
   rol_nombre?: string;
   foto_url?: string | null;
   tenant_id?: string | null;
+  sede_id?: string | null;
+  sede_nombre?: string | null;
   google_calendar_connected?: boolean;
   tipo_comision?: 'PORCENTAJE' | 'ALQUILER_FIJO' | string;
   porcentaje_barbero?: number;
@@ -77,9 +82,27 @@ export interface HorarioBarbero {
   barbero_nombre?: string;
 }
 
+export interface Sede {
+  id: string;
+  tenant_id: string;
+  nombre: string;
+  descripcion?: string | null;
+  direccion?: string | null;
+  telefono?: string | null;
+  ciudad?: string | null;
+  imagen_url?: string | null;
+  es_principal: boolean;
+  estado: 'ACTIVO' | 'INACTIVO' | string;
+  total_personal?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Cita {
   id: string;
   tenant_id: string;
+  sede_id?: string | null;
+  sede_nombre?: string | null;
   barbero_id: string;
   barbero_nombre?: string;
   servicio_id?: string | null;
@@ -194,6 +217,7 @@ export interface OpcionDetalle {
 export interface TransaccionCaja {
   id: string;
   tenant_id: string;
+  sede_id?: string | null;
   cita_id?: string | null;
   barbero_id: string;
   barbero_nombre?: string;

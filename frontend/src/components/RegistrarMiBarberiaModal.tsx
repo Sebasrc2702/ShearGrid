@@ -275,7 +275,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
                 : 'Subir archivo de logo'}
               <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/png,image/jpeg,image/jpg,image/webp"
                 disabled={uploadingLogo}
                 onChange={(e) => handleSelectLogoFile(e.target.files?.[0] || null)}
                 style={{ display: 'none' }}
@@ -351,7 +351,7 @@ export const RegistrarMiBarberiaModal: React.FC<RegistrarMiBarberiaModalProps> =
                 : 'Subir archivo de banner'}
               <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/png,image/jpeg,image/jpg,image/webp"
                 disabled={uploadingBanner}
                 onChange={(e) => handleSelectBannerFile(e.target.files?.[0] || null)}
                 style={{ display: 'none' }}
