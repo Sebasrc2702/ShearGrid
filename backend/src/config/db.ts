@@ -8,11 +8,20 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 
-const connectionString = process.env.DATABASE_URL || process.env.DIRECT_URL;
+const rawConnectionString = process.env.DATABASE_URL || process.env.DIRECT_URL;
 
-if (!connectionString && process.env.VERCEL) {
+if (!rawConnectionString && process.env.VERCEL) {
   console.error('⚠️ [Database] ADVERTENCIA: DATABASE_URL o DIRECT_URL no están configuradas en Vercel. La conexión fallará.');
 }
+
+// Normalizar la cadena de conexión eliminando sslmode del query string
+// para que la opción explícita ssl: { rejectUnauthorized: false } del Pool de PostgreSQL
+// tenga precedencia sin que pg-connection-string la sobrescriba, permitiendo conectar
+// con el pooler de Supabase sin advertencias ni errores de certificado y sin desactivar
+// globalmente la verificación TLS en Node.js.
+const connectionString = rawConnectionString
+  ? rawConnectionString.replace(/([?&])sslmode=[^&]+(&|$)/, (_m, p1, p2) => (p2 === '&' ? p1 : '')).replace(/[?&]$/, '')
+  : undefined;
 
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
