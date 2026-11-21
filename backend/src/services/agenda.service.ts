@@ -201,13 +201,13 @@ export async function buscarOcupados(
   ]);
 
   return [
-    ...citas.map((c): RangoOcupado => ({
+    ...citas.map((c: any): RangoOcupado => ({
       inicio: toMinutes(c.hora_inicio),
       fin: toMinutes(c.hora_fin),
       tipo: c.tipo_evento === 'BLOQUEO_MANUAL' ? 'BLOQUEO' : 'CITA',
       motivo: c.tipo_evento === 'BLOQUEO_MANUAL' ? c.notas || 'Pausa / Bloqueo' : 'Cita Cliente',
     })),
-    ...pausas.map((p): RangoOcupado => ({
+    ...pausas.map((p: any): RangoOcupado => ({
       inicio: toMinutes(p.hora_inicio),
       fin: toMinutes(p.hora_fin),
       tipo: 'BLOQUEO',
