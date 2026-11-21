@@ -17,7 +17,6 @@ function obtenerFechaManana(): string {
 
 // Omitir rate-limiting durante la ejecución de pruebas de estrés y concurrencia
 process.env.SKIP_RATE_LIMIT = 'true';
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
 interface RequestMetric {
   endpoint: string;
