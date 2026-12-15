@@ -38,7 +38,7 @@ services:
     container_name: sheargrid-frontend
     restart: always
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
     volumes:
       # Sincronización en tiempo real del código React/Vite entre el host y el contenedor
       - ./frontend:/app
